@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import horsePhoto from '../../assets/images/home-horse-groom.jpg'
+import { login as authenticate } from '../../../api/authService.js'
+import groomPhoto from '../../assets/images/home-horse-groom.jpg'
+import loginHorsePhoto from '../../assets/images/login-horse-profile.webp'
 import './AuthPage.css'
 
 function EyeIcon({ visible }) {
@@ -35,8 +37,9 @@ export default function AuthPage({ mode }) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     setNotice('')
     setError('')
@@ -48,17 +51,33 @@ export default function AuthPage({ mode }) {
       return
     }
 
-    setNotice(
-      isRegister
-        ? 'Giao diện đăng ký đã sẵn sàng. Tạo tài khoản cần được kết nối với dịch vụ xác thực của hệ thống.'
-        : 'Giao diện đăng nhập đã sẵn sàng. Hệ thống hiện chưa kết nối dịch vụ xác thực.',
-    )
+    if (isRegister) {
+      setNotice('Giao diện đăng ký đã sẵn sàng. Tạo tài khoản cần được kết nối với dịch vụ xác thực của hệ thống.')
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await authenticate({
+        email: data.get('email'),
+        password: data.get('password'),
+      })
+      window.location.assign('/?login=success')
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Đăng nhập thất bại. Vui lòng thử lại.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
     <main className="auth-page">
       <section className="auth-story" aria-label="Giới thiệu RaceHorse">
-        <img className="auth-story-image" src={horsePhoto} alt="Người chăm sóc ngựa tại chuồng" />
+        <img
+          className={isRegister ? 'auth-story-image' : 'auth-story-image auth-story-image-login'}
+          src={isRegister ? groomPhoto : loginHorsePhoto}
+          alt={isRegister ? 'Người chăm sóc ngựa tại chuồng' : 'Ngựa nâu nhìn qua hàng rào ở trang trại Donamire'}
+        />
         <div className="auth-story-shade" />
         <div className="auth-story-content">
           <BrandMark />
@@ -77,6 +96,7 @@ export default function AuthPage({ mode }) {
       <section className="auth-panel" aria-labelledby="auth-title">
         <div className="auth-panel-inner">
           <div className="auth-mobile-brand"><BrandMark /></div>
+          <a className="auth-back-home auth-back-home-top" href="/">← Trở về trang chủ</a>
           <div className="auth-heading">
             <span className="auth-eyebrow auth-eyebrow-dark">
               {isRegister ? 'THAM GIA CÙNG RACEHORSE' : 'CHÀO MỪNG TRỞ LẠI'}
@@ -89,7 +109,7 @@ export default function AuthPage({ mode }) {
             </p>
           </div>
 
-          <form className="auth-form" onSubmit={handleSubmit}>
+          <form className="auth-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
             {isRegister && (
               <label className="auth-field">
                 <span>Họ và tên</span>
@@ -162,8 +182,8 @@ export default function AuthPage({ mode }) {
             {error && <p className="auth-feedback auth-feedback-error" role="alert">{error}</p>}
             {notice && <p className="auth-feedback" role="status">{notice}</p>}
 
-            <button className="auth-submit" type="submit">
-              {isRegister ? 'Tạo tài khoản' : 'Đăng nhập'}
+            <button className="auth-submit" type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Đang xử lý…' : isRegister ? 'Tạo tài khoản' : 'Đăng nhập'}
               <span aria-hidden="true">→</span>
             </button>
           </form>
@@ -178,9 +198,17 @@ export default function AuthPage({ mode }) {
               ? 'Tài khoản nhân viên, huấn luyện viên, bác sĩ thú y và quản lý được cấp bởi quản trị viên câu lạc bộ.'
               : 'Tài khoản mới chỉ dành cho Chủ sở hữu Ngựa. Các vai trò nội bộ được quản lý bởi câu lạc bộ.'}
           </p>
-          <a className="auth-back-home" href="/">← Trở về trang chủ</a>
         </div>
-        <footer className="auth-copyright">© {new Date().getFullYear()} RaceHorse. Bảo lưu mọi quyền.</footer>
+        <footer className="auth-copyright">
+          © {new Date().getFullYear()} RaceHorse. Bảo lưu mọi quyền.
+          {!isRegister && (
+            <p>
+              <a href="https://www.flickr.com/photos/50965924@N00/4914170407/">A Handsome Profile — David Paul Ohmer</a>
+              {' · '}
+              <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>
+            </p>
+          )}
+        </footer>
       </section>
     </main>
   )
