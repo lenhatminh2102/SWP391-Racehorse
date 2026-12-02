@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 // Photo by Tom Fisk: https://www.pexels.com/photo/13106979/
 import groomPhoto from '../../assets/images/home-horse-groom.jpg'
 import './Home.css'
@@ -62,8 +62,6 @@ function HomeNavigation({ label, className }) {
 }
 
 export default function Home() {
-  const [showLoginNotice, setShowLoginNotice] = useState(false)
-
   useEffect(() => {
     const { hash, pathname, search } = window.location
     const sectionId = hash.slice(1)
@@ -85,17 +83,7 @@ export default function Home() {
         </button>
         <HomeNavigation label="Điều hướng chính" className="home-nav" />
         <div className="home-login">
-          <button
-            className="home-login-button"
-            type="button"
-            onClick={() => setShowLoginNotice(true)}
-            onBlur={() => setShowLoginNotice(false)}
-          >
-            Đăng nhập
-          </button>
-          <p className="home-login-status" role="status">
-            {showLoginNotice && 'Trang đăng nhập chưa khả dụng.'}
-          </p>
+          <a className="home-login-button" href="/login">Đăng nhập</a>
         </div>
       </header>
 
