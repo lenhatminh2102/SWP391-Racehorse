@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { logout as logoutUser } from '../../../api/authService.js'
 // Photo by Tom Fisk: https://www.pexels.com/photo/13106979/
 import groomPhoto from '../../assets/images/home-horse-groom.jpg'
 import './Home.css'
@@ -61,15 +62,31 @@ function HomeNavigation({ label, className }) {
   )
 }
 
-export default function Home() {
+export default function Home({ user = null }) {
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const loginNotice = new URLSearchParams(window.location.search).get('login') === 'success'
+
   useEffect(() => {
     const { hash, pathname, search } = window.location
+    const query = new URLSearchParams(search)
+    const cleanSearch = query.get('login') === 'success' ? '' : search
     const sectionId = hash.slice(1)
     if (sectionId && document.getElementById(sectionId)) {
       scrollToSection(sectionId)
-      window.history.replaceState(window.history.state, '', pathname + search)
+    }
+    if (cleanSearch !== search) {
+      window.history.replaceState(window.history.state, '', pathname + cleanSearch + hash)
     }
   }, [])
+
+  async function handleLogout() {
+    setIsLoggingOut(true)
+    try {
+      await logoutUser()
+    } finally {
+      window.location.replace('/')
+    }
+  }
 
   return (
     <div className="home" id="trang-chu" tabIndex={-1}>
@@ -77,15 +94,36 @@ export default function Home() {
         Đến nội dung chính
       </button>
 
-      <header className="home-shell home-header">
-        <button className="home-wordmark" type="button" onClick={() => scrollToSection('trang-chu')}>
-          RaceHorse
-        </button>
-        <HomeNavigation label="Điều hướng chính" className="home-nav" />
-        <div className="home-login">
-          <a className="home-login-button" href="/login">Đăng nhập</a>
+      <header className="home-header">
+        <div className="home-shell home-header-inner">
+          <button
+            className="home-wordmark"
+            type="button"
+            aria-label="RaceHorse, về đầu trang"
+            onClick={() => scrollToSection('trang-chu')}
+          >
+            <span className="home-brand-mark" aria-hidden="true">R</span>
+            <span>RaceHorse</span>
+          </button>
+          <HomeNavigation label="Điều hướng chính" className="home-nav" />
+          {user ? (
+            <div className="home-account">
+              <span className="home-greeting">Xin chào, {user.fullName}!</span>
+              <button className="home-logout-button" type="button" onClick={handleLogout} disabled={isLoggingOut}>
+                {isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+              </button>
+            </div>
+          ) : (
+            <a className="home-login-button" href="/login">Đăng nhập</a>
+          )}
         </div>
       </header>
+
+      {user && loginNotice && (
+        <div className="home-shell home-login-notice" role="status">
+          Đăng nhập thành công.
+        </div>
+      )}
 
       <main id="noi-dung" tabIndex={-1}>
         <section className="home-shell home-hero" aria-labelledby="home-title">
@@ -107,9 +145,9 @@ export default function Home() {
             <p className="home-hero-description">
               Quản lý hồ sơ, tổ chức huấn luyện và theo dõi sức khỏe ngựa đua trên một nền tảng — giúp đội ngũ phối hợp chủ động mỗi ngày.
             </p>
-            <button className="home-action" type="button" onClick={() => scrollToSection('gioi-thieu')}>
+            <a className="home-action" href="/register">
               Khám phá RaceHorse
-            </button>
+            </a>
           </div>
         </section>
 
