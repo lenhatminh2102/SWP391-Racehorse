@@ -1,0 +1,51 @@
+.vet-lock-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  padding: 1rem 1.35rem;
+  margin-block-end: 1.25rem;
+}
+
+.vet-lock-symbol {
+  display: grid;
+  flex: none;
+  width: 2.65rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: var(--vet-radius);
+  color: var(--vet-success);
+  background: var(--vet-success-bg);
+}
+
+.vet-lock-panel[data-locked="true"] .vet-lock-symbol {
+  color: var(--vet-danger);
+  background: var(--vet-danger-bg);
+}
+
+.vet-lock-summary {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.7rem;
+  min-width: 0;
+}
+
+.vet-lock-summary h2 {
+  font-size: 1.15rem;
+}
+
+@media (max-width: 32rem) {
+  .vet-lock-panel {
+    padding-inline: 1rem;
+  }
+
+  .vet-lock-summary {
+    flex-basis: 8rem;
+  }
+
+  .vet-lock-panel > .vet-button {
+    width: 100%;
+  }
+}

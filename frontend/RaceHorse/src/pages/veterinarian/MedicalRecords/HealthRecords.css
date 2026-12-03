@@ -1,0 +1,260 @@
+/* Hallmark · v2.0.0 · app · RaceHorse · clinical records */
+/* Hallmark · pre-emit critique: keep the horse model beside its recovery history. */
+
+.vet-record-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.35rem;
+  margin-block-end: 1.25rem;
+}
+
+.vet-record-identity-name {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.vet-record-identity .vet-record-identity-actions {
+  align-items: end;
+}
+
+.vet-record-identity-name h2 {
+  font-size: 1.15rem;
+}
+
+.vet-record-identity-name p {
+  color: var(--vet-muted);
+  font-size: 0.825rem;
+}
+
+.vet-record-horse-icon {
+  width: 2.65rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: var(--vet-brand);
+  background: var(--vet-tint);
+  border-radius: var(--vet-radius);
+}
+
+.vet-record-horse-photo {
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--vet-radius);
+}
+
+.vet-record-basics {
+  flex: 1 0 100%;
+  min-width: 0;
+  border-block-start: 1px solid var(--vet-line);
+  padding-block-start: .9rem;
+}
+
+.vet-record-basics h3 { font-size: 1rem; }
+.vet-record-basics dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .7rem 1rem; margin: .75rem 0 0; }
+.vet-record-basics dt { color: var(--vet-muted); font-size: .77rem; }
+.vet-record-basics dd { margin: .15rem 0 0; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.vet-record-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.vet-record-row-head,
+.vet-injury-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.vet-record-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vet-record-list li {
+  padding: 1.1rem 1.35rem;
+  border-block-end: 1px solid var(--vet-line);
+}
+
+.vet-record-list li:last-child {
+  border-block-end: 0;
+}
+
+.vet-record-list time {
+  color: var(--vet-muted);
+  font-size: 0.825rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vet-exam-detail {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0.7rem 0 0;
+}
+
+.vet-exam-detail dt {
+  margin-block-end: 0.25rem;
+  font-weight: 650;
+}
+
+.vet-exam-detail dd,
+.vet-injury-history li p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.vet-injury-history {
+  padding: 1rem 1.35rem;
+  border-block-start: 1px solid var(--vet-line);
+}
+
+.vet-record-panel .vet-injury-history h3 {
+  margin-block-end: 0.35rem;
+  font-size: 1rem;
+}
+
+.vet-injury-history .vet-record-list li {
+  padding: 0.65rem 0;
+}
+
+.vet-injury-history li p {
+  margin-block-start: 0.25rem;
+}
+
+.vet-anatomy {
+  --vet-model-muscle: 175 119 94;
+  --vet-model-skeleton: 207 183 150;
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 1.35rem;
+}
+
+.vet-anatomy-toolbar,
+.vet-anatomy-position {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.vet-anatomy-toolbar > span {
+  color: var(--vet-muted);
+  font-size: 0.85rem;
+}
+
+.vet-anatomy-toolbar .vet-button[aria-pressed="true"] {
+  color: var(--vet-brand);
+  border-color: var(--vet-accent);
+  background: var(--vet-tint);
+}
+
+.vet-anatomy-stage {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  background: var(--vet-bg);
+  border: 1px solid var(--vet-line);
+  border-radius: var(--vet-radius);
+}
+
+.vet-anatomy-stage canvas {
+  width: 100%;
+  height: auto;
+}
+
+.vet-anatomy-pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 100%;
+  color: var(--vet-brand);
+  background: transparent;
+  cursor: pointer;
+}
+
+.vet-anatomy-pin > span {
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--vet-brand);
+  border-radius: 100%;
+  background: var(--vet-paper);
+  pointer-events: none;
+}
+
+.vet-anatomy-pin[data-marked="true"] {
+  color: var(--vet-danger);
+}
+
+.vet-anatomy-pin[data-marked="true"] > span {
+  border-color: var(--vet-danger);
+  background: var(--vet-danger-bg);
+}
+
+.vet-anatomy-pin svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.vet-anatomy-rotate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 3ch;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--vet-muted);
+  font-size: 0.825rem;
+}
+
+.vet-anatomy-rotate input {
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  accent-color: var(--vet-brand);
+}
+
+.vet-anatomy-position {
+  align-items: end;
+}
+
+.vet-anatomy-position .vet-field {
+  flex: 1 1 10rem;
+}
+
+@media (hover: hover) {
+  .vet-anatomy-pin:hover > span {
+    background: var(--vet-tint);
+  }
+}
+
+@media (max-width: 57rem) {
+  .vet-record-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 32rem) {
+  .vet-anatomy,
+  .vet-injury-history,
+  .vet-record-identity,
+  .vet-record-list li {
+    padding-inline: 0.9rem;
+  }
+}
