@@ -119,3 +119,87 @@ Phải kiểm tra tình huống bác sĩ khóa một ngựa đã có lịch: l�
 Phải kiểm tra đổi vai trò, truy cập trực tiếp URL, chủ ngựa cố xem ngựa người khác, lịch trùng ngựa/nhân viên, form sai dữ liệu và trạng thái rỗng/lỗi. Kiểm tra tối thiểu ở chiều rộng 375px, 768px và 1440px để tránh vỡ bố cục; bảng rộng có thể cuộn ngang có chủ đích. Viết test cho kiểm tra khóa, quyền, xung đột lịch và validation; Vitest + React Testing Library là lựa chọn đề xuất nếu dự án chưa có công cụ test.
 
 Khi bàn giao mã nguồn, báo rõ chức năng hoàn thành, phần mock, phần tạm thay thế 3D, phần chưa làm và kết quả build/test đã chạy thực tế. Không ghi test đã pass nếu chưa chạy. Không coi Flow 4–5, báo cáo tài chính, backend, kết nối realtime thật hay mô hình 3D là hoàn tất nếu chỉ có placeholder.
+
+## 12. Bộ hướng dẫn và prompt cho AI
+
+Phần này là bộ hướng dẫn/prompt tham khảo được lưu trong README, **không phải Claude Skill hay skill tự động đã cài/đăng ký**. AI hoặc thành viên nhóm cần chủ động dùng các prompt phù hợp. Chúng bổ sung cho yêu cầu và thứ tự ưu tiên ở các phần trên, không thay thế hoặc nới lỏng chúng.
+
+### Quy trình áp dụng
+
+1. Đọc toàn bộ README, cấu trúc dự án và `package.json` trước khi đề xuất hoặc sửa mã.
+2. Phân tích nghiệp vụ và quyền của năm vai trò: Head Trainer, Veterinarian, Groom / Stable Hand, Horse Owner và Club Manager. Tách quyền xem, tạo, sửa, xác nhận và hủy; không suy diễn quyền chỉ từ tên vai trò.
+3. Mô hình hóa các luồng và trạng thái dữ liệu trước khi vẽ màn hình. Hoàn thiện Flow 1–3 trước; Flow 4–5 vẫn là tùy chọn.
+4. Thiết kế điều hướng và màn hình theo công việc của từng vai trò, sau đó mới triển khai bằng stack và cấu trúc hiện có.
+5. Nghiệm thu theo luồng người dùng, phân quyền, trạng thái lỗi và các tiêu chí ở mục 11; báo rõ phần chưa làm và kiểm tra nào thực sự đã chạy.
+
+### Prompt 1 — Phân tích nghiệp vụ
+
+```text
+Đọc toàn bộ README và yêu cầu tôi cung cấp bên dưới. Chỉ phân tích, chưa viết mã.
+Tóm tắt mục tiêu và phạm vi; lập bảng vai trò × dữ liệu × hành động được phép;
+liệt kê quy tắc nghiệp vụ, điều kiện trước/sau, dữ liệu dùng chung và điểm chưa rõ.
+Phân biệt yêu cầu bắt buộc với tùy chọn, không tự mở rộng phạm vi.
+Ưu tiên Flow 1–3; đánh dấu Flow 4–5 là tùy chọn. Kiểm tra riêng quy tắc khóa
+huấn luyện y tế và quyền gỡ khóa. Nếu yêu cầu mâu thuẫn README hoặc chưa đủ
+thông tin, nêu rõ mâu thuẫn/giả định, không âm thầm tự quyết.
+Đầu vào bổ sung: [DÁN YÊU CẦU HOẶC USER STORY]
+```
+
+### Prompt 2 — Mô hình hóa luồng nghiệp vụ
+
+```text
+Dựa trên README và mô tả sau, mô hình hóa luồng nghiệp vụ trước khi thiết kế UI.
+Với mỗi luồng, ghi: tác nhân và quyền; điều kiện đầu vào; luồng chính từng bước;
+nhánh thay thế/lỗi; dữ liệu được đọc/tạo/cập nhật; trạng thái trước/sau; quy tắc
+chặn và cách truy vết. Nêu điểm liên thông giữa hồ sơ ngựa, lịch tập và hồ sơ y tế.
+Không bỏ qua kiểm tra lại TrainingLock khi lập lịch và bắt đầu tập; trạng thái
+Chấn thương/Cách ly cũng phải chặn tập khi thiếu bản ghi khóa. Không tự gỡ khóa.
+Kết thúc bằng các ca kiểm thử thành công, thất bại và biên. Chưa viết mã.
+Luồng cần phân tích: [FLOW HOẶC NGHIỆP VỤ CỤ THỂ]
+```
+
+### Prompt 3 — Thiết kế UI theo vai trò
+
+```text
+Thiết kế UI frontend cho [VAI TRÒ] dựa trên quyền và luồng đã được xác nhận.
+Đề xuất mục tiêu dashboard, điều hướng, danh sách màn hình và hành động chính;
+trên mỗi màn hình mô tả dữ liệu, bộ lọc, form, trạng thái tải/rỗng/lỗi/không quyền
+và phản hồi sau thao tác. Nêu rõ hành động nào bị ẩn hoặc vô hiệu hóa theo quyền,
+nhưng không xem đó là biện pháp bảo mật thay backend.
+Giữ UI nhất quán giữa các vai trò nhưng không hiển thị công việc ngoài phạm vi
+của họ. Thiết kế responsive, dùng nhãn và đơn vị rõ ràng, trạng thái không chỉ
+phân biệt bằng màu sắc, có keyboard/focus và thông báo lỗi dễ hiểu. Tôn trọng
+ưu tiên Flow 1–3 và không tạo link tới Flow 4–5 khi chưa triển khai.
+Đầu ra: sơ đồ điều hướng, mô tả màn hình theo vai trò, component cần dùng chung,
+và các tình huống cần kiểm chứng. Chưa viết mã.
+```
+
+### Prompt 4 — Lập trình frontend
+
+```text
+Triển khai [MÀN HÌNH/USER STORY] theo README và thiết kế đã duyệt. Trước khi sửa,
+kiểm tra cấu trúc mã, package.json và quy ước hiện tại; chỉ dùng công nghệ, thư
+viện và script phù hợp với dự án. Chỉ làm frontend, dùng dữ liệu/mock và state
+chia sẻ nhất quán; không tạo backend, API server, cơ sở dữ liệu hoặc kết nối thiết
+bị thật. Giữ thay đổi trong phạm vi yêu cầu, không refactor phần không liên quan.
+Áp dụng quyền ở menu, route và thao tác; kiểm tra quy tắc nghiệp vụ tại điểm thực
+thi chứ không chỉ dựa vào trạng thái nút. Không cho ngựa bị khóa hoặc Chấn thương/
+Cách ly bắt đầu buổi tập; chỉ Veterinarian được chủ động gỡ khóa. Tạo phản hồi
+thành công/lỗi thật theo state, không giả lập thành công cho chức năng chưa làm.
+Sau khi sửa, chạy các lệnh kiểm tra phù hợp có thật trong package.json, báo kết quả
+thực tế và nêu file/chức năng chưa hoàn tất.
+```
+
+### Prompt 5 — Nghiệm thu và rà soát
+
+```text
+Rà soát [THAY ĐỔI/BRANCH] đối chiếu README và chỉ báo lỗi có thể tái hiện.
+Kiểm tra luồng hoàn chỉnh Flow 1–3, dữ liệu ngựa nhất quán giữa hồ sơ/lịch/y tế,
+phân quyền năm vai trò, truy cập URL trực tiếp, validation, xung đột lịch và trạng
+thái loading/empty/error/no access. Kiểm tra đặc biệt việc khóa một ngựa đã có lịch,
+ngựa Chấn thương/Cách ly nhưng thiếu khóa, không tự gỡ khóa khi đổi trạng thái,
+và quyền dừng/gỡ khóa. Xác nhận Flow 4–5 không bị trình bày như đã hoàn tất nếu
+chỉ là placeholder. Kiểm tra responsive và accessibility theo tiêu chí README.
+Trả kết quả theo mức độ: lỗi + bước tái hiện + vị trí; sau đó liệt kê kiểm tra đã
+chạy và kết quả. Không khẳng định test/build pass nếu chưa chạy.
+```
