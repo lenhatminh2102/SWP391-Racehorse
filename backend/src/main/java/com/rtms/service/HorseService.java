@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /** Hồ sơ ngựa và phả hệ (BR-06, BR-07). */
@@ -138,5 +139,11 @@ public class HorseService {
 
     private static String trimToNull(String s) {
         return isBlank(s) ? null : s.trim();
+    }
+
+    /** Ngựa đang ở trung tâm và có ô chuồng, kèm khu và Groom phụ trách (Flow 04). */
+    @Transactional(readOnly = true)
+    public List<Horse> activeInStalls() {
+        return horseRepository.findInStallsByLifeStatus(LifeStatus.ACTIVE);
     }
 }
