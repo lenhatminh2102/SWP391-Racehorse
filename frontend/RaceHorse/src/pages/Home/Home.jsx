@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { logout as logoutUser } from '../../../api/authService.js'
 // Photo by Tom Fisk: https://www.pexels.com/photo/13106979/
 import groomPhoto from '../../assets/images/home-horse-groom.jpg'
+import { getWorkspacePath } from '../../routes/workspaceRoutes.js'
 import './Home.css'
 
 const sections = [
@@ -64,6 +65,7 @@ function HomeNavigation({ label, className }) {
 
 export default function Home({ user = null }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const workspacePath = getWorkspacePath(user?.role)
   const loginNotice = new URLSearchParams(window.location.search).get('login') === 'success'
 
   useEffect(() => {
@@ -108,8 +110,8 @@ export default function Home({ user = null }) {
           <HomeNavigation label="Điều hướng chính" className="home-nav" />
           {user ? (
             <div className="home-account">
-              {user.role === 'HORSE_OWNER' && (
-                <a className="home-login-button" href="/owner/dashboard">Khu vực của tôi</a>
+              {workspacePath && (
+                <a className="home-login-button" href={workspacePath}>Khu vực của tôi</a>
               )}
               <span className="home-greeting">Xin chào, {user.fullName}!</span>
               <button className="home-logout-button" type="button" onClick={handleLogout} disabled={isLoggingOut}>

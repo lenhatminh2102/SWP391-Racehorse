@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { login as authenticate } from '../../../api/authService.js'
 import groomPhoto from '../../assets/images/home-horse-groom.jpg'
 import loginHorsePhoto from '../../assets/images/login-horse-profile.webp'
+import { getLoginDestination } from '../../routes/workspaceRoutes.js'
 import './AuthPage.css'
 
 function EyeIcon({ visible }) {
@@ -62,7 +63,8 @@ export default function AuthPage({ mode }) {
         email: data.get('email'),
         password: data.get('password'),
       })
-      window.location.assign(user.role === 'HORSE_OWNER' ? '/owner/dashboard' : '/?login=success')
+      const requested = new URLSearchParams(window.location.search).get('next')
+      window.location.assign(getLoginDestination(user.role, requested) || '/?login=success')
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Đăng nhập thất bại. Vui lòng thử lại.')
     } finally {

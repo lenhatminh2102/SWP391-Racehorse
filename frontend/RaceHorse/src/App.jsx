@@ -8,6 +8,8 @@ import MyHorses from './pages/horse-owner/MyHorses/MyHorses.jsx'
 import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.jsx'
 import TrainingProgress from './pages/horse-owner/TrainingProgress/TrainingProgress.jsx'
 import Notes from './pages/horse-owner/Notes/Notes.jsx'
+import VetLayout from './layouts/VetLayout.jsx'
+import { getLoginDestination, getMedicalHorseId, getMedicalPage, medicalPaths } from './routes/workspaceRoutes.js'
 
 const ownerPages = {
   '/owner': OwnerDashboard,
@@ -36,7 +38,8 @@ function ProtectedRoute({ user, children }) {
 }
 
 function GuestRoute({ user, children }) {
-  const destination = user?.role === 'HORSE_OWNER' ? '/owner/dashboard' : '/'
+  const requested = new URLSearchParams(window.location.search).get('next')
+  const destination = getLoginDestination(user?.role, requested) || '/'
   return user ? <Redirect to={destination} /> : children
 }
 
@@ -74,6 +77,23 @@ export default function App() {
 
   if (path === '/') {
     return <Home user={user} />
+  }
+
+  const medicalPage = getMedicalPage(path)
+  const medicalHorseId = getMedicalHorseId(path)
+  if (medicalPage || medicalHorseId) {
+    if (!user) {
+      const query = new URLSearchParams({ next: path + window.location.search })
+      return <Redirect to={`/login?${query}`} />
+    }
+    if (user.role !== 'VETERINARIAN') return <Redirect to="/" />
+    if (medicalHorseId) return <Redirect to={`${medicalPaths.health}?horse=${medicalHorseId}`} />
+    if (medicalPage === 'locks') {
+      const search = new URLSearchParams(window.location.search)
+      search.delete('new')
+      return <Redirect to={`${medicalPaths.health}${search.size ? `?${search}` : ''}#training-locks`} />
+    }
+    return <VetLayout user={user} page={medicalPage} />
   }
 
   const OwnerPage = ownerPages[path]
