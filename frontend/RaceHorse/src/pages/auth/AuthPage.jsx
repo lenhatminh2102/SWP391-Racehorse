@@ -58,11 +58,11 @@ export default function AuthPage({ mode }) {
 
     setIsSubmitting(true)
     try {
-      await authenticate({
+      const user = await authenticate({
         email: data.get('email'),
         password: data.get('password'),
       })
-      window.location.assign('/?login=success')
+      window.location.assign(user.role === 'HORSE_OWNER' ? '/owner/dashboard' : '/?login=success')
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Đăng nhập thất bại. Vui lòng thử lại.')
     } finally {

@@ -108,6 +108,9 @@ export default function Home({ user = null }) {
           <HomeNavigation label="Điều hướng chính" className="home-nav" />
           {user ? (
             <div className="home-account">
+              {user.role === 'HORSE_OWNER' && (
+                <a className="home-login-button" href="/owner/dashboard">Khu vực của tôi</a>
+              )}
               <span className="home-greeting">Xin chào, {user.fullName}!</span>
               <button className="home-logout-button" type="button" onClick={handleLogout} disabled={isLoggingOut}>
                 {isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
