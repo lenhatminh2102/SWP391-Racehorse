@@ -1,0 +1,150 @@
+.owner-horse-page-art-photo {
+  position: relative;
+  height: 12rem;
+  padding: 0;
+}
+
+.owner-horse-page-art-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+}
+
+.owner-horse-page-art-photo > span {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.75rem;
+  color: var(--owner-ink);
+  background: var(--owner-card);
+}
+
+.owner-horse-basic-info {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+}
+
+.owner-horse-basic-info dt {
+  color: var(--owner-muted);
+  font-size: 0.75rem;
+}
+
+.owner-horse-basic-info dd {
+  margin: 0.3rem 0 0;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.owner-add-horse-modal {
+  width: min(100% - 2rem, 38rem);
+  margin: auto;
+  color: var(--owner-ink);
+  font: inherit;
+  overscroll-behavior: contain;
+}
+
+.owner-add-horse-modal::backdrop {
+  background: rgb(30 20 15 / 62%);
+}
+
+.owner-add-horse-modal .owner-modal-close {
+  width: 2.75rem;
+}
+
+.owner-add-horse-modal .owner-form-field {
+  font-size: 0.8rem;
+}
+
+.owner-add-horse-modal .owner-form-field :is(input, select) {
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+}
+
+.owner-add-horse-modal input[readonly] {
+  color: var(--owner-muted);
+  background: var(--owner-paper);
+}
+
+.owner-photo-upload {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  padding: 1rem;
+  border: 1px solid var(--owner-rule);
+  border-radius: 0.4rem;
+  background: var(--owner-paper);
+}
+
+.owner-photo-preview {
+  display: grid;
+  width: 6rem;
+  aspect-ratio: 1;
+  overflow: clip;
+  place-items: center;
+  border: 1px solid var(--owner-rule);
+  border-radius: 0.35rem;
+  color: var(--owner-copper);
+  background: var(--owner-card);
+}
+
+.owner-photo-preview > svg {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.owner-photo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.owner-photo-help {
+  margin-block-start: 0.5rem !important;
+  color: var(--owner-muted);
+  font-size: 0.75rem;
+}
+
+.owner-photo-remove {
+  min-height: 2.75rem;
+  margin-block-start: 0.25rem;
+  padding: 0 0.5rem;
+  border: 0;
+  color: var(--owner-brown);
+  background: transparent;
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.owner-add-horse-modal :is(button, input, select):focus-visible {
+  outline: 2px solid var(--owner-copper);
+  outline-offset: 3px;
+}
+
+.owner-add-horse-modal button:disabled {
+  border-color: var(--owner-rule);
+  color: var(--owner-muted) !important;
+  background: var(--owner-paper);
+  cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .owner-add-horse-modal {
+    width: calc(100% - 1rem);
+    border-radius: 0.65rem;
+  }
+
+  .owner-photo-upload {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .owner-photo-preview {
+    width: 5rem;
+  }
+}

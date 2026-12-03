@@ -1,10 +1,19 @@
+import { demoHorses } from './demoHorses.js'
+
 export const OWNER_HORSES_STORAGE_KEY = 'racehorse.owner.horses'
 
-const demoHorses = [
-  { id: 'RH-024', name: 'Ánh Dương', breed: 'Thoroughbred', age: '5 tuổi', gender: 'Ngựa cái', status: 'Sẵn sàng', tone: 'ready', weight: 512, change: '+2,4 kg', note: 'Thể trạng ổn định' },
-  { id: 'RH-017', name: 'Mây Trắng', breed: 'Arabian', age: '4 tuổi', gender: 'Ngựa cái', status: 'Theo dõi', tone: 'watch', weight: 468, change: '+0,8 kg', note: 'Đang hồi phục sau buổi tập' },
-  { id: 'RH-031', name: 'Phi Vân', breed: 'Thoroughbred', age: '6 tuổi', gender: 'Ngựa đực', status: 'Sẵn sàng', tone: 'ready', weight: 506, change: '+1,2 kg', note: 'Không có cảnh báo sức khỏe' },
-]
+export function getOwnerToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
+}
+
+export function calculateHorseAge(dateOfBirth, asOf = getOwnerToday()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth || '')) return null
+  const birthDate = new Date(`${dateOfBirth}T00:00:00Z`)
+  if (!Number.isFinite(birthDate.getTime()) || birthDate.toISOString().slice(0, 10) !== dateOfBirth || dateOfBirth > asOf) return null
+
+  const years = Number(asOf.slice(0, 4)) - Number(dateOfBirth.slice(0, 4))
+  return years - (asOf.slice(5) < dateOfBirth.slice(5) ? 1 : 0)
+}
 
 export const ownerSessions = [
   { day: '03', month: 'THG 12', time: '06:30', title: 'Chạy bền nhẹ', horse: 'Ánh Dương', detail: '2.400 m · Sân cỏ', type: 'Huấn luyện' },
@@ -21,15 +30,29 @@ export const ownerNotes = [
 ]
 
 export function getOwnerHorses() {
+  let horses = demoHorses
   try {
     const stored = window.localStorage.getItem(OWNER_HORSES_STORAGE_KEY)
-    if (stored === null) return demoHorses.map((horse) => ({ ...horse }))
-
     const parsed = JSON.parse(stored)
-    return Array.isArray(parsed) ? parsed : demoHorses.map((horse) => ({ ...horse }))
+    if (Array.isArray(parsed)) {
+      horses = parsed
+      const newDemo = demoHorses.at(-1)
+      const hasExistingDemo = horses.some((horse) => demoHorses.slice(0, -1).some((demo) => demo.id === horse.id))
+      const hasNewDemo = horses.some((horse) => horse.demoKey === newDemo.demoKey
+        || (horse.id === newDemo.id && horse.name === newDemo.name && horse.change === newDemo.change))
+      if (hasExistingDemo && !hasNewDemo) {
+        const id = horses.some((horse) => horse.id === newDemo.id) ? createOwnerHorseId(horses) : newDemo.id
+        horses = [...horses, { ...newDemo, id }]
+      }
+    }
   } catch {
-    return demoHorses.map((horse) => ({ ...horse }))
+    // Use the demo records if browser storage is unavailable.
   }
+
+  return horses.map((horse) => {
+    const age = calculateHorseAge(horse.dateOfBirth)
+    return { ...horse, age: age === null ? horse.age || 'Chưa cập nhật' : `${age} tuổi` }
+  })
 }
 
 export function saveOwnerHorses(horses) {
