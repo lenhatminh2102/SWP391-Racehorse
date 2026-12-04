@@ -9,6 +9,8 @@ import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.js
 import TrainingProgress from './pages/horse-owner/TrainingProgress/TrainingProgress.jsx'
 import Notes from './pages/horse-owner/Notes/Notes.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
+import ManagerLayout from './layouts/ManagerLayout.jsx'
+import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
 import { getLoginDestination, getMedicalHorseId, getMedicalPage, medicalPaths } from './routes/workspaceRoutes.js'
 
 const ownerPages = {
@@ -19,6 +21,18 @@ const ownerPages = {
   '/owner/health': HealthTracking,
   '/owner/schedule': TrainingProgress,
   '/owner/notes': Notes,
+}
+
+const managerPages = {
+  '/manager': 'dashboard',
+  '/manager/dashboard': 'dashboard',
+  '/manager/horses': 'horses',
+  '/manager/staff': 'staff',
+  '/manager/inventory': 'inventory',
+  '/manager/training': 'training',
+  '/manager/finance': 'finance',
+  '/manager/audit': 'audit',
+  '/manager/access': 'access',
 }
 
 function getPathname() {
@@ -94,6 +108,17 @@ export default function App() {
       return <Redirect to={`${medicalPaths.health}${search.size ? `?${search}` : ''}#training-locks`} />
     }
     return <VetLayout user={user} page={medicalPage} />
+  }
+
+  const managerPage = managerPages[path]
+  if (managerPage) {
+    if (!user) {
+      const query = new URLSearchParams({ next: path + window.location.search })
+      return <Redirect to={`/login?${query}`} />
+    }
+    return user.role === 'CLUB_MANAGER'
+      ? <ManagerLayout user={user} page={managerPage}><ManagerWorkspace page={managerPage} user={user} /></ManagerLayout>
+      : <Redirect to={getLoginDestination(user.role) || '/'} />
   }
 
   const OwnerPage = ownerPages[path]
