@@ -1,3 +1,4 @@
+import horseMasterLogo from '../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
 import { logout } from '../../api/authService.js'
 import './ManagerLayout.css'
@@ -50,7 +51,10 @@ export default function ManagerLayout({ user, page, children }) {
     <div className="manager-app">
       <a className="manager-skip" href="#manager-main">Đến nội dung chính</a>
       <aside className={`manager-sidebar${menuOpen ? ' is-open' : ''}`}>
-        <a className="manager-brand" href="/manager/dashboard"><span>R</span><b>RaceHorse</b></a>
+        <a className="manager-brand" href="/manager/dashboard">
+          <img className="manager-brand-mark" src={horseMasterLogo} alt="" />
+          <b>HorseMaster</b>
+        </a>
         <p className="manager-nav-caption">TRUNG TÂM CỦA BẠN</p>
         <nav className="manager-nav" aria-label="Điều hướng quản lý">
           {links.map((item) => (
@@ -59,16 +63,16 @@ export default function ManagerLayout({ user, page, children }) {
             </a>
           ))}
         </nav>
-        <div className="manager-sidebar-foot"><span className="manager-club-mark">RH</span><span><b>Trung tâm RaceHorse</b><small>Không gian quản lý</small></span></div>
+        <div className="manager-sidebar-foot"><img className="manager-club-mark" src={horseMasterLogo} alt="" /><span><b>Trung tâm HorseMaster</b><small>Không gian quản lý</small></span></div>
       </aside>
 
       <main className="manager-main" id="manager-main" tabIndex={-1}>
         <header className="manager-topbar">
           <button className="manager-menu-toggle" type="button" aria-label="Mở điều hướng" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Icon name="menu" /></button>
-          <div className="manager-crumb"><a href="/manager/dashboard">RaceHorse</a><span>/</span>Quản lý câu lạc bộ</div>
+          <div className="manager-crumb"><a href="/manager/dashboard">HorseMaster</a><span>/</span>Quản lý câu lạc bộ</div>
           <div className="manager-account"><span className="manager-avatar">{(user?.fullName || 'QL').trim().slice(0, 1).toUpperCase()}</span><span className="manager-account-copy"><b>{user?.fullName || 'Quản lý'}</b><small>Quản lý câu lạc bộ</small></span><button className="manager-logout" type="button" onClick={signOut} disabled={loggingOut} aria-label="Đăng xuất" title="Đăng xuất"><Icon name="logout" /></button></div>
         </header>
-        <div className="manager-content">{children}<footer className="manager-footer"><span>RaceHorse · Không gian quản lý</span><span>Dữ liệu demo</span></footer></div>
+        <div className="manager-content">{children}<footer className="manager-footer"><span>HorseMaster · Không gian quản lý</span><span>Dữ liệu demo</span></footer></div>
       </main>
       {menuOpen && <button className="manager-scrim" type="button" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} />}
     </div>

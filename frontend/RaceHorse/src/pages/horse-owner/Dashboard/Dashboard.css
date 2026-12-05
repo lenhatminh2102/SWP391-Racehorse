@@ -32,7 +32,7 @@
 }
 
 .owner-brand { display: inline-flex; align-items: center; gap: 0.7rem; padding-inline: 0.7rem; color: inherit; font-family: 'Bricolage Grotesque', 'Segoe UI', sans-serif; font-size: 1.45rem; font-weight: 750; letter-spacing: -0.045em; text-decoration: none; }
-.owner-brand-mark { display: grid; width: 2.3rem; aspect-ratio: 1; place-items: center; border: 1px solid #d9b18e; border-radius: 50%; color: #ecc39f; font: italic 1.2rem/1 Georgia, serif; }
+.owner-brand-mark { width: 2.3rem; flex: none; }
 .owner-sidebar-label { margin: 3rem 0 0.8rem !important; padding-inline: 0.8rem; color: #bba394; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.14em; }
 .owner-side-nav { display: grid; gap: 0.35rem; }
 .owner-side-nav a { display: flex; min-height: 2.9rem; align-items: center; gap: 0.85rem; padding: 0.65rem 0.8rem; border-radius: 0.4rem; color: #e7d8cc; font-size: 0.82rem; text-decoration: none; transition: background 140ms ease, color 140ms ease; }

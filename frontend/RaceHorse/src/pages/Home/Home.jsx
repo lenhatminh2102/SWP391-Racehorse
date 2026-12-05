@@ -1,3 +1,4 @@
+import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useEffect, useState } from 'react'
 import { logout as logoutUser } from '../../../api/authService.js'
 // Photo by Tom Fisk: https://www.pexels.com/photo/13106979/
@@ -101,11 +102,11 @@ export default function Home({ user = null }) {
           <button
             className="home-wordmark"
             type="button"
-            aria-label="RaceHorse, về đầu trang"
+            aria-label="HorseMaster, về đầu trang"
             onClick={() => scrollToSection('trang-chu')}
           >
-            <span className="home-brand-mark" aria-hidden="true">R</span>
-            <span>RaceHorse</span>
+            <img className="home-brand-mark" src={horseMasterLogo} alt="" />
+            <span>HorseMaster</span>
           </button>
           <HomeNavigation label="Điều hướng chính" className="home-nav" />
           {user ? (
@@ -151,7 +152,7 @@ export default function Home({ user = null }) {
               Quản lý hồ sơ, tổ chức huấn luyện và theo dõi sức khỏe ngựa đua trên một nền tảng — giúp đội ngũ phối hợp chủ động mỗi ngày.
             </p>
             <a className="home-action" href="/register">
-              Khám phá RaceHorse
+              Khám phá HorseMaster
             </a>
           </div>
         </section>
@@ -160,7 +161,7 @@ export default function Home({ user = null }) {
           <h2 id="intro-title">Nắm bắt từng ngựa. Kết nối cả đội&nbsp;ngũ.</h2>
           <p>
             Khi hồ sơ ngựa, lịch tập và kết quả thăm khám nằm ở nhiều nơi, việc tra cứu và bàn giao dễ mất thời gian.
-            RaceHorse tập trung những thông tin quan trọng để đội ngũ thuận tiện theo dõi và phối hợp trong công việc hằng ngày.
+            HorseMaster tập trung những thông tin quan trọng để đội ngũ thuận tiện theo dõi và phối hợp trong công việc hằng ngày.
           </p>
         </section>
 
@@ -168,7 +169,7 @@ export default function Home({ user = null }) {
           <div id="nghiep-vu" className="home-shell home-feature-layout">
             <div className="home-feature-intro">
               <h2 id="features-title">Mọi thông tin quan trọng trong một hệ thống.</h2>
-              <p>Các tính năng RaceHorse được thiết kế để hỗ trợ đội ngũ mỗi ngày.</p>
+              <p>Các tính năng HorseMaster được thiết kế để hỗ trợ đội ngũ mỗi ngày.</p>
             </div>
             <ul className="home-feature-list">
               {features.map(({ title, description }) => (
@@ -205,12 +206,12 @@ export default function Home({ user = null }) {
         <div className="home-shell home-footer-inner">
           <div className="home-footer-main">
             <div className="home-footer-brand">
-              <p className="home-footer-wordmark">RaceHorse</p>
+              <p className="home-footer-wordmark">HorseMaster</p>
               <p>Nền tảng quản lý hồ sơ, huấn luyện và sức khỏe ngựa đua.</p>
             </div>
             <HomeNavigation label="Điều hướng cuối trang" className="home-nav home-footer-nav" />
           </div>
-          <p className="home-footer-meta">© RaceHorse. Bảo lưu mọi quyền.</p>
+          <p className="home-footer-meta">© HorseMaster. Bảo lưu mọi quyền.</p>
         </div>
       </footer>
     </div>

@@ -1,3 +1,4 @@
+import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
 import { logout as logoutUser } from '../../../api/authService.js'
 import { getOwnerHorses } from '../../../demo/ownerData.js'
@@ -44,8 +45,9 @@ export default function OwnerLayout({ user, page, children }) {
   return (
     <div className="owner-dashboard">
       <aside className="owner-sidebar">
-        <a className="owner-brand" href="/" aria-label="RaceHorse - trang chủ">
-          <span className="owner-brand-mark">R</span><span>RaceHorse</span>
+        <a className="owner-brand" href="/" aria-label="HorseMaster - trang chủ">
+          <img className="owner-brand-mark" src={horseMasterLogo} alt="" />
+          <span>HorseMaster</span>
         </a>
         <p className="owner-sidebar-label">KHÔNG GIAN CỦA BẠN</p>
         <nav className="owner-side-nav" aria-label="Điều hướng chủ ngựa">
@@ -64,7 +66,7 @@ export default function OwnerLayout({ user, page, children }) {
 
       <main className="owner-main">
         <header className="owner-topbar">
-          <div className="owner-breadcrumb"><a href="/owner/dashboard">RaceHorse</a><span>/</span>Khu vực chủ ngựa</div>
+          <div className="owner-breadcrumb"><a href="/owner/dashboard">HorseMaster</a><span>/</span>Khu vực chủ ngựa</div>
           <div className="owner-profile-menu">
             <div className="owner-avatar" aria-hidden="true">{(user?.fullName || 'CN').trim().slice(0, 1).toUpperCase()}</div>
             <div className="owner-profile-text"><strong>{user?.fullName || 'Chủ sở hữu'}</strong><span>Chủ sở hữu Ngựa</span></div>
@@ -74,7 +76,7 @@ export default function OwnerLayout({ user, page, children }) {
 
         <div className="owner-content">
           {children}
-          <footer className="owner-footer"><span>RaceHorse · Thông tin dành riêng cho chủ sở hữu</span><span>Dữ liệu trình diễn, chưa đồng bộ hệ thống thực tế</span></footer>
+          <footer className="owner-footer"><span>HorseMaster · Thông tin dành riêng cho chủ sở hữu</span><span>Dữ liệu trình diễn, chưa đồng bộ hệ thống thực tế</span></footer>
         </div>
       </main>
     </div>

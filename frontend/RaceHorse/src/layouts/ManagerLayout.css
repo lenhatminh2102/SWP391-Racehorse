@@ -26,7 +26,7 @@
 .manager-app button:disabled { cursor: not-allowed; opacity: .55; }
 .manager-sidebar { position: fixed; z-index: 5; inset: 0 auto 0 0; display: flex; width: 264px; flex-direction: column; padding: 25px 16px 16px; color: #f6eee8; background: var(--manager-brand); }
 .manager-brand { display: flex; align-items: center; gap: 11px; padding: 0 3px; color: #fff !important; font-size: 23px; letter-spacing: -.04em; text-decoration: none; }
-.manager-brand > span { display: grid; width: 42px; aspect-ratio: 1; place-items: center; border: 1px solid var(--manager-accent); border-radius: 50%; color: var(--manager-accent); font: italic 22px Georgia, serif; }
+.manager-brand-mark { width: 42px; flex: none; }
 .manager-nav-caption { margin: 38px 8px 12px !important; color: #bca79a; font-size: 10px; font-weight: 700; letter-spacing: .14em; }
 .manager-nav { display: grid; gap: 5px; }
 .manager-nav a { display: flex; min-height: 45px; align-items: center; gap: 12px; padding: 0 11px; border-radius: 8px; color: #e7dcd4; text-decoration: none; font-weight: 550; transition: background .15s ease, color .15s ease; }
@@ -36,7 +36,7 @@
 .manager-sidebar-foot { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 14px 8px 3px; border-top: 1px solid #ffffff20; font-size: 11px; }
 .manager-sidebar-foot > span:last-child { display: grid; gap: 2px; }
 .manager-sidebar-foot small { color: #c7b7ac; }
-.manager-club-mark { display: grid; width: 35px; aspect-ratio: 1; place-items: center; border-radius: 9px; background: #ffffff14; color: var(--manager-accent); font-size: 11px; font-weight: 800; }
+.manager-club-mark { width: 35px; flex: none; }
 .manager-main { min-width: 0; min-height: 100dvh; margin-left: 264px; }
 .manager-topbar { position: sticky; z-index: 3; top: 0; display: flex; min-height: 68px; align-items: center; justify-content: space-between; gap: 16px; padding: 10px clamp(18px, 3vw, 42px); border-bottom: 1px solid var(--manager-line); background: #fffefdF2; backdrop-filter: blur(12px); }
 .manager-crumb { display: flex; align-items: center; gap: 10px; color: var(--manager-muted); font-size: 12px; }

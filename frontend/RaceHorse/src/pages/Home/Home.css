@@ -129,14 +129,8 @@
 }
 
 .home-brand-mark {
-  display: grid;
   inline-size: 2.5rem;
-  aspect-ratio: 1;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--color-bay);
-  color: var(--color-copper);
-  font: italic 1.375rem/1 Georgia, serif;
+  flex: none;
 }
 
 .home-wordmark:hover {

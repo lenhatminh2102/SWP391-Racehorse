@@ -1,3 +1,4 @@
+import horseMasterLogo from '../assets/images/horsemaster-logo.svg'
 import { useEffect, useState } from 'react'
 import { logout } from '../../api/authService.js'
 import { getOwnerToday, OWNER_HORSES_STORAGE_KEY } from '../../demo/ownerData.js'
@@ -44,8 +45,9 @@ function VetHeader({ user, page, notices, horses, markRead }) {
   return (
     <header className="vet-topbar">
       <div className="vet-topbar-inner">
-        <a className="vet-brand" href={medicalPaths.dashboard} aria-label="RaceHorse, tổng quan bác sĩ thú y">
-          <span aria-hidden="true">R</span>RaceHorse
+        <a className="vet-brand" href={medicalPaths.dashboard} aria-label="HorseMaster, tổng quan bác sĩ thú y">
+          <img className="vet-brand-mark" src={horseMasterLogo} alt="" />
+          HorseMaster
         </a>
         <nav className="vet-nav" aria-label="Điều hướng bác sĩ thú y">
           {Object.entries(pages).map(([key, item]) => (
@@ -167,7 +169,7 @@ export default function VetLayout({ user, page }) {
       <main className="vet-content" id="vet-main" tabIndex={-1}>
         {error && <p className="vet-message vet-error" role="alert">{error}</p>}
         <Content key={page} data={data} horses={horses} update={update} today={today} />
-        <footer className="vet-footer"><span>Dữ liệu demo</span><span>RaceHorse / Khu bác sĩ thú y</span></footer>
+        <footer className="vet-footer"><span>Dữ liệu demo</span><span>HorseMaster / Khu bác sĩ thú y</span></footer>
       </main>
     </div>
   )

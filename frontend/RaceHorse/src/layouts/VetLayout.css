@@ -57,8 +57,8 @@
 }
 .vet-topbar :focus-visible { outline-color: var(--vet-accent); }
 .vet-brand { display: inline-flex; align-items: center; gap: .7rem; text-decoration: none; font: 760 1.85rem/1 var(--vet-title); white-space: nowrap; }
-.vet-brand > span, .vet-avatar { display: grid; width: 2.2rem; aspect-ratio: 1; place-items: center; border-radius: 50%; flex: none; }
-.vet-brand > span { border: 1px solid var(--vet-accent); color: var(--vet-accent); font: 700 1.15rem/1 var(--vet-body); }
+.vet-avatar { display: grid; width: 2.2rem; aspect-ratio: 1; place-items: center; border-radius: 50%; flex: none; }
+.vet-brand-mark { width: 2.2rem; flex: none; }
 .vet-nav { display: flex; align-items: center; gap: .3rem; }
 .vet-nav a {
   display: inline-flex;

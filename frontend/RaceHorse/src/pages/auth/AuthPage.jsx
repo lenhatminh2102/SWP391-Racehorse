@@ -1,3 +1,4 @@
+import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
 import { login as authenticate } from '../../../api/authService.js'
 import groomPhoto from '../../assets/images/home-horse-groom.jpg'
@@ -25,9 +26,9 @@ function EyeIcon({ visible }) {
 
 function BrandMark() {
   return (
-    <a className="auth-brand" href="/" aria-label="RaceHorse — về trang chủ">
-      <span className="auth-brand-mark" aria-hidden="true">R</span>
-      <span>RaceHorse</span>
+    <a className="auth-brand" href="/" aria-label="HorseMaster — về trang chủ">
+      <img className="auth-brand-mark" src={horseMasterLogo} alt="" />
+      <span>HorseMaster</span>
     </a>
   )
 }
@@ -74,7 +75,7 @@ export default function AuthPage({ mode }) {
 
   return (
     <main className="auth-page">
-      <section className="auth-story" aria-label="Giới thiệu RaceHorse">
+      <section className="auth-story" aria-label="Giới thiệu HorseMaster">
         <img
           className={isRegister ? 'auth-story-image' : 'auth-story-image auth-story-image-login'}
           src={isRegister ? groomPhoto : loginHorsePhoto}
@@ -90,7 +91,7 @@ export default function AuthPage({ mode }) {
           </div>
           <div className="auth-story-bottom">
             <span className="auth-story-line" />
-            <span>Racehorse Training &amp; Management</span>
+            <span>Quản lý và huấn luyện ngựa đua</span>
           </div>
         </div>
       </section>
@@ -101,7 +102,7 @@ export default function AuthPage({ mode }) {
           <a className="auth-back-home auth-back-home-top" href="/">← Trở về trang chủ</a>
           <div className="auth-heading">
             <span className="auth-eyebrow auth-eyebrow-dark">
-              {isRegister ? 'THAM GIA CÙNG RACEHORSE' : 'CHÀO MỪNG TRỞ LẠI'}
+              {isRegister ? 'THAM GIA CÙNG HORSEMASTER' : 'CHÀO MỪNG TRỞ LẠI'}
             </span>
             <h2 id="auth-title">{isRegister ? 'Tạo tài khoản' : 'Đăng nhập'}</h2>
             <p>
@@ -202,7 +203,7 @@ export default function AuthPage({ mode }) {
           </p>
         </div>
         <footer className="auth-copyright">
-          © {new Date().getFullYear()} RaceHorse. Bảo lưu mọi quyền.
+          © {new Date().getFullYear()} HorseMaster. Bảo lưu mọi quyền.
           {!isRegister && (
             <p>
               <a href="https://www.flickr.com/photos/50965924@N00/4914170407/">A Handsome Profile — David Paul Ohmer</a>
