@@ -36,6 +36,10 @@
 
 .auth-story-image { object-fit: cover; object-position: center; }
 .auth-story-shade { background: linear-gradient(180deg, rgb(32 20 15 / 39%) 0%, rgb(32 20 15 / 16%) 32%, rgb(32 20 15 / 78%) 100%); }
+.auth-story-image-register + .auth-story-shade {
+  background: linear-gradient(90deg, rgb(15 24 19 / 76%), rgb(15 24 19 / 45%) 65%, rgb(15 24 19 / 12%)),
+    linear-gradient(180deg, rgb(15 24 19 / 20%), transparent 40%, rgb(15 24 19 / 65%));
+}
 .auth-story-image-login { object-position: center 60%; }
 .auth-story-image-login + .auth-story-shade {
   background: linear-gradient(180deg, rgb(32 20 15 / 58%), rgb(32 20 15 / 12%) 55%, rgb(32 20 15 / 65%)),

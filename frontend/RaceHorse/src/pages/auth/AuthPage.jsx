@@ -1,7 +1,8 @@
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
 import { login as authenticate } from '../../../api/authService.js'
-import groomPhoto from '../../assets/images/home-horse-groom.jpg'
+// Photo source: https://images.unsplash.com/photo-1553284965-83fd3e82fa5a
+import registerHorsePhoto from '../../assets/images/register-white-horse.jpg'
 import loginHorsePhoto from '../../assets/images/login-horse-profile.webp'
 import { getLoginDestination } from '../../routes/workspaceRoutes.js'
 import './AuthPage.css'
@@ -77,9 +78,9 @@ export default function AuthPage({ mode }) {
     <main className="auth-page">
       <section className="auth-story" aria-label="Giới thiệu HorseMaster">
         <img
-          className={isRegister ? 'auth-story-image' : 'auth-story-image auth-story-image-login'}
-          src={isRegister ? groomPhoto : loginHorsePhoto}
-          alt={isRegister ? 'Người chăm sóc ngựa tại chuồng' : 'Ngựa nâu nhìn qua hàng rào ở trang trại Donamire'}
+          className={isRegister ? 'auth-story-image auth-story-image-register' : 'auth-story-image auth-story-image-login'}
+          src={isRegister ? registerHorsePhoto : loginHorsePhoto}
+          alt={isRegister ? 'Ngựa trắng đang chạy giữa nền cây xanh' : 'Ngựa nâu nhìn qua hàng rào ở trang trại Donamire'}
         />
         <div className="auth-story-shade" />
         <div className="auth-story-content">
