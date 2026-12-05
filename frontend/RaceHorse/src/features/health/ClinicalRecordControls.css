@@ -1,0 +1,57 @@
+/* Hallmark · v2.0.0 · app · RaceHorse · clinical record controls */
+
+.vet-record-muted {
+  color: var(--vet-muted);
+  font-size: 0.825rem;
+}
+
+.vet-record-horse-select {
+  min-inline-size: min(100%, 11rem);
+}
+
+.vet-record-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 1.05rem 1.35rem;
+  border-block-end: 1px solid var(--vet-line);
+}
+
+.vet-record-panel-head h2 {
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  font-size: 1.15rem;
+}
+
+.vet-record-form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.vet-record-form-actions {
+  justify-content: end;
+  margin-block-start: 0.3rem;
+}
+
+.vet-record-follow-up {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.vet-record-error {
+  color: var(--vet-danger);
+  font-size: 0.85rem;
+}
+
+.vet-record-panel .vet-record-delete {
+  color: var(--vet-danger);
+}
+
+@media (max-width: 32rem) {
+  .vet-record-panel-head {
+    padding-inline: 0.9rem;
+  }
+}

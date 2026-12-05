@@ -1,16 +1,15 @@
-# React + Vite
+# Frontend RaceHorse
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Đây là ứng dụng frontend React + Vite của hệ thống quản lý huấn luyện ngựa đua. Yêu cầu nghiệp vụ, năm vai trò, mức ưu tiên các flow, quy tắc phân quyền và bộ prompt hướng dẫn AI được mô tả trong [README gốc](../../README.md). Đọc tài liệu đó trước khi thay đổi giao diện hoặc nghiệp vụ.
 
-Currently, two official plugins are available:
+Chạy các lệnh sau tại thư mục `frontend/RaceHorse`:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+npm run dev
+npm run build
+npm run preview
+npm run lint
+```
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Dự án hiện chưa cấu hình script `test` trong `package.json`.

@@ -1,122 +1,136 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react'
+import { getCurrentUser } from '../api/authService.js'
+import Home from './pages/Home/Home.jsx'
+import Login from './pages/auth/Login/Login.jsx'
+import Register from './pages/auth/Register/Register.jsx'
+import OwnerDashboard from './pages/horse-owner/Dashboard/Dashboard.jsx'
+import MyHorses from './pages/horse-owner/MyHorses/MyHorses.jsx'
+import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.jsx'
+import TrainingProgress from './pages/horse-owner/TrainingProgress/TrainingProgress.jsx'
+import Notes from './pages/horse-owner/Notes/Notes.jsx'
+import VetLayout from './layouts/VetLayout.jsx'
+import ManagerLayout from './layouts/ManagerLayout.jsx'
+import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
+import { getLoginDestination, getMedicalHorseId, getMedicalPage, medicalPaths } from './routes/workspaceRoutes.js'
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+const ownerPages = {
+  '/owner': OwnerDashboard,
+  '/owner/dashboard': OwnerDashboard,
+  '/dashboard': OwnerDashboard,
+  '/owner/horses': MyHorses,
+  '/owner/health': HealthTracking,
+  '/owner/schedule': TrainingProgress,
+  '/owner/notes': Notes,
 }
 
-export default App
+const managerPages = {
+  '/manager': 'dashboard',
+  '/manager/dashboard': 'dashboard',
+  '/manager/horses': 'horses',
+  '/manager/staff': 'staff',
+  '/manager/inventory': 'inventory',
+  '/manager/training': 'training',
+  '/manager/finance': 'finance',
+  '/manager/audit': 'audit',
+  '/manager/access': 'access',
+}
+
+function getPathname() {
+  return window.location.pathname.replace(/\/$/, '') || '/'
+}
+
+function Redirect({ to }) {
+  useEffect(() => {
+    window.location.replace(to)
+  }, [to])
+
+  return null
+}
+
+function ProtectedRoute({ user, children }) {
+  return user ? children : <Redirect to="/login" />
+}
+
+function GuestRoute({ user, children }) {
+  const requested = new URLSearchParams(window.location.search).get('next')
+  const destination = getLoginDestination(user?.role, requested) || '/'
+  return user ? <Redirect to={destination} /> : children
+}
+
+export default function App() {
+  const [path, setPath] = useState(getPathname)
+  const [user, setUser] = useState(() => getCurrentUser())
+
+  useEffect(() => {
+    function syncAuthState() {
+      const nextUser = getCurrentUser()
+      setPath(getPathname())
+      setUser((previousUser) => previousUser?.id === nextUser?.id ? previousUser : nextUser)
+    }
+
+    window.addEventListener('popstate', syncAuthState)
+    window.addEventListener('storage', syncAuthState)
+    window.addEventListener('pageshow', syncAuthState)
+    const intervalId = window.setInterval(syncAuthState, 1000)
+
+    return () => {
+      window.removeEventListener('popstate', syncAuthState)
+      window.removeEventListener('storage', syncAuthState)
+      window.removeEventListener('pageshow', syncAuthState)
+      window.clearInterval(intervalId)
+    }
+  }, [])
+
+  if (path === '/login') {
+    return <GuestRoute user={user}><Login /></GuestRoute>
+  }
+
+  if (path === '/register') {
+    return <GuestRoute user={user}><Register /></GuestRoute>
+  }
+
+  if (path === '/') {
+    return <Home user={user} />
+  }
+
+  const medicalPage = getMedicalPage(path)
+  const medicalHorseId = getMedicalHorseId(path)
+  if (medicalPage || medicalHorseId) {
+    if (!user) {
+      const query = new URLSearchParams({ next: path + window.location.search })
+      return <Redirect to={`/login?${query}`} />
+    }
+    if (user.role !== 'VETERINARIAN') return <Redirect to="/" />
+    if (medicalHorseId) return <Redirect to={`${medicalPaths.health}?horse=${medicalHorseId}`} />
+    if (medicalPage === 'locks') {
+      const search = new URLSearchParams(window.location.search)
+      search.delete('new')
+      return <Redirect to={`${medicalPaths.health}${search.size ? `?${search}` : ''}#training-locks`} />
+    }
+    return <VetLayout user={user} page={medicalPage} />
+  }
+
+  const managerPage = managerPages[path]
+  if (managerPage) {
+    if (!user) {
+      const query = new URLSearchParams({ next: path + window.location.search })
+      return <Redirect to={`/login?${query}`} />
+    }
+    return user.role === 'CLUB_MANAGER'
+      ? <ManagerLayout user={user} page={managerPage}><ManagerWorkspace page={managerPage} user={user} /></ManagerLayout>
+      : <Redirect to={getLoginDestination(user.role) || '/'} />
+  }
+
+  const OwnerPage = ownerPages[path]
+  if (OwnerPage) {
+    return (
+      <ProtectedRoute user={user}>
+        {user?.role === 'HORSE_OWNER'
+          ? <OwnerPage user={user} />
+          : <Redirect to="/" />}
+      </ProtectedRoute>
+    )
+  }
+
+  return <ProtectedRoute user={user}><Home user={user} /></ProtectedRoute>
+}
