@@ -131,6 +131,52 @@
   margin-block-end: 1.25rem;
 }
 
+.owner-horse-details {
+  margin-block-end: 1.25rem;
+}
+
+.owner-horse-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.owner-horse-detail-grid dt {
+  color: var(--owner-muted);
+  font-size: 0.8rem;
+}
+
+.owner-horse-detail-grid dd {
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.owner-detail-photo {
+  display: block;
+  width: min(100%, 28rem);
+  max-height: 18rem;
+  object-fit: contain;
+  border-radius: 0.5rem;
+  background: var(--owner-paper);
+}
+
+.owner-delete-confirm {
+  padding: 0.8rem;
+  border: 1px solid #c68c80;
+  border-radius: 0.4rem;
+  background: #fff5f2;
+}
+
+.owner-secondary-button.owner-delete-button {
+  color: #8c382d;
+}
+
+.owner-primary-button.owner-delete-button {
+  background: #8c382d;
+}
+
 .owner-registration-details, .owner-document-upload {
   display: grid;
   justify-items: start;
@@ -197,6 +243,9 @@
 }
 
 @media (max-width: 520px) {
+  .owner-horse-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .owner-add-horse-modal {
     width: calc(100% - 1rem);
     border-radius: 0.65rem;
