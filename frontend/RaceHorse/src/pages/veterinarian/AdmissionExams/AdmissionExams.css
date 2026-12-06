@@ -1,0 +1,68 @@
+.vet-admission-queue,
+.vet-admission-documents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vet-admission-queue li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, .75fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: .85rem 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.vet-admission-queue li + li,
+.vet-admission-documents li + li {
+  border-top: 1px solid var(--vet-line);
+}
+
+.vet-admission-queue small {
+  display: block;
+  color: var(--vet-muted);
+}
+
+.vet-admission-detail,
+.vet-admission-section {
+  display: grid;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.vet-admission-detail > .vet-admission-section {
+  padding-top: .8rem;
+  border-top: 1px solid var(--vet-line);
+}
+
+.vet-admission-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem 1rem;
+  margin: 0;
+}
+
+.vet-admission-facts dt {
+  color: var(--vet-muted);
+  font-size: .8rem;
+}
+
+.vet-admission-facts dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.vet-admission-documents li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-block: .55rem;
+}
+
+@media (max-width: 38rem) {
+  .vet-admission-queue li { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+  .vet-admission-queue button { justify-self: end; }
+}

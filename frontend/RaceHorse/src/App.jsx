@@ -11,7 +11,7 @@ import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.js
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
-import { getLoginDestination, getMedicalHorseId, getMedicalPage, medicalPaths } from './routes/workspaceRoutes.js'
+import { getLoginDestination, medicalPaths } from './routes/workspaceRoutes.js'
 
 const ownerPages = {
   '/owner': OwnerDashboard,
@@ -122,21 +122,13 @@ export default function App() {
     return <Home user={user} />
   }
 
-  const medicalPage = getMedicalPage(path)
-  const medicalHorseId = getMedicalHorseId(path)
-  if (medicalPage || medicalHorseId) {
+  if (path === medicalPaths.dashboard || path.startsWith(`${medicalPaths.dashboard}/`)) {
     if (!user) {
       const query = new URLSearchParams({ next: path + window.location.search })
       return <Redirect to={`/login?${query}`} />
     }
     if (user.role !== 'VETERINARIAN') return <Redirect to="/" />
-    if (medicalHorseId) return <Redirect to={`${medicalPaths.health}?horse=${medicalHorseId}`} />
-    if (medicalPage === 'locks') {
-      const search = new URLSearchParams(window.location.search)
-      search.delete('new')
-      return <Redirect to={`${medicalPaths.health}${search.size ? `?${search}` : ''}#training-locks`} />
-    }
-    return <VetLayout user={user} page={medicalPage} />
+    return path === medicalPaths.dashboard ? <VetLayout user={user} session={session} /> : <Redirect to={medicalPaths.dashboard} />
   }
 
   const managerPage = managerPages[path]

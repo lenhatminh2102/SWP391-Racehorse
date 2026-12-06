@@ -1,35 +1,97 @@
 import horseMasterLogo from '../assets/images/horsemaster-logo.svg'
 import { useEffect, useState } from 'react'
 import { logout } from '../../api/authService.js'
-import { getOwnerToday, OWNER_HORSES_STORAGE_KEY } from '../../demo/ownerData.js'
-import { careTypes, formatVetDate, getVetData, getVetHorses, getVetNotifications, saveVetData, vetStorageKey } from '../../demo/vetData.js'
+import { getUnreadNotificationCount, listNotifications, markNotificationRead } from '../../api/notificationService.js'
 import { VetIcon, VetPagination } from '../components/ui/VetControls.jsx'
-import HerdHealth from '../pages/veterinarian/HerdHealth/HerdHealth.jsx'
-import HealthRecords from '../pages/veterinarian/MedicalRecords/HealthRecords.jsx'
-import CareSchedule from '../pages/veterinarian/PreventiveCare/CareSchedule.jsx'
-import Prescriptions from '../pages/veterinarian/Treatments/Prescriptions.jsx'
+import AdmissionExams from '../pages/veterinarian/AdmissionExams/AdmissionExams.jsx'
 import { medicalPaths } from '../routes/workspaceRoutes.js'
-import { paginateVet } from '../utils/vetPagination.js'
 import './VetLayout.css'
 
-const pages = {
-  dashboard: { label: 'Tổng quan', Content: HerdHealth },
-  health: { label: 'Hồ sơ sức khỏe', Content: HealthRecords },
-  care: { label: 'Lịch chăm sóc', Content: CareSchedule },
-  prescriptions: { label: 'Đơn thuốc', Content: Prescriptions },
+function Notifications({ token, open, toggle }) {
+  const [page, setPage] = useState(1)
+  const [result, setResult] = useState(null)
+  const [unread, setUnread] = useState(null)
+  const [readError, setReadError] = useState('')
+  const [marking, setMarking] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getUnreadNotificationCount({ token, signal: controller.signal })
+      .then(({ count }) => {
+        if (!controller.signal.aborted) setUnread(count)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [token, refresh])
+
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController()
+    listNotifications({ page: page - 1, size: 4, token, signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ data, page })
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setResult({ error: error.message, page })
+      })
+    return () => controller.abort()
+  }, [open, page, token, refresh])
+
+  async function markRead(notice) {
+    setReadError('')
+    setMarking(true)
+    try {
+      await markNotificationRead(notice.id, token)
+      setResult(null)
+      setRefresh((previous) => previous + 1)
+    } catch (error) {
+      setReadError(error.message)
+    } finally {
+      setMarking(false)
+    }
+  }
+
+  const visible = result?.page === page ? result : null
+  return (
+    <div className="vet-menu">
+      <button className="vet-header-button vet-bell" type="button" aria-label={unread == null ? 'Thông báo' : `Thông báo (${unread} chưa đọc)`} aria-expanded={open} onClick={() => {
+        if (!open) setRefresh((previous) => previous + 1)
+        setResult(null)
+        setReadError('')
+        setPage(1)
+        toggle()
+      }}>
+        <VetIcon name="bell" />
+        {unread > 0 && <span aria-hidden="true">{unread}</span>}
+      </button>
+      {open && (
+        <section className="vet-popover vet-notices" aria-label="Thông báo nhập chuồng">
+          <div className="vet-notices-heading"><h2>Thông báo</h2></div>
+          {!visible && <p role="status">Đang tải thông báo…</p>}
+          {visible?.error && <p role="alert">{visible.error}</p>}
+          {readError && <p role="alert">{readError}</p>}
+          {visible?.data && (visible.data.items.length === 0 ? <p>Chưa có thông báo.</p> : (
+            <ul>{visible.data.items.map((notice) => (
+              <li className="vet-live-notice" data-unread={!notice.read} key={notice.id}>
+                <strong>{notice.title}</strong>
+                <span>{notice.content}</span>
+                {!notice.read && <button className="vet-text-button" type="button" onClick={() => markRead(notice)} disabled={marking}>Đánh dấu đã đọc</button>}
+              </li>
+            ))}</ul>
+          ))}
+          {visible?.data?.totalPages > 1 && <VetPagination label="Phân trang thông báo" page={page} totalPages={visible.data.totalPages} onPage={setPage} />}
+        </section>
+      )}
+    </div>
+  )
 }
 
-const noticeLabels = { overdue: 'Quá hạn', today: 'Đến hạn hôm nay', upcoming: 'Sắp đến hạn' }
-
-function VetHeader({ user, page, notices, horses, markRead }) {
+function VetHeader({ user, token }) {
   const [openMenu, setOpenMenu] = useState('')
-  const [noticePage, setNoticePage] = useState(1)
   const [loggingOut, setLoggingOut] = useState(false)
-  const unread = notices.filter((notice) => !notice.read)
-  const { items: visibleNotices, page: currentNoticePage, totalPages: noticePages } = paginateVet(notices, noticePage, 4)
 
   function toggle(menu) {
-    if (menu === 'notifications') setNoticePage(1)
     setOpenMenu((current) => current === menu ? '' : menu)
   }
 
@@ -50,9 +112,7 @@ function VetHeader({ user, page, notices, horses, markRead }) {
           HorseMaster
         </a>
         <nav className="vet-nav" aria-label="Điều hướng bác sĩ thú y">
-          {Object.entries(pages).map(([key, item]) => (
-            <a href={medicalPaths[key]} key={key} aria-current={page === key ? 'page' : undefined}>{item.label}</a>
-          ))}
+          <a href={medicalPaths.dashboard} aria-current="page">Khám nhập chuồng</a>
         </nav>
         <div className="vet-account" onKeyDown={(event) => {
           if (event.key === 'Escape' && openMenu) {
@@ -60,34 +120,7 @@ function VetHeader({ user, page, notices, horses, markRead }) {
             setOpenMenu('')
           }
         }}>
-          <div className="vet-menu">
-            <button className="vet-header-button vet-bell" type="button" aria-label={`Thông báo (${unread.length} chưa đọc)`} aria-expanded={openMenu === 'notifications'} onClick={() => toggle('notifications')}>
-              <VetIcon name="bell" />
-              {unread.length > 0 && <span aria-hidden="true">{unread.length}</span>}
-            </button>
-            {openMenu === 'notifications' && (
-              <section className="vet-popover vet-notices" aria-label="Thông báo chăm sóc">
-                <div className="vet-notices-heading">
-                  <h2>Thông báo chăm sóc</h2>
-                  {unread.length > 0 && <button className="vet-text-button" type="button" onClick={() => markRead(unread)}>Đánh dấu đã đọc</button>}
-                </div>
-                {notices.length === 0 ? <p>Chưa có thông báo chăm sóc.</p> : (
-                  <ul>{visibleNotices.map((notice) => {
-                    const horse = horses.find((item) => item.id === notice.horseId)
-                    return (
-                      <li key={notice.key}>
-                        <a data-unread={!notice.read} href={`${medicalPaths.care}?day=${notice.dueDate}`} onClick={() => markRead([notice])}>
-                          <strong>{careTypes[notice.type]} / {horse?.name || notice.horseId}</strong>
-                          <span>{noticeLabels[notice.status]}, {formatVetDate(notice.dueDate)}</span>
-                        </a>
-                      </li>
-                    )
-                  })}</ul>
-                )}
-                {notices.length > 0 && <VetPagination label="Phân trang thông báo" page={currentNoticePage} totalPages={noticePages} onPage={setNoticePage} />}
-              </section>
-            )}
-          </div>
+          <Notifications token={token} open={openMenu === 'notifications'} toggle={() => toggle('notifications')} />
           <div className="vet-menu">
             <button className="vet-header-button vet-profile" type="button" aria-label="Tài khoản bác sĩ thú y" aria-expanded={openMenu === 'profile'} onClick={() => toggle('profile')}>
               <span className="vet-avatar" aria-hidden="true">TY</span>
@@ -108,68 +141,14 @@ function VetHeader({ user, page, notices, horses, markRead }) {
   )
 }
 
-export default function VetLayout({ user, page }) {
-  const [today, setToday] = useState(getOwnerToday)
-  const [data, setData] = useState(getVetData)
-  const [error, setError] = useState('')
-  const { Content } = pages[page]
-  const horses = getVetHorses(data)
-
-  useEffect(() => {
-    getVetData(getOwnerToday(), true)
-
-    function refresh() {
-      const date = getOwnerToday()
-      setToday(date)
-      setData(getVetData(date))
-    }
-
-    function syncStorage(event) {
-      if (!event.key || [vetStorageKey, OWNER_HORSES_STORAGE_KEY].includes(event.key)) refresh()
-    }
-
-    const clock = window.setInterval(() => setToday(getOwnerToday()), 60_000)
-    window.addEventListener('storage', syncStorage)
-    window.addEventListener('pageshow', refresh)
-    return () => {
-      window.clearInterval(clock)
-      window.removeEventListener('storage', syncStorage)
-      window.removeEventListener('pageshow', refresh)
-    }
-  }, [])
-
-  function update(transform) {
-    const previous = getVetData(today)
-    const next = transform(previous)
-    if (next === previous) return true
-    if (!saveVetData(next)) {
-      setError('Không lưu được thay đổi. Hãy bật lưu trữ trong trình duyệt rồi thử lại.')
-      return false
-    }
-
-    setData(next)
-    setError('')
-    return true
-  }
-
-  function markRead(notices) {
-    update((previous) => ({
-      ...previous,
-      readNotices: {
-        ...Object.fromEntries(Object.entries(previous.readNotices).filter(([key]) => key.endsWith(`:${today}`))),
-        ...Object.fromEntries(notices.map((notice) => [notice.key, true])),
-      },
-    }))
-  }
-
+export default function VetLayout({ user, session }) {
   return (
     <div className="vet-app">
       <a className="vet-skip" href="#vet-main">Đến nội dung chính</a>
-      <VetHeader user={user} page={page} horses={horses} notices={getVetNotifications(data, today)} markRead={markRead} />
+      <VetHeader user={user} token={session.token} />
       <main className="vet-content" id="vet-main" tabIndex={-1}>
-        {error && <p className="vet-message vet-error" role="alert">{error}</p>}
-        <Content key={page} data={data} horses={horses} update={update} today={today} />
-        <footer className="vet-footer"><span>Dữ liệu demo</span><span>HorseMaster / Khu bác sĩ thú y</span></footer>
+        <AdmissionExams session={session} />
+        <footer className="vet-footer"><span>HorseMaster / Khu bác sĩ thú y</span></footer>
       </main>
     </div>
   )
