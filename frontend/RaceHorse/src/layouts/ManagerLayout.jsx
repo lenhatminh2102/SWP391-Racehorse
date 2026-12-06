@@ -7,10 +7,6 @@ const links = [
   { id: 'dashboard', href: '/manager/dashboard', label: 'Tổng quan', icon: 'grid' },
   { id: 'horses', href: '/manager/horses', label: 'Đàn ngựa', icon: 'horse' },
   { id: 'staff', href: '/manager/staff', label: 'Nhân sự', icon: 'users' },
-  { id: 'inventory', href: '/manager/inventory', label: 'Kho vật tư', icon: 'box' },
-  { id: 'training', href: '/manager/training', label: 'Báo cáo huấn luyện', icon: 'activity' },
-  { id: 'finance', href: '/manager/finance', label: 'Tài chính', icon: 'chart' },
-  { id: 'audit', href: '/manager/audit', label: 'Nhật ký hoạt động', icon: 'list' },
   { id: 'access', href: '/manager/access', label: 'Phân quyền', icon: 'shield' },
 ]
 
@@ -72,7 +68,7 @@ export default function ManagerLayout({ user, page, children }) {
           <div className="manager-crumb"><a href="/manager/dashboard">HorseMaster</a><span>/</span>Quản lý câu lạc bộ</div>
           <div className="manager-account"><span className="manager-avatar">{(user?.fullName || 'QL').trim().slice(0, 1).toUpperCase()}</span><span className="manager-account-copy"><b>{user?.fullName || 'Quản lý'}</b><small>Quản lý câu lạc bộ</small></span><button className="manager-logout" type="button" onClick={signOut} disabled={loggingOut} aria-label="Đăng xuất" title="Đăng xuất"><Icon name="logout" /></button></div>
         </header>
-        <div className="manager-content">{children}<footer className="manager-footer"><span>HorseMaster · Không gian quản lý</span><span>Dữ liệu demo</span></footer></div>
+        <div className="manager-content">{children}<footer className="manager-footer"><span>HorseMaster · Không gian quản lý</span></footer></div>
       </main>
       {menuOpen && <button className="manager-scrim" type="button" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} />}
     </div>
