@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { getCurrentUser } from '../api/authService.js'
+import { restoreSession } from '../api/accountSessionService.js'
+import { getCurrentSession, SESSION_INVALIDATED_EVENT } from '../api/sessionStore.js'
 import Home from './pages/Home/Home.jsx'
 import Login from './pages/auth/Login/Login.jsx'
 import Register from './pages/auth/Register/Register.jsx'
+import AuthPage from './pages/auth/AuthPage.jsx'
 import OwnerDashboard from './pages/horse-owner/Dashboard/Dashboard.jsx'
 import MyHorses from './pages/horse-owner/MyHorses/MyHorses.jsx'
 import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.jsx'
@@ -47,10 +49,6 @@ function Redirect({ to }) {
   return null
 }
 
-function ProtectedRoute({ user, children }) {
-  return user ? children : <Redirect to="/login" />
-}
-
 function GuestRoute({ user, children }) {
   const requested = new URLSearchParams(window.location.search).get('next')
   const destination = getLoginDestination(user?.role, requested) || '/'
@@ -59,27 +57,62 @@ function GuestRoute({ user, children }) {
 
 export default function App() {
   const [path, setPath] = useState(getPathname)
-  const [user, setUser] = useState(() => getCurrentUser())
+  const [session, setSession] = useState(getCurrentSession)
+  const [sessionError, setSessionError] = useState(null)
+  const { user, token } = session ?? {}
 
   useEffect(() => {
     function syncAuthState() {
-      const nextUser = getCurrentUser()
+      const nextSession = getCurrentSession()
       setPath(getPathname())
-      setUser((previousUser) => previousUser?.id === nextUser?.id ? previousUser : nextUser)
+      setSession((previous) => previous?.token === nextSession?.token ? previous : nextSession)
     }
 
     window.addEventListener('popstate', syncAuthState)
     window.addEventListener('storage', syncAuthState)
     window.addEventListener('pageshow', syncAuthState)
+    window.addEventListener(SESSION_INVALIDATED_EVENT, syncAuthState)
     const intervalId = window.setInterval(syncAuthState, 1000)
 
     return () => {
       window.removeEventListener('popstate', syncAuthState)
       window.removeEventListener('storage', syncAuthState)
       window.removeEventListener('pageshow', syncAuthState)
+      window.removeEventListener(SESSION_INVALIDATED_EVENT, syncAuthState)
       window.clearInterval(intervalId)
     }
   }, [])
+
+  useEffect(() => {
+    if (!token) return
+    const controller = new AbortController()
+    restoreSession(token, AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]))
+      .then((restored) => {
+        if (!controller.signal.aborted) setSession(restored)
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setSessionError({ token, message: error.message })
+      })
+    return () => controller.abort()
+  }, [token])
+
+  if (token && !user) {
+    if (sessionError?.token === token) {
+      return <main><p role="alert">{sessionError.message}</p><button type="button" onClick={() => window.location.reload()}>Thử lại</button></main>
+    }
+    return <main aria-busy="true"><p role="status">Đang kiểm tra phiên đăng nhập…</p></main>
+  }
+
+  if (user?.mustChangePassword && path !== '/change-password') {
+    const requested = new URLSearchParams(window.location.search).get('next')
+    const query = new URLSearchParams({ next: requested || path + window.location.search })
+    return <Redirect to={`/change-password?${query}`} />
+  }
+
+  if (path === '/change-password') {
+    if (!user) return <Redirect to="/login" />
+    return user.mustChangePassword ? <AuthPage mode="change-password" /> : <GuestRoute user={user} />
+  }
 
   if (path === '/login') {
     return <GuestRoute user={user}><Login /></GuestRoute>
@@ -117,20 +150,19 @@ export default function App() {
       return <Redirect to={`/login?${query}`} />
     }
     return user.role === 'CLUB_MANAGER'
-      ? <ManagerLayout user={user} page={managerPage}><ManagerWorkspace page={managerPage} user={user} /></ManagerLayout>
+      ? <ManagerLayout user={user} page={managerPage}><ManagerWorkspace page={managerPage} user={user} session={session} /></ManagerLayout>
       : <Redirect to={getLoginDestination(user.role) || '/'} />
   }
 
   const OwnerPage = ownerPages[path]
-  if (OwnerPage) {
-    return (
-      <ProtectedRoute user={user}>
-        {user?.role === 'HORSE_OWNER'
-          ? <OwnerPage user={user} />
-          : <Redirect to="/" />}
-      </ProtectedRoute>
-    )
+  if (OwnerPage || path.startsWith('/owner/')) {
+    if (!user) {
+      const query = new URLSearchParams({ next: path + window.location.search })
+      return <Redirect to={`/login?${query}`} />
+    }
+    if (user.role !== 'HORSE_OWNER') return <Redirect to="/" />
+    return OwnerPage ? <OwnerPage user={user} session={session} /> : <Redirect to="/owner/dashboard" />
   }
 
-  return <ProtectedRoute user={user}><Home user={user} /></ProtectedRoute>
+  return user ? <Home user={user} /> : <Redirect to="/login" />
 }

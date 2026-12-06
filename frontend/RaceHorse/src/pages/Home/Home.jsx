@@ -151,8 +151,8 @@ export default function Home({ user = null }) {
             <p className="home-hero-description">
               Quản lý hồ sơ, tổ chức huấn luyện và theo dõi sức khỏe ngựa đua trên một nền tảng — giúp đội ngũ phối hợp chủ động mỗi ngày.
             </p>
-            <a className="home-action" href="/register">
-              Khám phá HorseMaster
+            <a className="home-action" href={workspacePath || '/login'}>
+              {workspacePath ? 'Mở khu vực của tôi' : 'Đăng nhập HorseMaster'}
             </a>
           </div>
         </section>

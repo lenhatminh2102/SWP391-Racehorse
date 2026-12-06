@@ -27,9 +27,11 @@ export function getMedicalHorseId(path) {
 }
 
 export function getLoginDestination(role, requested) {
-  if (role === 'VETERINARIAN' && requested) {
+  if (requested) {
     const path = requested.split('?')[0].replace(/\/$/, '')
-    if (getMedicalPage(path) || getMedicalHorseId(path)) return requested
+    if (role === 'VETERINARIAN' && (getMedicalPage(path) || getMedicalHorseId(path))) return requested
+    if (role === 'HORSE_OWNER' && /^\/owner(?:\/(dashboard|horses|health))?$/.test(path)) return requested
+    if (role === 'CLUB_MANAGER' && /^\/manager(?:\/(dashboard|horses|staff|inventory|training|finance|audit|access))?$/.test(path)) return requested
   }
 
   return getWorkspacePath(role)
