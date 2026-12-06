@@ -160,6 +160,8 @@ function HorseDetails({ token, id, onSaved, onClose }) {
     ['Ngày sinh', dateLabel(horse.birthDate)], ['Màu lông', horse.color],
     ['Cân nặng', horse.weightKg != null && `${horse.weightKg} kg`], ['Mã microchip', horse.microchipId],
     ['Số đăng ký', horse.registrationNo], ['ID chủ ngựa', horse.ownerId],
+    ['Ngựa bố', horse.sireId == null ? null : `Ngựa #${horse.sireId}`],
+    ['Ngựa mẹ', horse.damId == null ? null : `Ngựa #${horse.damId}`],
     ['Ô chuồng', horse.stallId != null && `#${horse.stallId}`],
     ['Sức khỏe', horseHealthStatuses[horse.healthStatus]], ['Tình trạng', horseLifeStatuses[horse.lifeStatus]],
     ['Đăng ký', horseRegistrationStatuses[horse.registrationStatus]],
@@ -171,26 +173,47 @@ function HorseDetails({ token, id, onSaved, onClose }) {
         <button className="mgr-secondary-button" type="button" onClick={onClose}>Danh sách ngựa</button>
       }>
         <QueryFeedback query={detail} loadingLabel="Đang tải hồ sơ ngựa…" />
+        {horse?.photoUrl && <img className="mgr-horse-detail-photo" src={apiAssetUrl(horse.photoUrl)} alt={`Ảnh của ${horse.name}`} />}
         {fields && (
           <dl className="mgr-live-content mgr-details">
-            {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}
+            {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value === false || value == null || value === '' ? '—' : value}</dd></div>)}
             {horse.reviewReason && <div><dt>Lý do xét duyệt</dt><dd>{horse.reviewReason}</dd></div>}
           </dl>
         )}
       </Panel>
       {horse?.registrationStatus === 'SUBMITTED' && <HorseReview token={token} horse={horse} onSaved={(message) => { detail.reload(); onSaved(message) }} />}
+      {horse && horse.registrationStatus !== 'SUBMITTED' && <HorseDocuments token={token} id={horse.id} />}
     </>
   )
+}
+
+function HorseDocuments({ token, id }) {
+  const documents = useApiQuery(listHorseDocuments, token, { id })
+  return <Panel title="Giấy tờ hồ sơ ngựa">
+    <QueryFeedback query={documents} loadingLabel="Đang tải giấy tờ…" />
+    <div className="mgr-live-content">
+      {documents.data?.length === 0 && <p>Chưa có giấy tờ đính kèm.</p>}
+      {documents.data?.map((file) => {
+        const url = apiAssetUrl(file.fileUrl)
+        const label = file.fileName || horseDocumentTypes[file.docType] || file.docType
+        return url ? <a key={file.id} className="mgr-link" href={url} target="_blank" rel="noreferrer">{label}</a> : <span key={file.id}>{label}</span>
+      })}
+    </div>
+  </Panel>
 }
 
 export default function LiveHorsesPage({ token }) {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
+  const [healthFilter, setHealthFilter] = useState('all')
+  const [registrationFilter, setRegistrationFilter] = useState('all')
   const [selectedId, setSelectedId] = useState(null)
   const [message, setMessage] = useState('')
   const horses = useApiQuery(listOwnerHorses, token)
   const term = search.trim().toLocaleLowerCase('vi')
-  const filtered = horses.data?.filter((horse) => `${horse.name} ${horse.id}`.toLocaleLowerCase('vi').includes(term))
+  const filtered = horses.data?.filter((horse) => `${horse.name} ${horse.id}`.toLocaleLowerCase('vi').includes(term)
+    && (registrationFilter === 'all' || horse.registrationStatus === registrationFilter)
+    && (healthFilter === 'all' || (healthFilter === 'UNASSESSED' ? !horse.healthStatus : horse.healthStatus === healthFilter)))
   const totalPages = Math.ceil((filtered?.length ?? 0) / 20)
   const currentPage = Math.min(page, Math.max(0, totalPages - 1))
   const visible = filtered?.slice(currentPage * 20, (currentPage + 1) * 20)
@@ -209,15 +232,26 @@ export default function LiveHorsesPage({ token }) {
       ) : (
         <Panel title="Danh sách hồ sơ" subtitle={filtered ? `${filtered.length} hồ sơ` : undefined} action={<ListSearch label="Tìm tên hoặc mã ngựa" value={search} onSearch={(term) => { setSearch(term); setPage(0) }} />}>
           <QueryFeedback query={horses} loadingLabel="Đang tải danh sách ngựa…" />
+          <div className="mgr-live-content mgr-list-tools mgr-horse-filters">
+            <label>Sức khỏe<select aria-label="Lọc sức khỏe" value={healthFilter} onChange={(event) => { setHealthFilter(event.target.value); setPage(0) }}>
+              <option value="all">Tất cả sức khỏe</option><option value="UNASSESSED">Chưa đánh giá</option>
+              {Object.entries(horseHealthStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></label>
+            <label>Hồ sơ<select aria-label="Lọc trạng thái hồ sơ" value={registrationFilter} onChange={(event) => { setRegistrationFilter(event.target.value); setPage(0) }}>
+              <option value="all">Tất cả hồ sơ</option>
+              {Object.entries(horseRegistrationStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></label>
+          </div>
           {visible?.length === 0 && <p className="mgr-empty">Không tìm thấy hồ sơ phù hợp.</p>}
           {visible?.length > 0 && (
             <div className="mgr-table-wrap">
               <table className="mgr-table">
-                <thead><tr><th>MÃ NGỰA</th><th>NGỰA</th><th>SỨC KHỎE</th><th>ĐĂNG KÝ</th><th>THAO TÁC</th></tr></thead>
+                <thead><tr><th>MÃ NGỰA</th><th>NGỰA</th><th>CHỦ / CHUỒNG</th><th>SỨC KHỎE</th><th>ĐĂNG KÝ</th><th>THAO TÁC</th></tr></thead>
                 <tbody>{visible.map((horse) => (
                   <tr key={horse.apiId}>
                     <td><b>{horse.id}</b></td>
-                    <td><b>{horse.name}</b><small>{horse.breed}</small></td>
+                    <td><div className="mgr-horse-summary">{horse.photo && <img className="mgr-horse-thumb" src={apiAssetUrl(horse.photo)} alt={`Ảnh của ${horse.name}`} loading="lazy" />}<div><b>{horse.name}</b><small>{horse.breed} · {horse.age} · {horse.gender}</small></div></div></td>
+                    <td><span>{horse.ownerId == null ? 'Chưa có chủ' : `Chủ #${horse.ownerId}`}</span><small>{horse.stallId == null ? 'Chưa xếp chuồng' : `Ô #${horse.stallId}`}</small></td>
                     <td><Status tone={horse.healthStatus === 'ELIGIBLE' ? 'green' : 'amber'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</Status></td>
                     <td>{horseRegistrationStatuses[horse.registrationStatus] || '—'}</td>
                     <td><button className="mgr-small-button" type="button" aria-label={`Xem hồ sơ ${horse.name}`} onClick={() => setSelectedId(horse.apiId)}>Xem hồ sơ</button></td>
