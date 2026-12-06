@@ -122,6 +122,68 @@
   cursor: pointer;
 }
 
+.owner-health-badge-danger {
+  color: #8c382d;
+  background: #f9e9e4;
+}
+
+.owner-registration-panel {
+  margin-block-end: 1.25rem;
+}
+
+.owner-registration-details, .owner-document-upload {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin-block-start: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.owner-document-list {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  gap: 0.5rem;
+  list-style: none;
+}
+
+.owner-document-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-block-end: 1px solid var(--owner-rule);
+  padding-block-end: 0.5rem;
+}
+
+.owner-document-list > li > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.owner-document-list a {
+  color: var(--owner-brown);
+  text-decoration: underline;
+}
+
+.owner-document-upload, .owner-document-upload .owner-form-field {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.owner-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-block-start: 1rem;
+  font-size: 0.8rem;
+}
+
 .owner-add-horse-modal :is(button, input, select):focus-visible {
   outline: 2px solid var(--owner-copper);
   outline-offset: 3px;

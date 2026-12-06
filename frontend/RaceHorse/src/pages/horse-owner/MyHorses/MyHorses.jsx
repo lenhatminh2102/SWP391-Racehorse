@@ -1,39 +1,74 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { calculateHorseAge, getOwnerToday } from '../../../../demo/ownerData.js'
-import { createOwnerHorse, mapOwnerHorse, submitOwnerHorse, updateOwnerHorse, uploadOwnerHorsePhoto } from '../../../../api/ownerService.js'
+import { useEffect, useRef, useState } from 'react'
+import { apiAssetUrl } from '../../../../api/apiClient.js'
+import {
+  deleteHorsePhoto, getHorse, getUploadLimits, horseBreeds, horseHealthStatuses, horseRegistrationStatuses, horseSexes,
+} from '../../../../api/horseService.js'
+import { createOwnerHorse, updateOwnerHorse, uploadOwnerHorsePhoto } from '../../../../api/ownerService.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
+import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
 import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
+import { HorseRegistration, OwnerProfile } from './HorseRegistration.jsx'
 import './MyHorses.css'
 
-const emptyForm = { name: '', photo: '', breed: 'THOROUGHBRED', dateOfBirth: '', gender: 'FEMALE', color: '', weight: '', medicalHistory: '' }
 const birthDateFormatter = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' })
+const photoDefaults = { maxFileBytes: 5 * 1024 * 1024, photoTypes: ['image/jpeg', 'image/png', 'image/webp'] }
+const healthTone = { ELIGIBLE: 'ready', MONITORING: 'watch', INJURED: 'danger', QUARANTINE: 'danger' }
 
 function HorseIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 18c2-1 3-3 3-6l-1-3 3-3 4 1 2 3 4 1-1 3-4 1-2 4H9" /><path d="M8 9 5 7l1-3 4 2M14 8l2-3 3 1-1 4M10 11h.01" /></svg>
 }
 
-export default function MyHorses({ user }) {
-  const { horses, setHorses, loading: horsesLoading, error: horsesError, setError: setHorsesError, refresh } = useOwnerHorses()
+function HorseCardImage({ photo, name }) {
+  const [missing, setMissing] = useState(false)
+  if (!photo || missing) return <HorseIcon />
+  return <img src={photo} alt={`Ảnh đại diện của ${name}`} loading="lazy" onError={() => setMissing(true)} />
+}
+
+export default function MyHorses({ user, session }) {
+  const token = session.token
+  const { horses, loading, error: listError, refresh } = useOwnerHorses()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
-  const [isAddingHorse, setIsAddingHorse] = useState(false)
-  const [form, setForm] = useState(emptyForm)
+  const [page, setPage] = useState(0)
+  const [limits, setLimits] = useState(photoDefaults)
+  const [showProfile, setShowProfile] = useState(false)
+  const [openRegistration, setOpenRegistration] = useState(null)
+  const [originalHorse, setOriginalHorse] = useState(null)
+  const [actionError, setActionError] = useState('')
+  const [pendingEdit, setPendingEdit] = useState(null)
+  const [isSaving, setIsSaving] = useState(false)
+  const [form, setForm] = useState(null)
   const [formError, setFormError] = useState('')
   const [photoError, setPhotoError] = useState('')
   const [isReadingPhoto, setIsReadingPhoto] = useState(false)
   const [notice, setNotice] = useState('')
-  const [isSavingHorse, setIsSavingHorse] = useState(false)
-  const [pendingHorse, setPendingHorse] = useState(null)
   const dialogRef = useRef(null)
   const photoRequest = useRef(0)
-  const age = calculateHorseAge(form.dateOfBirth)
+  const age = calculateHorseAge(form?.dateOfBirth)
+  const term = search.trim().toLocaleLowerCase('vi')
+  const visibleHorses = horses.filter((horse) =>
+    (filter === 'all' || horse.registrationStatus === filter)
+    && `${horse.name} ${horse.id}`.toLocaleLowerCase('vi').includes(term))
+  const total = visibleHorses.length
+  const totalPages = Math.ceil(total / 20)
+  const currentPage = Math.min(page, Math.max(0, totalPages - 1))
+  const photoOnly = Boolean(originalHorse?.microchipId || originalHorse?.registrationNo
+    || originalHorse?.sireId || originalHorse?.damId || originalHorse?.external)
 
   useEffect(() => {
-    if (!isAddingHorse) return undefined
+    const controller = new AbortController()
+    getUploadLimits({ token, signal: controller.signal }).then((result) => {
+      if (!controller.signal.aborted) setLimits({ ...photoDefaults, ...result })
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [token])
+
+  useEffect(() => {
+    if (!originalHorse) return undefined
 
     const dialog = dialogRef.current
     dialog.showModal()
-    dialog.querySelector('input[name="name"]').focus()
+    dialog.querySelector('input[name="name"], input[name="photo"]').focus()
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
@@ -42,16 +77,37 @@ export default function MyHorses({ user }) {
       dialog.close()
       document.body.style.overflow = previousOverflow
     }
-  }, [isAddingHorse])
+  }, [originalHorse])
 
-  function openAddHorse() {
-    setPendingHorse(null)
-    setForm(emptyForm)
+  function openHorseForm(horse = {}) {
+    setOriginalHorse(horse)
+    setForm({
+      name: horse.name ?? '',
+      breed: horse.breed ?? '',
+      dateOfBirth: horse.birthDate ?? '',
+      gender: horse.sex ?? '',
+      color: horse.color ?? '',
+      weight: horse.weightKg ?? '',
+      medicalHistory: horse.declaredMedicalHistory ?? '',
+      photo: apiAssetUrl(horse.photoUrl),
+    })
     setFormError('')
     setPhotoError('')
     setIsReadingPhoto(false)
     setNotice('')
-    setIsAddingHorse(true)
+  }
+
+  async function openEditHorse(id) {
+    setPendingEdit(id)
+    setActionError('')
+    try {
+      const horse = await getHorse({ id, token })
+      openHorseForm(horse)
+    } catch (error) {
+      setActionError(error.message)
+    } finally {
+      setPendingEdit(null)
+    }
   }
 
   async function handlePhotoChange(event) {
@@ -61,8 +117,8 @@ export default function MyHorses({ user }) {
 
     const request = ++photoRequest.current
     setPhotoError('')
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setPhotoError('Chọn ảnh JPEG, PNG hoặc WebP có dung lượng tối đa 5 MB.')
+    if (!limits.photoTypes.includes(file.type) || file.size > limits.maxFileBytes) {
+      setPhotoError(`Chọn ảnh đúng định dạng có dung lượng tối đa ${limits.maxFileBytes / 1024 / 1024} MB.`)
       return
     }
 
@@ -81,7 +137,7 @@ export default function MyHorses({ user }) {
       context.drawImage(image, 0, 0, canvas.width, canvas.height)
       image.close()
       const photo = canvas.toDataURL('image/webp', 0.82)
-      if (request === photoRequest.current) setForm((current) => ({ ...current, photo }))
+      if (request === photoRequest.current) setForm((current) => ({ ...current, photo, file }))
     } catch {
       if (request === photoRequest.current) setPhotoError('Không đọc được ảnh. Vui lòng chọn một ảnh khác.')
     } finally {
@@ -89,148 +145,154 @@ export default function MyHorses({ user }) {
     }
   }
 
-  const visibleHorses = useMemo(() => horses.filter((horse) => {
-    const matchesSearch = `${horse.name} ${horse.id} ${horse.breed}`.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))
-    const matchesFilter = filter === 'all'
-      || (filter === 'ready' && horse.tone === 'ready')
-      || (filter === 'watch' && horse.tone === 'watch')
-      || (filter === 'pending' && horse.tone === 'pending')
-    return matchesSearch && matchesFilter
-  }), [filter, horses, search])
-
   async function handleSubmit(event) {
     event.preventDefault()
     setFormError('')
     setNotice('')
 
-    if (isReadingPhoto || photoError || isSavingHorse) return
-    if (!form.name.trim() || !form.color.trim()) {
-      setFormError('Vui lòng nhập tên ngựa và màu lông.')
+    if (!originalHorse || isReadingPhoto || isSaving || photoError) return
+    const name = form.name.trim()
+    if (!photoOnly && (!name || (form.dateOfBirth && age === null))) {
+      setFormError(!name ? 'Vui lòng nhập tên ngựa.' : 'Vui lòng chọn ngày sinh hợp lệ, không sau hôm nay.')
       return
     }
-    if (age === null) {
-      setFormError('Vui lòng chọn ngày sinh hợp lệ, không sau hôm nay.')
-      return
-    }
-    const weight = Number(form.weight)
-    if (!Number.isFinite(weight) || weight <= 0) {
-      setFormError('Cân nặng phải là số lớn hơn 0.')
-      return
-    }
-    if (!form.photo) {
-      setFormError('BE yêu cầu tải ảnh ngựa lên trước khi gửi hồ sơ duyệt.')
-      return
-    }
-
-    setIsSavingHorse(true)
+    setIsSaving(true)
     try {
-      let draft = pendingHorse
-      if (draft) {
-        draft = await updateOwnerHorse(draft.id, form)
-        setPendingHorse(draft)
-      } else {
-        draft = await createOwnerHorse(form)
-        setPendingHorse(draft)
+      const values = { ...form, weight: form.weight === '' ? undefined : form.weight }
+      const saved = photoOnly ? originalHorse
+        : originalHorse.id == null ? await createOwnerHorse(values) : await updateOwnerHorse(originalHorse.id, values)
+      try {
+        if (form.file) await uploadOwnerHorsePhoto(saved.id, form.file)
+        else if (!form.photo && originalHorse.photoUrl) await deleteHorsePhoto({ id: saved.id, token })
+      } catch (error) {
+        setOriginalHorse(saved)
+        refresh().catch(() => {})
+        setFormError(`Chưa lưu được ảnh. ${error.message}`)
+        return
       }
-
-      const photoBlob = await fetch(form.photo).then((response) => response.blob())
-      const photoFile = new File([photoBlob], 'horse-photo.webp', { type: photoBlob.type || 'image/webp' })
-      await uploadOwnerHorsePhoto(draft.id, photoFile)
-      const submitted = await submitOwnerHorse(draft.id)
-      const savedHorse = mapOwnerHorse(submitted)
-      setHorses((current) => [savedHorse, ...current.filter((horse) => horse.apiId !== savedHorse.apiId)])
-      setPendingHorse(null)
-      setForm(emptyForm)
-      setIsAddingHorse(false)
-      setNotice('Đã gửi hồ sơ ngựa đến câu lạc bộ để duyệt.')
       refresh().catch(() => {})
-    } catch (submitError) {
-      setFormError(submitError instanceof Error ? submitError.message : 'Không lưu được hồ sơ. Vui lòng thử lại.')
-      if (pendingHorse) setHorsesError(submitError.message)
+      setOriginalHorse(null)
+      setNotice(photoOnly ? 'Đã cập nhật ảnh đại diện.' : originalHorse.id == null ? 'Đã tạo hồ sơ ngựa.' : 'Đã cập nhật hồ sơ ngựa.')
+    } catch (error) {
+      setFormError(error.message)
     } finally {
-      setIsSavingHorse(false)
+      setIsSaving(false)
     }
   }
 
   return (
-    <OwnerLayout user={user} page="horses" horseCount={horses.length}>
+    <OwnerLayout user={user} page="horses" horseCount={loading || listError ? undefined : horses.length}>
       <section className="owner-page-heading">
         <div>
           <p className="owner-eyebrow">HỒ SƠ SỞ HỮU</p>
           <h1>Ngựa của tôi</h1>
           <p className="owner-page-subtitle">Xem hồ sơ, cân nặng và trạng thái mới nhất của các chiến mã.</p>
         </div>
-        <button className="owner-primary-button" type="button" onClick={openAddHorse}>
-          <span aria-hidden="true">＋</span> Thêm ngựa
-        </button>
+        <div className="owner-horse-controls">
+          <button className="owner-secondary-button" type="button" aria-expanded={showProfile} onClick={() => setShowProfile(!showProfile)}>Hồ sơ chủ ngựa</button>
+          <button className="owner-primary-button" type="button" disabled={pendingEdit !== null} onClick={() => openHorseForm()}>Thêm ngựa</button>
+        </div>
       </section>
 
       {notice && <p className="owner-inline-notice" role="status">{notice}</p>}
-      {horsesError && <p className="owner-inline-notice" role="alert">{horsesError}</p>}
-      {horsesLoading && <p className="owner-inline-notice" role="status">Đang tải hồ sơ từ BE…</p>}
+      {actionError && <p className="owner-form-error" role="alert">{actionError}</p>}
+      {showProfile && <OwnerProfile />}
 
       <section className="owner-section owner-horses-page" aria-labelledby="owner-horses-heading">
         <div className="owner-section-heading owner-horses-toolbar">
-          <div><p className="owner-eyebrow">DANH SÁCH NGỰA</p><h2 id="owner-horses-heading">{horses.length} hồ sơ</h2></div>
+          <div><h2 id="owner-horses-heading">{loading || listError ? 'Danh sách ngựa' : `${total} hồ sơ`}</h2></div>
           <div className="owner-horse-controls">
-            <label className="owner-search"><span className="owner-sr-only">Tìm ngựa</span><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo tên, mã, giống..." /></label>
-            <label className="owner-filter"><span className="owner-sr-only">Lọc trạng thái</span><select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">Tất cả trạng thái</option><option value="ready">Sẵn sàng</option><option value="watch">Cần theo dõi</option><option value="pending">Chờ đánh giá</option></select></label>
+            <label className="owner-search"><span className="owner-sr-only">Tìm ngựa</span><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} placeholder="Tìm theo tên hoặc mã ngựa" /></label>
+            <label className="owner-filter"><span className="owner-sr-only">Lọc trạng thái hồ sơ</span><select value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0) }}>
+              <option value="all">Tất cả trạng thái</option>
+              {Object.entries(horseRegistrationStatuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+            </select></label>
           </div>
         </div>
 
-        {visibleHorses.length ? (
+        {loading ? (
+          <div className="owner-empty-state" role="status"><p>Đang tải danh sách ngựa…</p></div>
+        ) : listError ? (
+          <div className="owner-empty-state"><p role="alert">{listError}</p><button className="owner-secondary-button" type="button" onClick={() => refresh().catch(() => {})}>Tải lại danh sách</button></div>
+        ) : total > 0 ? (
           <div className="owner-horses-grid">
-            {visibleHorses.map((horse, index) => (
-              <article className="owner-horse-page-card" key={horse.id}>
-                <div className={`owner-horse-page-art owner-horse-avatar-${(index % 3) + 1}${horse.photo ? ' owner-horse-page-art-photo' : ''}`}>
-                  {horse.photo ? <img src={horse.photo} alt={`Ảnh đại diện của ${horse.name}`} loading="lazy" /> : <HorseIcon />}
-                  <span>{horse.id}</span>
-                </div>
-                <div className="owner-horse-page-body">
-                  <div className="owner-horse-page-title"><div><h3>{horse.name}</h3><p>{horse.breed} <span>·</span> {horse.age} <span>·</span> {horse.gender}</p></div><HealthBadge tone={horse.tone}>{horse.status}</HealthBadge></div>
-                  <dl className="owner-horse-basic-info">
-                    <div><dt>Ngày sinh</dt><dd>{calculateHorseAge(horse.dateOfBirth) === null ? 'Chưa cập nhật' : birthDateFormatter.format(new Date(`${horse.dateOfBirth}T00:00:00Z`))}</dd></div>
-                    <div><dt>Màu lông</dt><dd>{horse.color || 'Chưa cập nhật'}</dd></div>
-                    <div><dt>Hồ sơ đăng ký</dt><dd>{horse.registrationStatus}</dd></div>
-                  </dl>
-                  <div className="owner-horse-page-stats"><div><span>Cân nặng gần nhất</span><strong>{horse.weight} <small>kg</small></strong></div><div><span>Cập nhật</span><strong>{horse.change}</strong></div></div>
-                  <p className="owner-horse-page-note">{horse.note}</p>
-                </div>
-              </article>
-            ))}
+            {visibleHorses.slice(currentPage * 20, (currentPage + 1) * 20).map((horse, index) => {
+              const editable = ['DRAFT', 'REJECTED'].includes(horse.registrationStatus)
+              const photo = apiAssetUrl(horse.photo)
+              return (
+                <article className="owner-horse-page-card" key={horse.apiId}>
+                  <div className={`owner-horse-page-art owner-horse-avatar-${(index % 3) + 1}${photo ? ' owner-horse-page-art-photo' : ''}`}>
+                    <HorseCardImage key={photo} photo={photo} name={horse.name} />
+                    <span>{horse.id}</span>
+                  </div>
+                  <div className="owner-horse-page-body">
+                    <div className="owner-horse-page-title"><div><h3>{horse.name}</h3><p>{[horse.breed, horse.age, horse.gender].filter(Boolean).join(' · ')}</p></div><HealthBadge tone={healthTone[horse.healthStatus] || 'pending'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</HealthBadge></div>
+                    <dl className="owner-horse-basic-info">
+                      <div><dt>Ngày sinh</dt><dd>{calculateHorseAge(horse.dateOfBirth) === null ? 'Chưa cập nhật' : birthDateFormatter.format(new Date(`${horse.dateOfBirth}T00:00:00Z`))}</dd></div>
+                      <div><dt>Màu lông</dt><dd>{horse.color || 'Chưa cập nhật'}</dd></div>
+                    </dl>
+                    <div className="owner-horse-page-stats"><div><span>Cân nặng gần nhất</span><strong>{horse.weight ?? 'Chưa cập nhật'} {horse.weight != null && <small>kg</small>}</strong></div><div><span>Trạng thái hồ sơ</span><strong>{horseRegistrationStatuses[horse.registrationStatus] || 'Chưa cập nhật'}</strong></div></div>
+                    {horse.reviewReason && <p className="owner-horse-page-note">{horse.reviewReason}</p>}
+                    <div className="owner-registration-details">
+                      <div className="owner-horse-controls">
+                        {editable && <button className="owner-secondary-button" type="button" disabled={pendingEdit !== null} onClick={() => openEditHorse(horse.apiId)}>Sửa hồ sơ</button>}
+                        <button className="owner-secondary-button" type="button" aria-expanded={openRegistration === horse.apiId} onClick={() => setOpenRegistration(openRegistration === horse.apiId ? null : horse.apiId)}>{editable ? 'Giấy tờ và nộp hồ sơ' : 'Xem giấy tờ'}</button>
+                      </div>
+                      {openRegistration === horse.apiId && (
+                        <HorseRegistration horse={horse} token={token} maxFileBytes={limits.maxFileBytes} editable={editable} onSubmitted={() => {
+                          setOpenRegistration(null)
+                          setNotice('Đã nộp hồ sơ ngựa.')
+                          refresh().catch(() => {})
+                        }} />
+                      )}
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
           </div>
         ) : (
-          <div className="owner-empty-state"><span aria-hidden="true"><HorseIcon /></span><h3>Không tìm thấy hồ sơ phù hợp</h3><p>Thử từ khóa khác hoặc đổi bộ lọc trạng thái.</p></div>
+          <div className="owner-empty-state"><span aria-hidden="true"><HorseIcon /></span><h3>{filter !== 'all' || search.trim() ? 'Không tìm thấy hồ sơ phù hợp' : 'Chưa có hồ sơ ngựa'}</h3><p>{filter !== 'all' || search.trim() ? 'Thử từ khóa khác hoặc đổi bộ lọc trạng thái.' : 'Các hồ sơ ngựa của bạn sẽ xuất hiện tại đây.'}</p></div>
+        )}
+        {!loading && !listError && totalPages > 1 && (
+          <nav className="owner-pagination" aria-label="Phân trang hồ sơ ngựa">
+            <button className="owner-secondary-button" type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Trang trước</button>
+            <span>Trang {currentPage + 1} / {totalPages}</span>
+            <button className="owner-secondary-button" type="button" disabled={currentPage >= totalPages - 1} onClick={() => setPage(currentPage + 1)}>Trang sau</button>
+          </nav>
         )}
       </section>
 
-      {isAddingHorse && (
-          <dialog ref={dialogRef} className="owner-modal owner-add-horse-modal" aria-labelledby="owner-add-horse-title" aria-describedby="owner-add-horse-intro" onCancel={() => setIsAddingHorse(false)}>
-            <div className="owner-modal-heading"><div><p className="owner-eyebrow">HỒ SƠ MỚI</p><h2 id="owner-add-horse-title">Thêm ngựa</h2></div><button type="button" className="owner-modal-close" onClick={() => setIsAddingHorse(false)} aria-label="Đóng">×</button></div>
-            <p className="owner-modal-intro" id="owner-add-horse-intro">Nhập thông tin cơ bản. Tuổi được tính tự động từ ngày sinh.</p>
+      {originalHorse && (
+          <dialog ref={dialogRef} className="owner-modal owner-add-horse-modal" aria-labelledby="owner-add-horse-title" aria-describedby="owner-add-horse-intro" onCancel={(event) => { if (isSaving) event.preventDefault(); else setOriginalHorse(null) }}>
+            <div className="owner-modal-heading"><h2 id="owner-add-horse-title">{originalHorse.id == null ? 'Thêm hồ sơ ngựa' : 'Sửa hồ sơ ngựa'}</h2><button type="button" className="owner-modal-close" onClick={() => setOriginalHorse(null)} aria-label="Đóng" disabled={isSaving}>×</button></div>
+            <p className="owner-modal-intro" id="owner-add-horse-intro">
+              {photoOnly ? 'Hồ sơ này có dữ liệu định danh hoặc phả hệ. Bạn có thể cập nhật ảnh đại diện.' : 'Nhập thông tin cơ bản. Tuổi được tính tự động từ ngày sinh.'}
+            </p>
             <form className="owner-horse-form" onSubmit={handleSubmit}>
               <div className="owner-photo-upload owner-form-field-wide">
                 <div className="owner-photo-preview">{form.photo ? <img src={form.photo} alt="Ảnh ngựa đã chọn" /> : <HorseIcon />}</div>
                 <div>
-                  <label className="owner-form-field"><span>Ảnh đại diện</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange} disabled={isReadingPhoto} aria-describedby="owner-photo-help owner-photo-error" aria-invalid={Boolean(photoError)} /></label>
-                  <p id="owner-photo-help" className="owner-photo-help">JPEG, PNG hoặc WebP, tối đa 5 MB.</p>
+                  <label className="owner-form-field"><span>Ảnh đại diện</span><input type="file" name="photo" accept={limits.photoTypes.join(',')} onChange={handlePhotoChange} disabled={isReadingPhoto || isSaving} aria-describedby="owner-photo-help owner-photo-error" aria-invalid={Boolean(photoError)} /></label>
+                  <p id="owner-photo-help" className="owner-photo-help">{limits.photoTypes.map((type) => type.replace('image/', '').toUpperCase()).join(', ')}, tối đa {limits.maxFileBytes / 1024 / 1024} MB.</p>
                   {isReadingPhoto && <p className="owner-photo-help" role="status">Đang xử lý ảnh…</p>}
-                  {(form.photo || photoError) && <button className="owner-photo-remove" type="button" onClick={() => { photoRequest.current += 1; setForm((current) => ({ ...current, photo: '' })); setPhotoError(''); setIsReadingPhoto(false) }}>Bỏ ảnh</button>}
+                  {(form.photo || photoError) && <button className="owner-photo-remove" type="button" disabled={isSaving} onClick={() => { photoRequest.current += 1; setForm((current) => ({ ...current, photo: '', file: null })); setPhotoError(''); setIsReadingPhoto(false) }}>Bỏ ảnh</button>}
                   <p id="owner-photo-error" className="owner-form-error" role={photoError ? 'alert' : undefined}>{photoError}</p>
                 </div>
               </div>
-              <label className="owner-form-field owner-form-field-wide"><span>Tên ngựa</span><input autoFocus name="name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nhập tên ngựa" required maxLength={60} /></label>
-              <label className="owner-form-field"><span>Giống</span><select value={form.breed} onChange={(event) => setForm({ ...form, breed: event.target.value })}><option value="THOROUGHBRED">Thoroughbred</option><option value="ARABIAN">Arabian</option><option value="QUARTER_HORSE">Quarter Horse</option><option value="OTHER">Khác</option></select></label>
-              <label className="owner-form-field"><span>Giới tính</span><select value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="FEMALE">Ngựa cái</option><option value="MALE">Ngựa đực</option><option value="GELDING">Ngựa thiến</option></select></label>
-              <label className="owner-form-field"><span>Ngày sinh</span><input type="date" name="dateOfBirth" max={getOwnerToday()} value={form.dateOfBirth} onChange={(event) => setForm({ ...form, dateOfBirth: event.target.value })} required /></label>
+              {!photoOnly && <>
+              <label className="owner-form-field owner-form-field-wide"><span>Tên ngựa</span><input autoFocus name="name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nhập tên ngựa" required maxLength={100} /></label>
+              <label className="owner-form-field"><span>Giống</span><select value={form.breed} onChange={(event) => setForm({ ...form, breed: event.target.value })}><option value="">Chưa cập nhật</option>{Object.entries(horseBreeds).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+              <label className="owner-form-field"><span>Giới tính</span><select value={form.gender} required onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="" disabled>Chọn giới tính</option>{Object.entries(horseSexes).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+              <label className="owner-form-field"><span>Ngày sinh</span><input type="date" name="dateOfBirth" max={getOwnerToday()} value={form.dateOfBirth} onChange={(event) => setForm({ ...form, dateOfBirth: event.target.value })} /></label>
               <label className="owner-form-field"><span>Tuổi (tự tính)</span><input value={age === null ? '' : `${age} tuổi`} placeholder="Chọn ngày sinh để tính tuổi" readOnly /></label>
-              <label className="owner-form-field owner-form-field-wide"><span>Màu lông</span><input name="color" value={form.color} onChange={(event) => setForm({ ...form, color: event.target.value })} placeholder="Ví dụ: Nâu hạt dẻ" required maxLength={60} /></label>
-              <label className="owner-form-field"><span>Cân nặng (kg)</span><input type="number" name="weight" min="0.1" step="0.1" value={form.weight} onChange={(event) => setForm({ ...form, weight: event.target.value })} placeholder="Ví dụ: 500" required /></label>
-              <label className="owner-form-field owner-form-field-wide"><span>Tiền sử sức khỏe (không bắt buộc)</span><textarea name="medicalHistory" value={form.medicalHistory} onChange={(event) => setForm({ ...form, medicalHistory: event.target.value })} maxLength={1000} rows={3} /></label>
+              <label className="owner-form-field"><span>Màu lông</span><input name="color" value={form.color} onChange={(event) => setForm({ ...form, color: event.target.value })} placeholder="Ví dụ: Nâu hạt dẻ" maxLength={50} /></label>
+              <label className="owner-form-field"><span>Cân nặng (kg)</span><input type="number" name="weight" min="0.1" max="9999.9" step="0.1" value={form.weight} onChange={(event) => setForm({ ...form, weight: event.target.value })} placeholder="Ví dụ: 500" /></label>
+              <label className="owner-form-field owner-form-field-wide"><span>Tiền sử sức khỏe</span><textarea value={form.medicalHistory} maxLength={1000} onChange={(event) => setForm({ ...form, medicalHistory: event.target.value })} /></label>
+              </>}
               {formError && <p className="owner-form-error" role="alert">{formError}</p>}
-              <div className="owner-modal-actions"><button className="owner-secondary-button" type="button" onClick={() => setIsAddingHorse(false)}>Hủy</button><button className="owner-primary-button" type="submit" disabled={isReadingPhoto || Boolean(photoError) || isSavingHorse}>{isSavingHorse ? 'Đang gửi…' : 'Gửi hồ sơ duyệt'}</button></div>
+              <div className="owner-modal-actions"><button className="owner-secondary-button" type="button" onClick={() => setOriginalHorse(null)} disabled={isSaving}>Hủy</button><button className="owner-primary-button" type="submit" disabled={isReadingPhoto || isSaving || Boolean(photoError)}>{isSaving ? 'Đang lưu…' : isReadingPhoto ? 'Đang xử lý ảnh…' : 'Lưu hồ sơ'}</button></div>
             </form>
-            <p className="owner-modal-footnote">Ảnh và hồ sơ sẽ được gửi lên hệ thống để câu lạc bộ xét duyệt.</p>
           </dialog>
       )}
     </OwnerLayout>

@@ -8,8 +8,6 @@ import AuthPage from './pages/auth/AuthPage.jsx'
 import OwnerDashboard from './pages/horse-owner/Dashboard/Dashboard.jsx'
 import MyHorses from './pages/horse-owner/MyHorses/MyHorses.jsx'
 import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.jsx'
-import TrainingProgress from './pages/horse-owner/TrainingProgress/TrainingProgress.jsx'
-import Notes from './pages/horse-owner/Notes/Notes.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
@@ -21,8 +19,6 @@ const ownerPages = {
   '/dashboard': OwnerDashboard,
   '/owner/horses': MyHorses,
   '/owner/health': HealthTracking,
-  '/owner/schedule': TrainingProgress,
-  '/owner/notes': Notes,
 }
 
 const managerPages = {

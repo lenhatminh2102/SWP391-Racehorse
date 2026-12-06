@@ -1,0 +1,81 @@
+import { apiRequest } from './apiClient.js'
+
+export const horseBreeds = {
+  THOROUGHBRED: 'Thoroughbred',
+  ARABIAN: 'Arabian',
+  ANGLO_ARAB: 'Anglo-Arab',
+  QUARTER_HORSE: 'Quarter Horse',
+  STANDARDBRED: 'Standardbred',
+  APPALOOSA: 'Appaloosa',
+  VIETNAMESE_LOCAL: 'Ngựa bản địa Việt Nam',
+  CROSSBRED: 'Ngựa lai',
+  OTHER: 'Khác',
+}
+
+export const horseSexes = { MALE: 'Ngựa đực', FEMALE: 'Ngựa cái', GELDING: 'Ngựa đực đã thiến' }
+
+export const horseRegistrationStatuses = {
+  DRAFT: 'Bản nháp',
+  SUBMITTED: 'Đã nộp',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Bị từ chối',
+}
+
+export const horseHealthStatuses = {
+  ELIGIBLE: 'Đủ điều kiện',
+  MONITORING: 'Cần theo dõi',
+  INJURED: 'Chấn thương',
+  QUARANTINE: 'Cách ly',
+}
+
+export const horseLifeStatuses = {
+  PENDING_ADMISSION: 'Chờ nhập trại',
+  NOT_ADMITTED: 'Chưa nhập trại',
+  ACTIVE: 'Đang hoạt động',
+  RETIRED: 'Đã nghỉ',
+  SOLD: 'Đã bán',
+  WITHDRAWN: 'Đã rút',
+  DECEASED: 'Đã chết',
+  EXTERNAL: 'Ngoài câu lạc bộ',
+}
+
+export const horseDocumentTypes = {
+  REGISTRATION_PAPER: 'Giấy đăng ký',
+  OWNERSHIP_PROOF: 'Giấy chứng nhận sở hữu',
+  VACCINATION_BOOK: 'Sổ tiêm phòng',
+  OTHER: 'Giấy tờ khác',
+}
+
+export function getHorse({ id, token, signal }) {
+  return apiRequest(`/api/horses/${id}`, { token, signal })
+}
+
+export function deleteHorsePhoto({ id, token }) {
+  return apiRequest(`/api/horses/${id}/photo`, { method: 'DELETE', token })
+}
+
+export function listHorseDocuments({ id, token, signal }) {
+  return apiRequest(`/api/horses/${id}/documents`, { token, signal })
+}
+
+export function getHorseReview({ id, token, signal }) {
+  return apiRequest(`/api/horses/${id}/review`, { token, signal })
+}
+
+export function saveHorseDocument({ id, documentId, docType, file, token }) {
+  const body = new FormData()
+  body.set('file', file)
+  const query = new URLSearchParams({ docType })
+  const path = `/api/horses/${id}/documents${documentId == null ? '' : `/${documentId}`}`
+  return apiRequest(`${path}?${query}`, {
+    method: documentId == null ? 'POST' : 'PUT', body, token,
+  })
+}
+
+export function deleteHorseDocument({ id, documentId, token }) {
+  return apiRequest(`/api/horses/${id}/documents/${documentId}`, { method: 'DELETE', token })
+}
+
+export function getUploadLimits({ token, signal }) {
+  return apiRequest('/api/upload-limits', { token, signal })
+}
