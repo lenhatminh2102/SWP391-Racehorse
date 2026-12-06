@@ -1,5 +1,6 @@
 import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
-import { getOwnerHorses, ownerNotes, ownerSessions } from '../../../../demo/ownerData.js'
+import { ownerNotes, ownerSessions } from '../../../../demo/ownerData.js'
+import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import horsePhoto from '../../../assets/images/login-horse-profile.webp'
 
 function Icon({ name }) {
@@ -14,7 +15,7 @@ function Icon({ name }) {
 }
 
 export default function OwnerDashboard({ user }) {
-  const horses = getOwnerHorses()
+  const { horses, loading: horsesLoading, error: horsesError } = useOwnerHorses()
   const readyHorses = horses.filter((horse) => horse.tone === 'ready').length
   const featuredHorse = horses[0]
   const nextSessions = ownerSessions.slice(0, 2)
@@ -22,7 +23,7 @@ export default function OwnerDashboard({ user }) {
   const today = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date())
 
   return (
-    <OwnerLayout user={user} page="dashboard">
+    <OwnerLayout user={user} page="dashboard" horseCount={horses.length}>
       <section className="owner-welcome">
         <div>
           <p className="owner-eyebrow">{today.toLocaleUpperCase('vi-VN')}</p>
@@ -38,7 +39,12 @@ export default function OwnerDashboard({ user }) {
         <article className="owner-stat-card"><span className="owner-stat-icon owner-stat-icon-gold"><Icon name="calendar" /></span><div><p>Lịch sắp tới</p><strong>{String(ownerSessions.length).padStart(2, '0')}</strong></div><span className="owner-stat-foot">Buổi tập và chăm sóc</span></article>
       </section>
 
-      {featuredHorse ? (
+      {horsesError && <p className="owner-inline-notice" role="alert">{horsesError}</p>}
+      {horsesLoading && <p className="owner-inline-notice" role="status">Đang tải hồ sơ ngựa từ câu lạc bộ…</p>}
+
+      {horsesLoading ? (
+        <section className="owner-empty-feature"><h2>Đang tải đàn ngựa</h2><p>Đang đồng bộ hồ sơ từ hệ thống câu lạc bộ.</p></section>
+      ) : featuredHorse ? (
         <section className="owner-feature-card" aria-labelledby="owner-feature-title">
           <img src={horsePhoto} alt={`Ngựa ${featuredHorse.name} tại khu huấn luyện`} />
           <div className="owner-feature-shade" />

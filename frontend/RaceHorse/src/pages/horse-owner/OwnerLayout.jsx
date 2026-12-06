@@ -29,9 +29,9 @@ export function HealthBadge({ tone, children }) {
   return <span className={`owner-health-badge owner-health-badge-${tone}`}><span />{children}</span>
 }
 
-export default function OwnerLayout({ user, page, children }) {
+export default function OwnerLayout({ user, page, children, horseCount }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
-  const horseCount = getOwnerHorses().length
+  const displayedHorseCount = Number.isFinite(horseCount) ? horseCount : getOwnerHorses().length
 
   async function handleLogout() {
     setIsLoggingOut(true)
@@ -54,7 +54,7 @@ export default function OwnerLayout({ user, page, children }) {
           {navigation.map((item) => (
             <a className={page === item.key ? 'is-active' : ''} href={item.href} key={item.key} aria-current={page === item.key ? 'page' : undefined}>
               <Icon name={item.icon} />{item.label}
-              {item.key === 'horses' && <span className="owner-nav-count">{String(horseCount).padStart(2, '0')}</span>}
+              {item.key === 'horses' && <span className="owner-nav-count">{String(displayedHorseCount).padStart(2, '0')}</span>}
             </a>
           ))}
         </nav>

@@ -1,6 +1,6 @@
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
-import { login as authenticate } from '../../../api/authService.js'
+import { login as authenticate, registerOwner } from '../../../api/authService.js'
 // Photo source: https://images.unsplash.com/photo-1553284965-83fd3e82fa5a
 import registerHorsePhoto from '../../assets/images/register-white-horse.jpg'
 import loginHorsePhoto from '../../assets/images/login-horse-profile.webp'
@@ -49,13 +49,27 @@ export default function AuthPage({ mode }) {
 
     const data = new FormData(event.currentTarget)
     const password = data.get('password')
-    if (isRegister && password !== data.get('confirmPassword')) {
-      setError('Mật khẩu xác nhận chưa khớp. Vui lòng kiểm tra lại.')
-      return
-    }
-
     if (isRegister) {
-      setNotice('Giao diện đăng ký đã sẵn sàng. Tạo tài khoản cần được kết nối với dịch vụ xác thực của hệ thống.')
+      if (password !== data.get('confirmPassword')) {
+        setError('Mật khẩu xác nhận chưa khớp. Vui lòng kiểm tra lại.')
+        return
+      }
+
+      setIsSubmitting(true)
+      try {
+        const user = await registerOwner({
+          fullName: data.get('fullName'),
+          email: data.get('email'),
+          phone: data.get('phone'),
+          password,
+          confirmPassword: data.get('confirmPassword'),
+        })
+        window.location.assign(getLoginDestination(user.role) || '/owner/dashboard')
+      } catch (submitError) {
+        setError(submitError instanceof Error ? submitError.message : 'Đăng ký thất bại. Vui lòng thử lại.')
+      } finally {
+        setIsSubmitting(false)
+      }
       return
     }
 
@@ -117,19 +131,19 @@ export default function AuthPage({ mode }) {
             {isRegister && (
               <label className="auth-field">
                 <span>Họ và tên</span>
-                <input name="fullName" type="text" autoComplete="name" placeholder="Nguyễn Minh Anh" required />
+                <input name="fullName" type="text" autoComplete="name" placeholder="Nguyễn Minh Anh" required maxLength={150} />
               </label>
             )}
 
             <label className="auth-field">
               <span>Địa chỉ email</span>
-              <input name="email" type="email" autoComplete="email" placeholder="ten@email.com" required />
+              <input name="email" type="email" autoComplete="email" placeholder="ten@email.com" required maxLength={150} />
             </label>
 
             {isRegister && (
               <label className="auth-field">
-                <span>Số điện thoại <small>(không bắt buộc)</small></span>
-                <input name="phone" type="tel" autoComplete="tel" placeholder="0912 345 678" />
+                <span>Số điện thoại (bắt buộc)</span>
+                <input name="phone" type="tel" autoComplete="tel" placeholder="0912 345 678" required />
               </label>
             )}
 
