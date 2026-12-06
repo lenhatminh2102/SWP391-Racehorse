@@ -13,3 +13,21 @@ npm run lint
 ```
 
 Dự án hiện chưa cấu hình script `test` trong `package.json`.
+
+## Kết nối Swagger API
+
+Tra cứu [endpoint nằm ở file nào, danh sách method/URL và quy ước thêm API](./api/README.md) trước khi sửa code gọi backend.
+
+Phần còn thiếu của Flow 1 được ghi riêng trong [ghi chú endpoint hồ sơ ngựa và nhập trại](./docs/FLOW_1_ENDPOINT_GAPS.md).
+
+Khởi động backend tại `http://localhost:8080`. Vite chuyển tiếp các request `/api` và `/uploads` đến backend khi chạy `dev` hoặc `preview`. Có thể xem hợp đồng API trong [Swagger UI](http://localhost:8080/swagger-ui/index.html).
+
+- `api/apiConfig.js` chứa địa chỉ backend mặc định và cấu hình proxy.
+- `api/apiClient.js` gửi request, gắn Bearer token khi cần và chuẩn hóa lỗi.
+- Các file `api/*Service.js` chứa endpoint theo nghiệp vụ để màn hình React gọi qua service.
+
+Đăng nhập bằng tài khoản có sẵn trên backend. Các màn hình nghiệp vụ hiển thị dữ liệu API, kể cả trạng thái danh sách rỗng hoặc lỗi tải. Các màn hình chỉ có dữ liệu mẫu đã được bỏ khỏi điều hướng.
+
+Backend dùng BCrypt để kiểm tra và lưu mật khẩu. Frontend gửi mật khẩu đã nhập theo hợp đồng Swagger, kiểm tra giới hạn 72 byte UTF-8 khi đổi mật khẩu và chỉ lưu token cùng thời điểm hết hạn của phiên. Khi triển khai ngoài localhost, dùng HTTPS cho trang đăng nhập và các request xác thực.
+
+Nếu frontend gọi backend ở origin khác, đặt `VITE_API_BASE_URL` thành origin của backend trước khi build. Backend cần cho phép origin của frontend qua CORS.

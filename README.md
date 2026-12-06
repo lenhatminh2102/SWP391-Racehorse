@@ -2,6 +2,8 @@
 
 Racehorse Training & Management System — tài liệu yêu cầu và hướng dẫn dành cho AI lập trình frontend.
 
+Tra cứu code gọi backend tại [hướng dẫn vị trí endpoint](./frontend/RaceHorse/api/README.md).
+
 ## 1. Chỉ thị quan trọng dành cho AI
 
 Chỉ xây dựng FRONTEND. Sử dụng ReactJS để phát triển giao diện và Node.js để chạy công cụ phát triển, quản lý thư viện, kiểm thử và build. Node.js không đồng nghĩa với yêu cầu xây dựng backend.
