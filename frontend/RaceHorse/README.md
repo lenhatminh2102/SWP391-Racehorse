@@ -10,9 +10,14 @@ npm run dev
 npm run build
 npm run preview
 npm run lint
+npm test
 ```
 
-Dự án hiện chưa cấu hình script `test` trong `package.json`.
+`npm test` kiểm tra dữ liệu tạo/sửa hồ sơ: giữ nguyên định danh và cha/mẹ khi sửa, xóa trường tùy chọn, kiểm tra microchip, cân nặng và ngày sinh.
+
+Flow 1 dùng các API hiện có: chủ ngựa tạo/sửa/xóa hồ sơ nháp hoặc bị từ chối, xem chi tiết, quản lý ảnh/giấy tờ và nộp hồ sơ; quản lý chuyển thú y, duyệt/từ chối và xếp chuồng; bác sĩ ghi lần khám và kết luận. Danh sách chủ ngựa và quản lý có tìm kiếm, lọc sức khỏe và trạng thái hồ sơ. Bộ lọc áp dụng trên danh sách đã tải từ BE.
+
+Form giữ nguyên microchip, số đăng ký và cha/mẹ của hồ sơ khi sửa. Cha/mẹ dùng ID ngựa đã có, có gợi ý từ danh sách được phép xem. Tên chủ ngựa hoặc mã chuồng không được suy ra từ ID nếu BE chưa cung cấp. Lịch sử cân nặng, trạng thái khóa tập và giấy tờ ngựa chưa duyệt cho bác sĩ còn phụ thuộc hợp đồng/quyền của BE; FE không tạo dữ liệu mô phỏng cho các phần này.
 
 ## Kết nối Swagger API
 

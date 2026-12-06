@@ -85,6 +85,7 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
 | GET | `/api/horses/{id}` | `getHorse` |
+| DELETE | `/api/horses/{id}` | `deleteHorse`: chủ ngựa xác nhận xóa hồ sơ nháp/bị từ chối, BE kiểm tra điều kiện vòng đời và phả hệ |
 | DELETE | `/api/horses/{id}/photo` | `deleteHorsePhoto` |
 | GET | `/api/horses/{id}/documents` | `listHorseDocuments` |
 | POST | `/api/horses/{id}/documents?docType={docType}` | `saveHorseDocument` |
@@ -138,11 +139,7 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 
 Các bảng này ghi mức độ sử dụng endpoint. Một số endpoint phục vụ luồng thay thế hoặc tính năng mở rộng, nên cần chọn luồng trước khi bổ sung UI.
 
-**Hồ sơ ngựa — `HorseController.java`.**
-
-| Method | Endpoint chưa tích hợp | Ghi chú |
-| --- | --- | --- |
-| DELETE | `/api/horses/{id}` | Xóa mềm theo quyền và điều kiện vòng đời backend; chưa có thao tác UI |
+**Hồ sơ ngựa — `HorseController.java`:** thao tác `DELETE /api/horses/{id}` đã được nối trong màn hình Ngựa của tôi, kèm xác nhận trước khi gửi. Form tạo/sửa chuyển dữ liệu qua `horseForm.js` để giữ định danh và phả hệ; cân nặng bỏ trống được gửi `null`.
 
 **Hồ sơ tiếp nhận — `AdmissionController.java`; bổ sung tại `admissionService.js` nếu chọn luồng hồ sơ tiếp nhận riêng.**
 

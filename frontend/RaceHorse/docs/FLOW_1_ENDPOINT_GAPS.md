@@ -2,7 +2,11 @@
 
 Ngày rà soát: **06/12/2026**. Đối chiếu frontend hiện tại với backend `SWP391-Racehorse-BE`, nhánh `feature/horse-admission`, commit `637d253`.
 
-**Cập nhật tích hợp:** Frontend đã nối tạo ngựa, thêm giấy tờ, chuyển thú y và ghi kết quả khám vào UI. Các mục F1-01–F1-04 dưới đây ghi lại hiện trạng trước khi tích hợp và hợp đồng dùng để kiểm thử. Khi thử tạo bản nháp trên MySQL local, backend trả 409 vì cột `horses.photo_url` không cho phép NULL. Schema cần cho phép tạo bản nháp trước khi có ảnh để chạy trọn luồng.
+**Cập nhật tích hợp:** Frontend đã nối tạo ngựa, thêm giấy tờ, chuyển thú y và ghi kết quả khám vào UI. Các mục F1-01–F1-04 dưới đây ghi lại hiện trạng trước khi tích hợp và hợp đồng dùng để kiểm thử. Bản FE hiện cho nhập/sửa microchip, số đăng ký và ID cha/mẹ, giữ các trường này khi cập nhật; thêm chi tiết hồ sơ cho chủ ngựa, lọc sức khỏe ở chủ ngựa/quản lý, và xóa bản nháp/bị từ chối qua API. Lọc sức khỏe chạy trên danh sách đã tải. Không tạo/sửa hồ sơ thay chủ ngựa bằng vai trò quản lý khi BE chưa cho phép.
+
+Schema MySQL local đã được kiểm tra lại sau khi áp dụng migration: `horses.photo_url` cho phép NULL, `deleted` có mặc định 0. Lỗi tạo nháp do `photo_url NOT NULL` ghi nhận trước đây không còn là kết luận cho schema này. Backend đối chiếu hiện tại là nhánh `main`, commit `01c06d4`, kèm các sửa lỗi biên dịch local.
+
+Phần còn phụ thuộc BE: `HorseResponse` chưa trả khóa tập hoặc tên chủ/mã chuồng; lịch sử khám định kỳ/tái khám chỉ dành cho thú y; giấy tờ ngựa và giấy tờ tiếp nhận là hai nguồn tách riêng, và thú y chưa được đọc giấy tờ ngựa chưa duyệt. FE không gọi endpoint ngựa chưa duyệt bằng token thú y để vượt quyền.
 
 ## 1. Phạm vi
 
@@ -64,7 +68,6 @@ Những endpoint sau cũng đã có ở backend. Chúng phục vụ đăng ký t
 
 | Method | Endpoint chưa tích hợp | Mục đích | File frontend dự kiến |
 | --- | --- | --- | --- |
-| DELETE | `/api/horses/{id}` | Xóa mềm theo quyền và điều kiện vòng đời backend | `api/horseService.js` |
 | POST | `/api/admissions` | Tạo hồ sơ tiếp nhận nháp | `api/admissionService.js` |
 | PUT | `/api/admissions/{id}` | Sửa hồ sơ tiếp nhận nháp/bị trả lại | `api/admissionService.js` |
 | POST | `/api/admissions/{id}/documents` | Thêm giấy tờ cho hồ sơ tiếp nhận | `api/admissionService.js` |
@@ -99,10 +102,10 @@ Giấy tờ `/horses/{id}/documents` và `/admissions/{id}/documents` là hai ng
 
 | Mã | Yêu cầu Flow 1 | Khoảng trống hiện tại | Việc cần chốt |
 | --- | --- | --- | --- |
-| F1-05 | Lọc theo sức khỏe | Query `status` của `GET /api/horses` là `LifeStatus`, không phải `HealthStatus` | Bổ sung/xác nhận bộ lọc sức khỏe phía backend rồi nối UI; chưa gán URL mới |
+| F1-05 | Lọc theo sức khỏe | Đã có bộ lọc FE trên `healthStatus` của danh sách đã tải; query `status` của BE vẫn là `LifeStatus` | Chỉ bổ sung query BE khi cần lọc/phân trang phía server |
 | F1-06 | Cân nặng theo thời gian | `HorseResponse` mới trả `weightKg` hiện tại; chưa thấy API lịch sử cân nặng | Chốt hợp đồng đọc/ghi lịch sử theo ngựa và thời điểm |
 | F1-07 | Hiển thị tình trạng khóa tập | Entity `Horse` có `trainingLocked`, nhưng `HorseResponse` chưa trả trường này | Chốt dữ liệu trạng thái khóa cho hồ sơ ngựa; nghiệp vụ đặt/gỡ khóa thuộc Flow 3 |
-| F1-08 | Sửa thông tin cha/mẹ | `SaveHorseRequest` đã có `sireId`, `damId`; UI hiện giữ giá trị cũ, chưa có điều khiển chỉnh | Bổ sung UI theo hợp đồng đã có; chưa chứng minh cần endpoint mới |
+| F1-08 | Sửa thông tin cha/mẹ | Đã có ô nhập ID cha/mẹ, gợi ý từ danh sách được phép xem, giữ giá trị khi sửa | BE kiểm tra tồn tại, giới tính, ngày sinh và vòng lặp phả hệ |
 | F1-09 | Quyền tạo/sửa hồ sơ | README frontend mặc định cho Club Manager tạo/sửa; backend hiện chỉ cho `HORSE_OWNER` tạo/sửa | Chốt lại yêu cầu/phân quyền; không thêm nút tạo của manager rồi gọi API chỉ cho owner |
 
 API lịch tập, bệnh án theo dõi và thành tích để hiển thị trong chi tiết ngựa phụ thuộc các module tương ứng. Tài liệu này không mở rộng thành backlog triển khai Flow 2–5.
