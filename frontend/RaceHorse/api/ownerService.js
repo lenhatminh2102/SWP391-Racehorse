@@ -1,6 +1,9 @@
-import { calculateHorseAge } from '../demo/ownerData.js'
+import { calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
 import { getAccessToken } from './authService.js'
 import { apiRequest } from './httpClient.js'
+import { toSaveHorseRequest } from './horseForm.js'
+
+export { toSaveHorseRequest } from './horseForm.js'
 
 const breedLabels = {
   THOROUGHBRED: 'Thoroughbred',
@@ -51,31 +54,15 @@ export function mapOwnerHorse(horse) {
     registrationStatus: horse.registrationStatus || 'APPROVED',
     healthStatus: horse.healthStatus || null,
     reviewReason: horse.reviewReason || '',
+    microchipId: horse.microchipId ?? null,
+    registrationNo: horse.registrationNo ?? null,
+    sireId: horse.sireId ?? null,
+    damId: horse.damId ?? null,
+    ownerId: horse.ownerId ?? null,
+    stallId: horse.stallId ?? null,
+    lifeStatus: horse.lifeStatus,
     change: horse.createdAt ? new Intl.DateTimeFormat('vi-VN').format(new Date(horse.createdAt)) : 'Đã đồng bộ từ BE',
     note: horse.reviewReason || horse.declaredMedicalHistory || health?.note || 'Thông tin được đồng bộ từ hồ sơ câu lạc bộ.',
-  }
-}
-
-export function toSaveHorseRequest(form) {
-  const breedCodes = {
-    Thoroughbred: 'THOROUGHBRED',
-    Arabian: 'ARABIAN',
-    'Quarter Horse': 'QUARTER_HORSE',
-  }
-
-  return {
-    name: form.name.trim(),
-    breed: breedCodes[form.breed] || form.breed || 'OTHER',
-    birthDate: form.dateOfBirth || null,
-    sex: form.gender || 'FEMALE',
-    color: form.color.trim(),
-    microchipId: null,
-    registrationNo: null,
-    sireId: null,
-    damId: null,
-    external: false,
-    weightKg: Number(form.weight),
-    declaredMedicalHistory: form.medicalHistory?.trim() || '',
   }
 }
 

@@ -50,6 +50,10 @@ export function getHorse({ id, token, signal }) {
   return apiRequest(`/api/horses/${id}`, { token, signal })
 }
 
+export function deleteHorse({ id, token }) {
+  return apiRequest(`/api/horses/${id}`, { method: 'DELETE', token })
+}
+
 export function deleteHorsePhoto({ id, token }) {
   return apiRequest(`/api/horses/${id}/photo`, { method: 'DELETE', token })
 }
