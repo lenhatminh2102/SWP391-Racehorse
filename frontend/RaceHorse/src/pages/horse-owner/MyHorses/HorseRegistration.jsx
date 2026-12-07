@@ -40,6 +40,7 @@ export function OwnerProfile() {
         taxCode: form.taxCode.trim(),
       }
       if (!body.address) throw new Error('Vui lòng nhập địa chỉ.')
+      if (!body.citizenId && !body.taxCode) throw new Error('Vui lòng nhập số CCCD hoặc mã số thuế.')
       const profile = await updateOwnerProfile(body)
       setStatus({ loaded: true, complete: profile.complete, message: 'Đã lưu hồ sơ chủ ngựa.' })
     } catch (error) {
@@ -59,8 +60,9 @@ export function OwnerProfile() {
         <form className="owner-horse-form" onSubmit={handleSave}>
           <p className="owner-form-field-wide">{status.complete ? 'Hồ sơ chủ ngựa đã đủ thông tin để nộp hồ sơ ngựa.' : 'Bổ sung thông tin để nộp hồ sơ ngựa.'}</p>
           <label className="owner-form-field owner-form-field-wide"><span>Địa chỉ</span><input required maxLength={255} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
-          <label className="owner-form-field"><span>CCCD</span><input inputMode="numeric" pattern="[0-9]{12}" maxLength={12} value={form.citizenId} onChange={(event) => setForm({ ...form, citizenId: event.target.value })} /></label>
-          <label className="owner-form-field"><span>Mã số thuế</span><input pattern="[0-9]{10}(-[0-9]{3})?" maxLength={14} value={form.taxCode} onChange={(event) => setForm({ ...form, taxCode: event.target.value })} /></label>
+          <p id="owner-profile-identification" className="owner-form-field-wide">Nhập ít nhất một trong hai thông tin: CCCD hoặc mã số thuế.</p>
+          <label className="owner-form-field"><span>CCCD</span><input aria-describedby="owner-profile-identification" inputMode="numeric" pattern="[0-9]{12}" maxLength={12} value={form.citizenId} onChange={(event) => setForm({ ...form, citizenId: event.target.value })} /></label>
+          <label className="owner-form-field"><span>Mã số thuế</span><input aria-describedby="owner-profile-identification" pattern="[0-9]{10}(-[0-9]{3})?" maxLength={14} value={form.taxCode} onChange={(event) => setForm({ ...form, taxCode: event.target.value })} /></label>
           {status.message && <p className="owner-form-field-wide" role="status">{status.message}</p>}
           <div className="owner-modal-actions"><button className="owner-primary-button" type="submit" disabled={status.saving}>{status.saving ? 'Đang lưu…' : 'Lưu hồ sơ chủ ngựa'}</button></div>
         </form>
