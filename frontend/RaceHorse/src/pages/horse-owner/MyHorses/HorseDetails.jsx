@@ -1,20 +1,43 @@
 import { useEffect, useRef, useState } from 'react'
 import { changeAdmission, getAdmission, getOwnerHorseAdmission } from '../../../../api/admissionService.js'
-import { apiAssetUrl } from '../../../../api/apiClient.js'
 import {
   getHorse, horseBreeds, horseHealthStatuses, horseLifeStatuses,
-  horseRegistrationStatuses, horseSexes,
+  horseSexes,
 } from '../../../../api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import HorsePortrait from '../HorsePortrait.jsx'
+import { HealthBadge, RegistrationBadge } from '../OwnerLayout.jsx'
 import { HorseMedicalHistory } from './HorseRecords.jsx'
 import { PreviousRacesHistory } from './PreviousRaces.jsx'
 
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' })
+const numberFormat = new Intl.NumberFormat('vi-VN')
+const healthTones = { ELIGIBLE: 'ready', MONITORING: 'watch', INJURED: 'danger', QUARANTINE: 'danger' }
+const admissionTones = { ADMITTED: 'ready', SCHEDULED: 'watch', WAITING_STALL: 'watch', RETURNED: 'watch', REJECTED: 'danger', CANCELLED: 'danger' }
+const cancellable = ['DRAFT', 'SUBMITTED', 'RETURNED', 'WAITING_STALL', 'SCHEDULED']
+
 function dateLabel(value) {
-  return value ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'Chưa cập nhật'
+  if (!value) return null
+  const date = new Date(`${value}T00:00:00Z`)
+  return Number.isNaN(date.getTime()) ? null : dateFormat.format(date)
 }
 
 function getAdmissionById({ id, token, signal }) {
   return getAdmission(id, { token, signal })
+}
+
+function DetailFacts({ fields }) {
+  return (
+    <dl className="owner-horse-detail-grid">
+      {fields.map(([label, value, width]) => {
+        const missing = value == null || value === ''
+        return <div className={width ? `owner-detail-field-${width}` : undefined} key={label}>
+          <dt>{label}</dt>
+          <dd className={missing ? 'owner-detail-missing' : undefined}>{missing ? 'Chưa cập nhật' : value}</dd>
+        </div>
+      })}
+    </dl>
+  )
 }
 
 export default function HorseDetails({ id, admissionId, token, user, horses, onClose, onUpdated }) {
@@ -51,66 +74,116 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onC
   }
   function parentLabel(parentId, relationship) {
     if (relationship?.name) return [relationship.name, relationship.code].filter(Boolean).join(' · ')
-    if (parentId == null) return 'Chưa cập nhật'
+    if (parentId == null) return null
     const parent = horses.find((item) => item.apiId === parentId)
     return parent ? `${parent.name} · ${parent.id}` : `Ngựa #${parentId}`
   }
-  const fields = horse && [
-    ['Mã ngựa', horse.code], ['Tên ngựa', horse.name],
+
+  const profileFields = horse && [
     ['Giống', horseBreeds[horse.breed]], ['Giới tính', horseSexes[horse.sex]],
     ['Ngày sinh', dateLabel(horse.birthDate)], ['Màu lông', horse.color],
-    ['Microchip', horse.microchipId], ['Số đăng ký', horse.registrationNo],
-    ['Ngựa bố', parentLabel(horse.sireId, horse.sire)], ['Ngựa mẹ', parentLabel(horse.damId, horse.dam)],
-    ['Chủ ngựa', horse.ownerName ?? (horse.ownerId === user.id ? user.fullName : null)],
-    ['Ô chuồng', horse.stallCode ? [horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ') : horse.stallId == null ? 'Chưa xếp chuồng' : `Ô chuồng #${horse.stallId}`],
-    ['Cân nặng hiện tại', horse.weightKg == null ? null : `${horse.weightKg} kg`],
-    ['Sức khỏe', horseHealthStatuses[horse.healthStatus]],
-    ['Khóa huấn luyện', horse.trainingLocked == null ? null : horse.trainingLocked ? 'Đang khóa' : 'Không khóa'],
-    ['Trạng thái hồ sơ', horseRegistrationStatuses[horse.registrationStatus]],
-    ['Trạng thái ngựa', horseLifeStatuses[horse.lifeStatus]],
-    ['Tiền sử sức khỏe', horse.declaredMedicalHistory], ['Lý do xét duyệt', horse.reviewReason],
+    ['Microchip', horse.microchipId, 'mobile-wide'], ['Số đăng ký', horse.registrationNo, 'mobile-wide'],
   ]
+  const stall = horse?.stallCode ? [horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ')
+    : horse?.stallId == null ? 'Chưa xếp chuồng' : `Ô chuồng #${horse.stallId}`
+  const exam = dossier?.exam
+  const outcome = exam?.approvedForAdmission == null ? 'Chờ kết luận'
+    : exam.approvedForAdmission ? 'Đủ điều kiện nhập chuồng' : 'Chưa đủ điều kiện nhập chuồng'
+  const admissionFields = dossier && [
+    ['Trạng thái', <HealthBadge tone={admissionTones[dossier.status] || 'pending'}>{dossier.statusLabel || 'Chưa cập nhật'}</HealthBadge>],
+    ['Ngày hẹn', dateLabel(dossier.arrivalDate) || 'Chưa hẹn'],
+    ['Giấy tờ gốc', dossier.papersChecked ? 'Đã đối chiếu' : 'Chưa đối chiếu'],
+    ['Kết luận thú y', outcome],
+  ]
+  if (dossier?.queue) admissionFields.push(['Hàng chờ', [dossier.queue.position != null && `Vị trí ${dossier.queue.position}`, dossier.queue.reasonLabel].filter(Boolean).join(' · '), 'wide'])
+  if (dossier?.reservedStall?.code) admissionFields.push(['Ô chuồng đã giữ', dossier.reservedStall.code, 'wide'])
+  if (exam?.diagnosis) admissionFields.push(['Chẩn đoán', exam.diagnosis, 'wide'])
+  const decision = dossier?.returnReason || dossier?.decisionReason
+  if (decision) admissionFields.push(['Lý do', decision, 'wide'])
+
   return (
-    <section ref={sectionRef} tabIndex={-1} className="owner-section owner-horse-details" aria-labelledby="owner-detail-heading">
-      <div className="owner-section-heading">
-        <h2 id="owner-detail-heading">{horse?.name || 'Chi tiết hồ sơ ngựa'}</h2>
-        <button type="button" className="owner-secondary-button" onClick={onClose}>Đóng chi tiết</button>
-      </div>
-      {detail.loading && <p role="status">Đang tải hồ sơ…</p>}
-      {detail.error && <div role="alert"><p>{detail.error.message}</p><button type="button" className="owner-secondary-button" onClick={detail.reload}>Thử lại</button></div>}
-      {horse && <>
-        {horse.photoUrl && <img className="owner-detail-photo" src={apiAssetUrl(horse.photoUrl)} alt={`Ảnh của ${horse.name}`} />}
-        <dl className="owner-horse-detail-grid">
-          {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Chưa cập nhật'}</dd></div>)}
-        </dl>
-      </>}
-      {!review.loading && !review.error && !dossier && horse?.registrationStatus === 'SUBMITTED' && <p>Đã nộp hồ sơ ngựa. Chờ câu lạc bộ mở hồ sơ nhập chuồng.</p>}
-      {dossier && <div className="owner-review-summary">
-        <h3>Tiến độ nhập chuồng</h3>
-        <dl className="owner-horse-detail-grid">
-          <div><dt>Trạng thái</dt><dd>{dossier.statusLabel}</dd></div>
-          {dossier.queue && <div><dt>Hàng chờ</dt><dd>Vị trí {dossier.queue.position} · {dossier.queue.reasonLabel}</dd></div>}
-          <div><dt>Ngày hẹn</dt><dd>{dateLabel(review.data.arrivalDate)}</dd></div>
-          <div><dt>Giấy tờ gốc</dt><dd>{review.data.papersChecked ? 'Đã đối chiếu' : 'Chưa đối chiếu'}</dd></div>
-          <div><dt>Kết luận thú y</dt><dd>{review.data.exam?.approvedForAdmission == null ? 'Chờ kết luận' : review.data.exam.approvedForAdmission ? 'Đủ điều kiện nhập chuồng' : 'Chưa đủ điều kiện nhập chuồng'}</dd></div>
-          {review.data.exam && <div><dt>Chẩn đoán</dt><dd>{review.data.exam.diagnosis}</dd></div>}
-          {(dossier.returnReason || dossier.decisionReason) && <div><dt>Lý do</dt><dd>{dossier.returnReason || dossier.decisionReason}</dd></div>}
-        </dl>
-        <div className="owner-horse-controls">
-          {dossier.queue?.confirmRequestedAt && <button type="button" className="owner-secondary-button" disabled={pending} onClick={() => updateAdmission('stay-in-queue')}>Xác nhận tiếp tục chờ</button>}
-          {!confirmCancel && ['DRAFT', 'SUBMITTED', 'RETURNED', 'WAITING_STALL', 'SCHEDULED'].includes(dossier.status) && <button type="button" className="owner-secondary-button" disabled={pending} onClick={() => { setFeedback(null); setConfirmCancel(true) }}>Huỷ hồ sơ nhập chuồng</button>}
+    <section ref={sectionRef} tabIndex={-1} id="owner-horse-details" className="owner-horse-details" aria-labelledby="owner-detail-heading">
+      <header className="owner-detail-hero">
+        <div className="owner-detail-hero-top">
+          <div className="owner-detail-identity">
+            <HorsePortrait photo={horse?.photoUrl} name={horse?.name} className="owner-detail-portrait" />
+            <div>
+              {horse?.code && <p className="owner-detail-code">Mã ngựa <strong>{horse.code}</strong></p>}
+              <h2 id="owner-detail-heading">{horse?.name || 'Chi tiết hồ sơ ngựa'}</h2>
+              {horse && <div className="owner-detail-badges">
+                <span className="owner-sr-only">Trạng thái hồ sơ</span>
+                <RegistrationBadge status={horse.registrationStatus} />
+                {horseLifeStatuses[horse.lifeStatus] && <span className="owner-detail-life-status">{horseLifeStatuses[horse.lifeStatus]}</span>}
+              </div>}
+            </div>
+          </div>
+          <button type="button" className="owner-secondary-button owner-detail-close" onClick={onClose}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            Đóng chi tiết
+          </button>
         </div>
-        {confirmCancel && <form className="owner-delete-confirm" onSubmit={(event) => { event.preventDefault(); updateAdmission('cancel', { reason: new FormData(event.currentTarget).get('reason').trim() || null }) }}>
-          <label className="owner-form-field">Lý do huỷ (không bắt buộc)<textarea name="reason" maxLength={500} /></label>
-          <button type="submit" className="owner-primary-button" disabled={pending}>Xác nhận huỷ</button>
-          <button type="button" className="owner-secondary-button" disabled={pending} onClick={() => setConfirmCancel(false)}>Giữ hồ sơ</button>
-        </form>}
+        {horse && <dl className="owner-detail-snapshot">
+          <div><dt>Sức khỏe</dt><dd><HealthBadge tone={healthTones[horse.healthStatus] || 'pending'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</HealthBadge></dd></div>
+          <div><dt>Cân nặng hiện tại</dt><dd>{horse.weightKg == null ? 'Chưa cập nhật' : `${numberFormat.format(horse.weightKg)} kg`}</dd></div>
+          <div><dt>Ô chuồng</dt><dd>{stall}</dd></div>
+        </dl>}
+      </header>
+
+      {detail.loading && <p className="owner-detail-message" role="status">Đang tải hồ sơ…</p>}
+      {detail.error && <div className="owner-detail-message" role="alert"><p>{detail.error.message}</p><button type="button" className="owner-secondary-button" onClick={detail.reload}>Thử lại</button></div>}
+      <div className="owner-detail-columns">
+        {horse && <section className="owner-detail-card" aria-labelledby="owner-detail-profile">
+          <h3 id="owner-detail-profile">Thông tin nhận dạng</h3>
+          <DetailFacts fields={profileFields} />
+        </section>}
+        <section className="owner-detail-card owner-detail-admission" aria-labelledby="owner-detail-admission">
+          <h3 id="owner-detail-admission">Tiến độ nhập chuồng</h3>
+          {review.loading && <p role="status">Đang tải tiến độ nhập chuồng…</p>}
+          {review.error && <div role="alert"><p>{review.error.message}</p><button type="button" className="owner-secondary-button" onClick={review.reload}>Thử lại</button></div>}
+          {!review.loading && !review.error && !dossier && <p>{horse?.registrationStatus === 'SUBMITTED'
+            ? 'Đã nộp hồ sơ ngựa. Chờ câu lạc bộ mở hồ sơ nhập chuồng.' : 'Chưa có hồ sơ nhập chuồng.'}</p>}
+          {dossier && <>
+            <DetailFacts fields={admissionFields} />
+            {(dossier.queue?.confirmRequestedAt || (!confirmCancel && cancellable.includes(dossier.status))) && (
+              <div className="owner-horse-controls owner-detail-actions">
+                {dossier.queue?.confirmRequestedAt && <button type="button" className="owner-secondary-button" disabled={pending} onClick={() => updateAdmission('stay-in-queue')}>Xác nhận tiếp tục chờ</button>}
+                {!confirmCancel && cancellable.includes(dossier.status) && <button type="button" className="owner-secondary-button owner-delete-button" disabled={pending} onClick={() => { setFeedback(null); setConfirmCancel(true) }}>Huỷ hồ sơ nhập chuồng</button>}
+              </div>
+            )}
+            {confirmCancel && <form className="owner-delete-confirm owner-detail-cancel" onSubmit={(event) => { event.preventDefault(); updateAdmission('cancel', { reason: new FormData(event.currentTarget).get('reason').trim() || null }) }}>
+              <label className="owner-form-field">Lý do huỷ (không bắt buộc)<textarea name="reason" maxLength={500} /></label>
+              <div className="owner-horse-controls">
+                <button type="submit" className="owner-primary-button owner-delete-button" disabled={pending}>Xác nhận huỷ</button>
+                <button type="button" className="owner-secondary-button" disabled={pending} onClick={() => setConfirmCancel(false)}>Giữ hồ sơ</button>
+              </div>
+            </form>}
+          </>}
+          {feedback?.message && <p className="owner-detail-feedback" role="status">{feedback.message}</p>}
+          {feedback?.error && <p className="owner-detail-feedback owner-detail-feedback-error" role="alert">{feedback.error}</p>}
+        </section>
+        {horse && <>
+          <section className="owner-detail-card" aria-labelledby="owner-detail-pedigree">
+            <h3 id="owner-detail-pedigree">Chủ ngựa và phả hệ</h3>
+            <DetailFacts fields={[
+              ['Chủ ngựa', horse.ownerName ?? (horse.ownerId === user?.id ? user?.fullName : null), 'wide'],
+              ['Ngựa bố', parentLabel(horse.sireId, horse.sire)],
+              ['Ngựa mẹ', parentLabel(horse.damId, horse.dam)],
+            ]} />
+          </section>
+          <section className="owner-detail-card" aria-labelledby="owner-detail-health">
+            <h3 id="owner-detail-health">Sức khỏe và huấn luyện</h3>
+            <DetailFacts fields={[
+              ['Khóa huấn luyện', horse.trainingLocked == null ? null : horse.trainingLocked ? 'Đang khóa' : 'Không khóa', 'wide'],
+              ['Tiền sử sức khỏe', horse.declaredMedicalHistory, 'wide'],
+              ['Lý do xét duyệt', horse.reviewReason, 'wide'],
+            ]} />
+          </section>
+        </>}
+      </div>
+      {(dossier || horse) && <div className="owner-detail-columns owner-detail-histories">
+        {horse && <div className="owner-detail-card"><HorseMedicalHistory id={id} token={token} buttonClass="owner-secondary-button" /></div>}
+        {dossier && <div className="owner-detail-card"><PreviousRacesHistory races={dossier.previousRaces} /></div>}
       </div>}
-      {feedback?.message && <p role="status">{feedback.message}</p>}
-      {feedback?.error && <p role="alert">{feedback.error}</p>}
-      {review.error && <p role="alert">Không tải được tiến độ nhập chuồng: {review.error.message} <button type="button" className="owner-secondary-button" onClick={review.reload}>Thử lại</button></p>}
-      {dossier && <PreviousRacesHistory races={dossier.previousRaces} />}
-      {horse && <HorseMedicalHistory id={id} token={token} buttonClass="owner-secondary-button" />}
     </section>
   )
 }
