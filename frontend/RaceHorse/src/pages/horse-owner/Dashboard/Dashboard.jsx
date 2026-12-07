@@ -1,12 +1,13 @@
-import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
-import { apiAssetUrl } from '../../../../api/apiClient.js'
-import { horseRegistrationStatuses } from '../../../../api/horseService.js'
+import OwnerLayout, { RegistrationBadge } from '../OwnerLayout.jsx'
+import HorsePortrait from '../HorsePortrait.jsx'
+import horseCover from '../../../assets/images/login-horse-profile.webp'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
+import './Overview.css'
 
 function Icon({ name }) {
   const paths = {
     horse: <><path d="M4 18c2-1 3-3 3-6l-1-3 3-3 4 1 2 3 4 1-1 3-4 1-2 4H9" /><path d="M8 9 5 7l1-3 4 2M14 8l2-3 3 1-1 4M10 11h.01" /></>,
-    heart: <path d="M20.8 8.8c0 5.1-8.8 10-8.8 10s-8.8-4.9-8.8-10A4.8 4.8 0 0112 6.3a4.8 4.8 0 018.8 2.5Z" />,
+    check: <><circle cx="12" cy="12" r="8.5" /><path d="m8 12 2.5 2.5L16 9" /></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
     arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
   }
@@ -15,48 +16,88 @@ function Icon({ name }) {
 }
 
 const count = (value) => String(value).padStart(2, '0')
+const previewSize = 4
+
+function horseLink(horse) {
+  return `/owner/horses?horseId=${horse.apiId}`
+}
 
 export default function OwnerDashboard({ user }) {
   const { horses, loading, error, refresh } = useOwnerHorses()
-  const horse = horses[0]
-  const photo = apiAssetUrl(horse?.photo)
+  const firstName = user?.fullName?.trim().split(/\s+/).at(-1) || 'bạn'
+  const counts = [
+    { title: 'Tổng số ngựa', value: horses.length, icon: 'horse', tone: 'brown' },
+    { title: 'Hồ sơ đã duyệt', value: horses.filter((horse) => horse.registrationStatus === 'APPROVED').length, icon: 'check', tone: 'green' },
+    { title: 'Chờ xét duyệt', value: horses.filter((horse) => horse.registrationStatus === 'SUBMITTED').length, icon: 'calendar', tone: 'gold' },
+  ]
+  const attention = [
+    ...horses.filter((horse) => horse.registrationStatus === 'REJECTED'),
+    ...horses.filter((horse) => horse.registrationStatus === 'DRAFT'),
+  ]
   return (
     <OwnerLayout user={user} page="dashboard" horseCount={loading || error ? undefined : horses.length}>
-      <section className="owner-welcome">
-        <div>
-          <h1>Chào {user?.fullName?.split(' ').at(-1) || 'bạn'},</h1>
-          <p className="owner-welcome-copy">Theo dõi hồ sơ ngựa và tiến độ xét duyệt của câu lạc bộ.</p>
-        </div>
-      </section>
-      {loading && <p role="status">Đang tải tổng quan hồ sơ ngựa…</p>}
-      {!loading && error && <section className="owner-empty-feature"><p role="alert">{error}</p><button className="owner-secondary-button" type="button" onClick={() => refresh().catch(() => {})}>Tải lại</button></section>}
-      {!loading && !error && (
-        <>
-          <section className="owner-stat-grid" aria-label="Tổng quan hồ sơ ngựa">
-            <article className="owner-stat-card"><span className="owner-stat-icon owner-stat-icon-brown"><Icon name="horse" /></span><div><p>Ngựa của bạn</p><strong>{count(horses.length)}</strong></div></article>
-            <article className="owner-stat-card"><span className="owner-stat-icon owner-stat-icon-green"><Icon name="heart" /></span><div><p>Hồ sơ đã duyệt</p><strong>{count(horses.filter((item) => item.registrationStatus === 'APPROVED').length)}</strong></div></article>
-            <article className="owner-stat-card"><span className="owner-stat-icon owner-stat-icon-gold"><Icon name="calendar" /></span><div><p>Hồ sơ chờ duyệt</p><strong>{count(horses.filter((item) => item.registrationStatus === 'SUBMITTED').length)}</strong></div></article>
+      <div className="owner-overview">
+        <section className="owner-overview-hero" aria-labelledby="owner-overview-title">
+          <div className="owner-overview-intro">
+            <p className="owner-overview-greeting">Chào {firstName},</p>
+            <h1 id="owner-overview-title">Tổng quan đàn ngựa</h1>
+            <p className="owner-overview-description">Theo dõi hồ sơ, sức khỏe và tiến độ nhập chuồng của từng ngựa.</p>
+            <a className="owner-primary-button" href="/owner/horses">Xem danh sách ngựa <Icon name="arrow" /></a>
+          </div>
+          <img className="owner-overview-cover" src={horseCover} alt="" />
+        </section>
+
+        {loading && <p className="owner-overview-message" role="status">Đang tải tổng quan hồ sơ ngựa…</p>}
+        {!loading && error && <section className="owner-overview-message"><p role="alert">{error}</p><button className="owner-secondary-button" type="button" onClick={() => refresh().catch(() => {})}>Tải lại</button></section>}
+        {!loading && !error && <>
+          <section className="owner-stat-grid" aria-label="Số liệu đàn ngựa">
+            {counts.map(({ title, value, icon, tone }) => (
+              <article className="owner-stat-card" key={title}>
+                <span className={`owner-stat-icon owner-stat-icon-${tone}`}><Icon name={icon} /></span>
+                <div><p>{title}</p><strong>{count(value)}</strong></div>
+              </article>
+            ))}
           </section>
-          {horse ? (
-            <section className="owner-feature-card" aria-labelledby="owner-feature-title">
-              {photo && <img src={photo} alt="" onError={(event) => { event.currentTarget.hidden = true }} />}
-              <div className="owner-feature-shade" />
-              <div className="owner-feature-content">
-                <div className="owner-feature-copy">
-                  <span className="owner-feature-kicker">{horse.id}</span>
-                  <h2 id="owner-feature-title">{horse.name}</h2>
-                  <p>{[horse.breed, horse.age, horse.gender].filter(Boolean).join(' · ')}</p>
-                  <HealthBadge tone="pending">{horseRegistrationStatuses[horse.registrationStatus] || 'Chưa cập nhật'}</HealthBadge>
-                </div>
-                {horse.weight != null && <div className="owner-feature-weight"><span>Cân nặng gần nhất</span><strong>{horse.weight} <small>kg</small></strong></div>}
-                <a className="owner-feature-link" href="/owner/horses" aria-label="Mở trang Ngựa của tôi"><Icon name="arrow" /></a>
-              </div>
+
+          <div className="owner-overview-grid">
+            <section className="owner-overview-panel" aria-labelledby="owner-overview-horses">
+              <header className="owner-overview-panel-heading">
+                <h2 id="owner-overview-horses">Ngựa của tôi</h2>
+                {horses.length > previewSize && <a className="owner-overview-link" href="/owner/horses">Xem tất cả <Icon name="arrow" /></a>}
+              </header>
+              {horses.length ? <ul className="owner-overview-horse-list">
+                {horses.slice(0, previewSize).map((horse) => {
+                  const meta = [horse.id, horse.breed, horse.age].filter((value) => value && value !== 'Chưa cập nhật')
+                  return (
+                    <li key={horse.apiId}>
+                      <a href={horseLink(horse)} className="owner-overview-horse" aria-label={`Xem hồ sơ ${horse.name}`}>
+                        <HorsePortrait photo={horse.photo} className="owner-overview-portrait" />
+                        <span className="owner-overview-horse-name"><strong>{horse.name}</strong><small>{meta.join(' · ')}</small></span>
+                        <RegistrationBadge status={horse.registrationStatus} />
+                        <span className="owner-overview-horse-arrow"><Icon name="arrow" /></span>
+                      </a>
+                    </li>
+                  )
+                })}
+              </ul> : <p className="owner-overview-empty">Chưa có hồ sơ ngựa. Vào mục Ngựa của tôi để thêm hồ sơ đầu tiên.</p>}
             </section>
-          ) : (
-            <section className="owner-empty-feature"><h2>Chưa có hồ sơ ngựa</h2><a className="owner-primary-button" href="/owner/horses">Mở Ngựa của tôi</a></section>
-          )}
-        </>
-      )}
+            <section className="owner-overview-panel owner-overview-attention" aria-labelledby="owner-overview-attention">
+              <header className="owner-overview-panel-heading"><h2 id="owner-overview-attention">Hồ sơ cần chú ý</h2></header>
+              {attention.length ? <ul className="owner-overview-attention-list">
+                {attention.slice(0, 3).map((horse) => (
+                  <li key={horse.apiId}>
+                    <a href={horseLink(horse)} className="owner-overview-attention-item">
+                      <span><strong>{horse.name}</strong><small>{horse.registrationStatus === 'DRAFT' ? 'Hoàn thiện hồ sơ nháp' : 'Xem lý do từ chối'}</small></span>
+                      <Icon name="arrow" />
+                    </a>
+                  </li>
+                ))}
+              </ul> : <p className="owner-overview-empty">Hiện không có bản nháp hoặc hồ sơ bị từ chối.</p>}
+              {attention.length > 3 && <a className="owner-overview-link" href="/owner/horses">Mở danh sách hồ sơ <Icon name="arrow" /></a>}
+            </section>
+          </div>
+        </>}
+      </div>
     </OwnerLayout>
   )
 }
