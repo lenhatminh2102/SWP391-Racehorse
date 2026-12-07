@@ -118,6 +118,32 @@ function AdmissionDocuments({ admissionId, horseId, documents, token }) {
   )
 }
 
+function AdmissionHistory({ medicalHistory, previousRaces }) {
+  return (
+    <section className="vet-admission-section" aria-label="Tiền sử và thành tích">
+      <h3>Tiền sử và thành tích</h3>
+      <dl className="vet-admission-facts">
+        <div><dt>Bệnh sử do chủ ngựa khai</dt><dd>{medicalHistory?.trim() || 'Chưa khai báo'}</dd></div>
+      </dl>
+      <h4>Thành tích thi đấu trước đây</h4>
+      {previousRaces?.length ? (
+        <ul className="vet-admission-races">
+          {previousRaces.map((race) => {
+            const details = [
+              race.raceDate && formatDay(race.raceDate),
+              race.racecourse,
+              race.distanceM != null && `${weightFormat.format(race.distanceM)} m`,
+              race.finishPosition != null && `Hạng ${race.finishPosition}`,
+              race.prizeAmount != null && `Tiền thưởng ${feeFormat.format(race.prizeAmount)}`,
+            ].filter(Boolean).join(' · ')
+            return <li key={race.id}><strong>{race.raceName}</strong>{details && <p>{details}</p>}</li>
+          })}
+        </ul>
+      ) : <p>Chưa khai báo thành tích thi đấu.</p>}
+    </section>
+  )
+}
+
 function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
   const [detail, setDetail] = useState(null)
   const [loadError, setLoadError] = useState('')
@@ -152,7 +178,11 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
     setError(null)
     setMessage('')
     try {
-      setDetail(await request(id, payload, token))
+      const saved = await request(id, payload, token)
+      setDetail((current) => ({
+        ...saved,
+        previousRaces: saved.previousRaces ?? current?.previousRaces,
+      }))
       setMessage(successMessage)
       onSaved()
     } catch (requestError) {
@@ -166,7 +196,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
   const exam = detail?.exam
   const scheduled = detail?.status === 'SCHEDULED'
   const todayISO = getOwnerToday()
-  const canRecord = scheduled && detail.arrivalDate && detail.arrivalDate <= todayISO
+  const canRecord = scheduled && detail.papersChecked && detail.arrivalDate && detail.arrivalDate <= todayISO
 
   return (
     <VetDialog title={title} onClose={() => { if (!busy) onClose() }}>
@@ -184,6 +214,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
             <div><dt>Giấy tờ gốc</dt><dd>{detail.papersChecked ? 'Đã đối chiếu' : 'Chờ đối chiếu'}</dd></div>
             {detail.horse?.weightKg != null && <div><dt>Cân nặng</dt><dd>{weightFormat.format(detail.horse.weightKg)} kg</dd></div>}
           </dl>
+          <AdmissionHistory medicalHistory={detail.horse?.declaredMedicalHistory} previousRaces={detail.previousRaces} />
           <AdmissionDocuments admissionId={id} horseId={detail.horse?.id} token={token} documents={detail.documents} />
           {message && <p className="vet-message" role="status">{message}</p>}
           {error && <div className="vet-admission-section">
@@ -195,7 +226,9 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
               onDecide={(decision) => saveResult(decideAdmissionExam, decision, 'Đã lưu kết luận nhập chuồng.')} />
           ) : canRecord ? (
             <ExamForm busy={busy} onSubmit={(body) => saveResult(recordAdmissionExam, body, 'Đã lưu kết quả khám.')} />
-          ) : <p>{scheduled ? 'Có thể ghi kết quả khám từ ngày hẹn.' : 'Hồ sơ chưa có kết quả khám.'}</p>}
+          ) : <p>{scheduled
+            ? (detail.papersChecked ? 'Có thể ghi kết quả khám từ ngày hẹn.' : 'Chờ quản lý đối chiếu giấy tờ gốc trước khi khám.')
+            : 'Hồ sơ chưa có kết quả khám.'}</p>}
         </>}
       </div>
     </VetDialog>
