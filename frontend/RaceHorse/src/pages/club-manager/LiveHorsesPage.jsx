@@ -14,7 +14,7 @@ import { ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } f
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 
 const reviewActions = {
-  'refer-to-vet': ['Chuyển thú y', 'Đã hẹn lịch khám. Đối chiếu giấy tờ gốc khi ngựa đến.'],
+  'refer-to-vet': ['Chuyển thú y', 'Đã xử lý yêu cầu chuyển thú y. Xem trạng thái nhập chuồng để kiểm tra ngày hẹn.'],
   'papers-check': ['Xác nhận giấy tờ', 'Đã xác nhận giấy tờ gốc.'],
   admit: ['Duyệt hồ sơ', 'Đã duyệt hồ sơ và xếp ô chuồng.'],
   reject: ['Từ chối hồ sơ', 'Đã từ chối hồ sơ.'],
@@ -37,7 +37,8 @@ function HorseReview({ token, horse, onSaved }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const review = useApiQuery(getManagerHorseAdmission, token, { id: horse.id })
-  const stalls = useApiQuery(listHorseStalls, token, { enabled: action === 'admit' })
+  const canReserveStall = action === 'schedule' || action === 'refer-to-vet'
+  const stalls = useApiQuery(listHorseStalls, token, { enabled: canReserveStall || action === 'admit' })
   const workload = useApiQuery(listStaffWorkload, token, { enabled: action === 'admit' })
   const dossier = review.data
   const reservedStall = dossier?.reservedStall
@@ -50,7 +51,7 @@ function HorseReview({ token, horse, onSaved }) {
   if (!review.loading && !review.error) {
     if (!dossier && !horse.external) actions.push('refer-to-vet', 'reject')
     if (dossier?.status === 'SUBMITTED') actions.push('schedule', 'wait', 'return', 'reject', 'cancel')
-    if (dossier?.status === 'WAITING_STALL') actions.push('schedule', 'cancel')
+    if (dossier?.status === 'WAITING_STALL') actions.push('schedule', 'reject', 'cancel')
     if (dossier?.status === 'SCHEDULED') {
       if (arrived && !dossier.papersChecked) actions.push('papers-check')
       if (!dossier.papersChecked && !dossier.exam) actions.push('reschedule')
@@ -78,7 +79,11 @@ function HorseReview({ token, horse, onSaved }) {
         vetId: Number(fields.get('vetId')) || null,
       }
     } else if (selectsArrivalDate) {
-      body = { arrivalDate: fields.get('arrivalDate'), skipReason: fields.get('skipReason')?.trim() || null }
+      body = { arrivalDate: fields.get('arrivalDate') }
+      if (canReserveStall) {
+        body.skipReason = fields.get('skipReason').trim() || null
+        body.stallId = Number(fields.get('stallId')) || null
+      }
     } else if (action === 'wait') {
       body = { queueReason: fields.get('queueReason') }
     } else {
@@ -96,10 +101,13 @@ function HorseReview({ token, horse, onSaved }) {
         ? await checkAdmissionPapers({ token, id: dossier.id, body })
         : dossier ? await changeAdmission({ token, id: dossier.id, action, body })
         : await reviewHorse({ token, id: horse.id, action, body })
+      const message = action === 'schedule' && result?.status === 'WAITING_STALL'
+        ? 'Hồ sơ đang trong hàng chờ nhập chuồng.'
+        : reviewActions[action][1]
       const messages = result?.warnings || []
       setAction('')
       review.reload()
-      onSaved([reviewActions[action][1], ...messages].join(' '))
+      onSaved([message, ...messages].join(' '))
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -140,24 +148,27 @@ function HorseReview({ token, horse, onSaved }) {
                 <label>Mã microchip đã quét<input name="scannedMicrochipId" inputMode="numeric" pattern="[0-9]{15}" title="Gồm 15 chữ số" disabled={!horse.microchipId} /></label>
               </>
             )}
-            {action === 'admit' && (
+            {(action === 'admit' || canReserveStall) && (
               <>
                 <QueryFeedback query={stalls} loadingLabel="Đang tải danh sách ô chuồng trống…" />
-                {stalls.data?.length === 0 && !reservedStall && <p>Hiện chưa có ô chuồng trống.</p>}
+                {stalls.data?.length === 0 && !reservedStall && (
+                  <p>{canReserveStall ? 'Hiện chưa có ô trống. Hồ sơ sẽ vào hàng chờ nếu vẫn hết ô khi lưu.' : 'Hiện chưa có ô chuồng trống.'}</p>
+                )}
                 <label>Ô chuồng
-                  <select name="stallId" defaultValue={reservedStall ? reservedStallOption : ''} required disabled={!canChooseStall}>
-                    {reservedStall
+                  <select name="stallId" defaultValue={action === 'admit' && reservedStall ? reservedStallOption : ''} required={action === 'admit'} disabled={action === 'admit' && !canChooseStall}>
+                    {canReserveStall && <option value="">Để hệ thống tự chọn ô</option>}
+                    {action === 'admit' && (reservedStall
                       ? <option value={reservedStallOption}>Dùng ô đã giữ · {reservedStall.code}</option>
-                      : <option value="" disabled>Chọn ô chuồng</option>}
+                      : <option value="" disabled>Chọn ô chuồng</option>)}
                     {availableStalls.map((stall) => <option key={stall.id} value={stall.id}>{[stall.code, stall.areaName, stall.groomName].filter(Boolean).join(' · ')}</option>)}
                   </select>
                 </label>
-                <ResponsibleStaffFields query={workload} />
+                {action === 'admit' && <ResponsibleStaffFields query={workload} />}
               </>
             )}
             {selectsArrivalDate && <>
               <label>Ngày ngựa đến<input type="date" name="arrivalDate" min={today} defaultValue={dossier?.arrivalDate >= today ? dossier.arrivalDate : today} required /></label>
-              {action !== 'reschedule' && <label>Lý do bỏ qua hàng chờ (nếu còn hồ sơ đứng trước)<textarea name="skipReason" maxLength={500} /></label>}
+              {canReserveStall && <label>Lý do bỏ qua hàng chờ (nếu còn hồ sơ đứng trước)<textarea name="skipReason" maxLength={500} /></label>}
             </>}
             {action === 'wait' && <label>Lý do chờ<select name="queueReason" required defaultValue=""><option value="" disabled>Chọn lý do</option><option value="NO_STALL">Chưa có ô chuồng</option><option value="NO_STAFF">Thiếu nhân sự</option></select></label>}
             {['reject', 'return', 'cancel'].includes(action) && <label>Lý do<textarea name="reason" maxLength={500} required /></label>}
