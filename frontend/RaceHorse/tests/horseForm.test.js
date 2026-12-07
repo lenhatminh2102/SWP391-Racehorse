@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { horseToForm, toSaveHorseRequest } from '../api/horseForm.js'
+import { horseToForm, toDossierRequest, toSaveHorseRequest } from '../api/horseForm.js'
 
 const existingHorse = {
   id: 12, name: 'Sấm Sét', breed: 'THOROUGHBRED', birthDate: '2020-04-12', sex: 'MALE',
@@ -67,4 +67,19 @@ test('invalid names, sex and birth dates are rejected before sending an API requ
   for (const dateOfBirth of ['2999-01-01', '2023-02-30']) {
     assert.throws(() => toSaveHorseRequest({ ...form, dateOfBirth }), /Ngày sinh/)
   }
+})
+
+test('admission draft sends parent references using the dossier contract', () => {
+  const request = toDossierRequest(toSaveHorseRequest(horseToForm(existingHorse)))
+  assert.deepEqual(request, {
+    name: existingHorse.name, birthDate: existingHorse.birthDate, sex: existingHorse.sex,
+    color: existingHorse.color, microchipId: existingHorse.microchipId, registrationNo: existingHorse.registrationNo,
+    sire: { horseId: 3 }, dam: { horseId: 4 },
+  })
+})
+
+test('admission requires a date of birth while a horse profile can omit it', () => {
+  const profile = toSaveHorseRequest({ name: 'Ngựa mới', gender: 'MALE' })
+  assert.equal(profile.birthDate, null)
+  assert.throws(() => toDossierRequest(profile), /ngày sinh/)
 })

@@ -60,3 +60,12 @@ export function toSaveHorseRequest(form) {
     declaredMedicalHistory: form.medicalHistory?.trim() || '',
   }
 }
+
+export function toDossierRequest({ name, birthDate, sex, color, microchipId, registrationNo, sireId, damId }) {
+  if (!birthDate) throw new Error('Nhập ngày sinh để lưu hồ sơ nhập chuồng.')
+  return {
+    name, birthDate, sex, color, microchipId, registrationNo,
+    sire: sireId == null ? null : { horseId: sireId },
+    dam: damId == null ? null : { horseId: damId },
+  }
+}

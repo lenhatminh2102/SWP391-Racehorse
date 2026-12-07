@@ -50,6 +50,19 @@ export function getHorse({ id, token, signal }) {
   return apiRequest(`/api/horses/${id}`, { token, signal })
 }
 
+export function getHorseMedicalHistory({ id, token, signal, page = 0, weightsOnly = false }) {
+  return apiRequest(`/api/horses/${id}/medical-history?page=${page}&size=10&weightsOnly=${weightsOnly}`, { token, signal })
+}
+
+export function saveManagedHorse({ id, token, body }) {
+  const path = id == null ? '/api/horses' : `/api/horses/${id}`
+  return apiRequest(path, { token, method: id == null ? 'POST' : 'PUT', body })
+}
+
+export function assignHorseStaff({ id, token, body }) {
+  return apiRequest(`/api/horses/${id}/responsible-staff`, { token, method: 'PUT', body })
+}
+
 export function deleteHorse({ id, token }) {
   return apiRequest(`/api/horses/${id}`, { method: 'DELETE', token })
 }
