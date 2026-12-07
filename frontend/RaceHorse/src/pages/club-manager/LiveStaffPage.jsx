@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { listStaff, saveStaff, updateStaffStatus } from '../../../api/managerService.js'
+import { getStaffAccount, getStaffHandover, listStaff, resetStaffPassword, saveStaff, updateStaffStatus } from '../../../api/managerService.js'
 import { ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } from './ManagerPanels.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 
 function StaffEditor({ token, roles, account, onSaved, onClose }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [action, setAction] = useState('')
+  const [role, setRole] = useState(account?.role || '')
   const isEditing = Boolean(account)
+  const handover = useApiQuery(getStaffHandover, token, { id: account?.id, enabled: action === 'deactivate' })
 
   async function save(event) {
     event.preventDefault()
@@ -17,8 +20,14 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
       setError('Nhập họ tên nhân viên.')
       return
     }
-    const body = { fullName, phone: fields.get('phone').trim() || null, role: fields.get('role') }
-    if (!isEditing) body.email = fields.get('email').trim()
+    const body = {
+      fullName, phone: fields.get('phone').trim(), email: fields.get('email').trim(),
+      licenseNumber: fields.get('licenseNumber')?.trim() || null,
+      specialty: fields.get('specialty').trim() || null,
+      experienceYears: fields.get('experienceYears') === '' ? null : Number(fields.get('experienceYears')),
+      hiredDate: fields.get('hiredDate') || null,
+    }
+    if (!isEditing) body.role = role
     setPending(true)
     setError('')
     try {
@@ -31,12 +40,20 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
     }
   }
 
-  async function toggleStatus() {
+  async function confirmAction(event) {
+    event.preventDefault()
+    if (pending) return
+    const handoverToUserId = Number(new FormData(event.currentTarget).get('handoverToUserId')) || null
     setPending(true)
     setError('')
     try {
-      const result = await updateStaffStatus({ token, id: account.id, active: !account.active })
-      onSaved(result.active ? 'Đã mở khóa tài khoản.' : 'Đã khóa tài khoản.')
+      if (action === 'reset-password') {
+        const result = await resetStaffPassword({ token, id: account.id })
+        onSaved('Đã đặt lại mật khẩu.', result.temporaryPassword)
+      } else {
+        const result = await updateStaffStatus({ token, id: account.id, active: action === 'reactivate', handoverToUserId })
+        onSaved(result.active ? 'Đã kích hoạt lại tài khoản.' : 'Đã vô hiệu hoá tài khoản.')
+      }
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -44,15 +61,39 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
     }
   }
 
+  if (action) {
+    const labels = { deactivate: 'Vô hiệu hoá tài khoản', reactivate: 'Kích hoạt lại tài khoản', 'reset-password': 'Đặt lại mật khẩu' }
+    const blocked = action === 'deactivate' && (!handover.data || handover.data.blockers?.length)
+    return <Panel title={labels[action]}>
+      <form className="mgr-live-content mgr-fields" onSubmit={confirmAction}>
+        <p>{account.fullName} · {account.email}</p>
+        {action === 'deactivate' && <>
+          <QueryFeedback query={handover} loadingLabel="Đang kiểm tra công việc bàn giao…" />
+          {handover.data?.blockers?.map((blocker) => <p key={blocker} role="alert">{blocker}</p>)}
+          {handover.data && <p>{handover.data.activeTrainingPlans} giáo án đang chạy · {handover.data.pendingCareTasks} việc chăm sóc chưa hoàn tất.</p>}
+          {handover.data?.handoverRequired && <label>Người nhận bàn giao<select name="handoverToUserId" required defaultValue="">
+            <option value="" disabled>Chọn người nhận</option>
+            {handover.data.candidates.map((person) => <option key={person.id} value={person.id}>{person.fullName} · {person.email}</option>)}
+          </select></label>}
+        </>}
+        {error && <p className="mgr-form-error" role="alert">{error}</p>}
+        <div className="mgr-list-tools mgr-field-actions">
+          <button type="submit" className="mgr-primary-button" disabled={pending || blocked}>{labels[action]}</button>
+          <button type="button" className="mgr-secondary-button" disabled={pending} onClick={() => { setAction(''); setError('') }}>Quay lại</button>
+        </div>
+      </form>
+    </Panel>
+  }
+
   return (
     <Panel title={isEditing ? 'Chỉnh sửa tài khoản' : 'Thêm nhân sự'}>
       <QueryFeedback query={roles} loadingLabel="Đang tải danh sách vai trò…" />
       <form className="mgr-live-content mgr-fields" onSubmit={save}>
         <label>Họ và tên<input name="fullName" defaultValue={account?.fullName} required maxLength={150} /></label>
-        <label>Email<input name="email" type="email" defaultValue={account?.email} required maxLength={255} readOnly={isEditing} /></label>
-        <label>Điện thoại<input name="phone" type="tel" defaultValue={account?.phone} /></label>
+        <label>Email<input name="email" type="email" defaultValue={account?.email} required maxLength={150} /></label>
+        <label>Điện thoại<input name="phone" type="tel" defaultValue={account?.phone} pattern="0[35789][0-9]{8}" required /></label>
         <label>Vai trò
-          <select name="role" defaultValue={account?.role || ''} required disabled={!roles.data?.length}>
+          <select name="role" value={role} onChange={(event) => setRole(event.target.value)} required disabled={isEditing || !roles.data?.length}>
             {!isEditing && <option value="" disabled>Chọn vai trò</option>}
             {account?.role && !roles.data?.some((role) => role.code === account.role) && (
               <option value={account.role}>{account.roleName || account.role}</option>
@@ -60,10 +101,15 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
             {roles.data?.map((role) => <option value={role.code} key={role.code}>{role.name}</option>)}
           </select>
         </label>
+        {role === 'VETERINARIAN' && <label>Số chứng chỉ hành nghề<input name="licenseNumber" maxLength={30} required defaultValue={account?.licenseNumber} /></label>}
+        <label>Chuyên môn<input name="specialty" maxLength={100} defaultValue={account?.specialty} /></label>
+        <label>Số năm kinh nghiệm<input name="experienceYears" type="number" min={0} max={60} defaultValue={account?.experienceYears} /></label>
+        <label>Ngày vào làm<input name="hiredDate" type="date" defaultValue={account?.hiredDate} /></label>
         {error && <p className="mgr-form-error" role="alert">{error}</p>}
         <div className="mgr-list-tools mgr-field-actions">
-          <button type="submit" className="mgr-primary-button" disabled={pending || !roles.data?.length}>{pending ? 'Đang lưu…' : 'Lưu tài khoản'}</button>
-          {isEditing && <button type="button" className="mgr-secondary-button" disabled={pending} onClick={toggleStatus}>{account.active ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}</button>}
+          <button type="submit" className="mgr-primary-button" disabled={pending || (!isEditing && !roles.data?.length)}>{pending ? 'Đang lưu…' : 'Lưu tài khoản'}</button>
+          {isEditing && <button type="button" className="mgr-secondary-button" disabled={pending} onClick={() => { setError(''); setAction(account.active ? 'deactivate' : 'reactivate') }}>{account.active ? 'Vô hiệu hoá tài khoản' : 'Kích hoạt lại tài khoản'}</button>}
+          {isEditing && <button type="button" className="mgr-secondary-button" disabled={pending} onClick={() => { setError(''); setAction('reset-password') }}>Đặt lại mật khẩu</button>}
           <button type="button" className="mgr-secondary-button" disabled={pending} onClick={onClose}>Quay lại</button>
         </div>
       </form>
@@ -78,6 +124,7 @@ export default function LiveStaffPage({ token, roles }) {
   const [message, setMessage] = useState('')
   const [temporaryPassword, setTemporaryPassword] = useState('')
   const staff = useApiQuery(listStaff, token, { search, page })
+  const staffDetail = useApiQuery(getStaffAccount, token, { id: editor, enabled: editor != null && editor !== 'create' })
 
   function changeSearch(term) {
     setSearch(term)
@@ -107,7 +154,12 @@ export default function LiveStaffPage({ token, roles }) {
         </Panel>
       )}
       {editor ? (
-        <StaffEditor token={token} roles={roles} account={editor === 'create' ? null : editor} onSaved={handleSaved} onClose={() => setEditor(null)} />
+        editor === 'create' || staffDetail.data
+          ? <StaffEditor token={token} roles={roles} account={staffDetail.data} onSaved={handleSaved} onClose={() => setEditor(null)} />
+          : <Panel title="Chi tiết tài khoản">
+            <QueryFeedback query={staffDetail} loadingLabel="Đang tải chi tiết tài khoản…" />
+            <button className="mgr-secondary-button" type="button" onClick={() => setEditor(null)}>Quay lại</button>
+          </Panel>
       ) : (
         <Panel title="Danh sách nhân sự" subtitle={staff.data ? `${staff.data.totalItems} tài khoản` : undefined} action={<ListSearch label="Tìm tên, email hoặc số điện thoại" value={search} onSearch={changeSearch} />}>
           <QueryFeedback query={staff} loadingLabel="Đang tải danh sách nhân sự…" />
@@ -122,7 +174,7 @@ export default function LiveStaffPage({ token, roles }) {
                     <td>{person.roleName || person.role}</td>
                     <td>{person.phone || '—'}</td>
                     <td><Status tone={person.active ? 'green' : 'red'}>{person.active ? 'Đang hoạt động' : 'Đã khóa'}</Status></td>
-                    <td><button className="mgr-small-button" type="button" aria-label={`Chỉnh sửa ${person.fullName}`} onClick={() => { setMessage(''); setEditor(person) }}>Chỉnh sửa</button></td>
+                    <td>{person.role !== 'HORSE_OWNER' && <button className="mgr-small-button" type="button" aria-label={`Chỉnh sửa ${person.fullName}`} onClick={() => { setMessage(''); setEditor(person.id) }}>Chỉnh sửa</button>}</td>
                   </tr>
                 ))}</tbody>
               </table>

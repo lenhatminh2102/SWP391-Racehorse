@@ -1,29 +1,49 @@
 import { apiRequest } from './apiClient.js'
 
-export function listStaff({ token, signal, search, page, size }) {
+export function listStaff({ token, signal, search, page, size, role, active }) {
   const query = new URLSearchParams()
-  if (search) query.set('search', search)
+  if (search) query.set('q', search)
+  if (role) query.set('role', role)
+  if (active !== undefined) query.set('active', active)
   if (page !== undefined) query.set('page', page)
   if (size !== undefined) query.set('size', size)
-  return apiRequest(`/api/staff?${query}`, { token, signal })
+  return apiRequest(`/api/staff-accounts?${query}`, { token, signal })
 }
 
 export function listStaffRoles({ token, signal }) {
-  return apiRequest('/api/staff/roles', { token, signal })
+  return apiRequest('/api/staff-accounts/roles', { token, signal })
+}
+
+export function getStaffAccount({ id, token, signal }) {
+  return apiRequest(`/api/staff-accounts/${id}`, { token, signal })
 }
 
 export function saveStaff({ token, id, body }) {
   return id == null
-    ? apiRequest('/api/staff', { token, method: 'POST', body })
-    : apiRequest(`/api/staff/${id}`, { token, method: 'PUT', body })
+    ? apiRequest('/api/staff-accounts', { token, method: 'POST', body })
+    : apiRequest(`/api/staff-accounts/${id}`, { token, method: 'PUT', body })
 }
 
-export function updateStaffStatus({ token, id, active }) {
-  return apiRequest(`/api/staff/${id}/status`, { token, method: 'PATCH', body: { active } })
+export function updateStaffStatus({ token, id, active, handoverToUserId }) {
+  return apiRequest(`/api/staff-accounts/${id}/${active ? 'reactivate' : 'deactivate'}`, {
+    token, method: 'POST', body: active ? undefined : { handoverToUserId },
+  })
+}
+
+export function getStaffHandover({ token, id, signal }) {
+  return apiRequest(`/api/staff-accounts/${id}/handover`, { token, signal })
+}
+
+export function resetStaffPassword({ token, id }) {
+  return apiRequest(`/api/staff-accounts/${id}/reset-password`, { token, method: 'POST' })
+}
+
+export function listStaffWorkload({ token, signal }) {
+  return apiRequest('/api/staff-accounts/workload', { token, signal })
 }
 
 export function listHorseStalls({ token, signal }) {
-  return apiRequest('/api/horses/available-stalls', { token, signal })
+  return apiRequest('/api/stalls/available', { token, signal })
 }
 
 export function reviewHorse({ token, id, action, body }) {
