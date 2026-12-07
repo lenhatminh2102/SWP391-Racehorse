@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
-import { decideAdmissionExam, downloadAdmissionDocument, getAdmission, getAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
-import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabels } from '../../../../api/horseService.js'
+import { decideAdmissionExam, getAdmission, getAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
+import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabels, listHorseDocuments } from '../../../../api/horseService.js'
 import { VetDialog, VetPagination } from '../../../components/ui/VetControls.jsx'
+import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import { getOwnerToday } from '../../horse-owner/horseDates.js'
+import { HorseDocumentLink } from '../../horse-owner/MyHorses/HorseRecords.jsx'
 import './AdmissionExams.css'
 
 const feeFormat = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
@@ -88,46 +91,29 @@ function ExamResult({ busy, exam, canDecide, onDecide }) {
   )
 }
 
-function AdmissionDocuments({ admissionId, documents, token }) {
-  const [downloading, setDownloading] = useState(null)
-  const [error, setError] = useState('')
-
-  async function download(file) {
-    setError('')
-    setDownloading(file.id)
-    try {
-      const blob = await downloadAdmissionDocument(admissionId, file.id, token)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = file.originalName || documentLabels[file.docType] || 'giay-to'
-      document.body.append(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (requestError) {
-      setError(requestError.message || 'Không tải được giấy tờ. Hãy thử lại.')
-    } finally {
-      setDownloading(null)
-    }
-  }
+function AdmissionDocuments({ admissionId, horseId, documents, token }) {
+  const horseDocuments = useApiQuery(listHorseDocuments, token, { id: horseId, enabled: horseId != null })
+  const files = [
+    ...(documents || []).map((item) => ({ ...item, fileName: item.originalName, admissionId, source: 'ADMISSION' })),
+    ...(horseDocuments.data || []).filter((item) => item.source !== 'ADMISSION'),
+  ]
 
   return (
     <section className="vet-admission-section" aria-label="Giấy tờ đính kèm">
       <h3>Giấy tờ đính kèm</h3>
-      {documents?.length ? (
+      {files.length > 0 && (
         <ul className="vet-admission-documents">
-          {documents.map((file) => (
-            <li key={file.id}>
-              <span><strong>{documentLabels[file.docType] || 'Giấy tờ'}</strong><br />{file.originalName}</span>
-              <button type="button" className="vet-button" onClick={() => download(file)} disabled={downloading != null}>
-                {downloading === file.id ? 'Đang tải…' : 'Tải xuống'}
-              </button>
+          {files.map((file) => (
+            <li key={`${file.source || 'HORSE'}:${file.id}`}>
+              <span><strong>{documentLabels[file.docType] || 'Giấy tờ'}</strong><br />{file.fileName}</span>
+              <HorseDocumentLink file={file} token={token} className="vet-button">Tải xuống</HorseDocumentLink>
             </li>
           ))}
         </ul>
-      ) : <p>Hồ sơ chưa có giấy tờ đính kèm.</p>}
-      {error && <p className="vet-message vet-error" role="alert">{error}</p>}
+      )}
+      {horseDocuments.loading && <p role="status">Đang tải giấy tờ ngựa…</p>}
+      {horseDocuments.error && <p className="vet-message vet-error" role="alert">{horseDocuments.error.message} <button className="vet-button" type="button" onClick={horseDocuments.reload}>Thử lại</button></p>}
+      {!files.length && !horseDocuments.loading && !horseDocuments.error && <p>Hồ sơ chưa có giấy tờ đính kèm.</p>}
     </section>
   )
 }
@@ -179,8 +165,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
   const title = entry.horse?.name || `Hồ sơ #${id}`
   const exam = detail?.exam
   const scheduled = detail?.status === 'SCHEDULED'
-  const today = new Date()
-  const todayISO = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-')
+  const todayISO = getOwnerToday()
   const canRecord = scheduled && detail.arrivalDate && detail.arrivalDate <= todayISO
 
   return (
@@ -199,7 +184,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
             <div><dt>Giấy tờ gốc</dt><dd>{detail.papersChecked ? 'Đã đối chiếu' : 'Chờ đối chiếu'}</dd></div>
             {detail.horse?.weightKg != null && <div><dt>Cân nặng</dt><dd>{weightFormat.format(detail.horse.weightKg)} kg</dd></div>}
           </dl>
-          <AdmissionDocuments admissionId={id} token={token} documents={detail.documents} />
+          <AdmissionDocuments admissionId={id} horseId={detail.horse?.id} token={token} documents={detail.documents} />
           {message && <p className="vet-message" role="status">{message}</p>}
           {error && <div className="vet-admission-section">
             <p className="vet-message vet-error" role="alert">{error.message || 'Không lưu được kết quả khám. Hãy thử lại.'}</p>

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { apiAssetUrl } from '../../../../api/apiClient.js'
+import { changeAdmission, deleteAdmissionDocument, getOwnerHorseAdmission, isEditableAdmission, uploadAdmissionDocument } from '../../../../api/admissionService.js'
 import {
   deleteHorseDocument, horseDocumentTypes, listHorseDocuments, saveHorseDocument,
 } from '../../../../api/horseService.js'
 import { getOwnerProfile, submitOwnerHorse, updateOwnerProfile } from '../../../../api/ownerService.js'
+import { HorseDocumentLink } from './HorseRecords.jsx'
+import { useApiQuery } from '../../../hooks/useApiQuery.js'
 
 const blankProfile = { address: '', citizenId: '', taxCode: '' }
 
@@ -68,43 +70,62 @@ export function OwnerProfile() {
 }
 
 export function HorseRegistration({ horse, token, editable, onSubmitted, maxFileBytes }) {
-  const [documents, setDocuments] = useState(null)
   const [replacementId, setReplacementId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [attempt, setAttempt] = useState(0)
   const id = horse.apiId
-  const submissionBlocker = !horse.photo?.trim() ? 'Thêm ảnh đại diện trong mục Sửa hồ sơ trước khi nộp.' : ''
+  const admission = useApiQuery(getOwnerHorseAdmission, token, { id })
+  const horseDocuments = useApiQuery(listHorseDocuments, token, { id })
+  const dossier = admission.data
+  const admissionEditable = isEditableAdmission(dossier)
+  const editableDocuments = horseDocuments.data?.filter((item) => item.source !== 'ADMISSION') ?? []
+  const documents = [
+    ...(horseDocuments.data ?? []).filter((item) => item.source !== 'ADMISSION' || item.admissionId !== dossier?.id),
+    ...(dossier?.documents ?? []).map((item) => ({ ...item, source: 'ADMISSION', admissionId: dossier.id, fileName: item.originalName })),
+  ]
+  const canChange = editable && !admission.loading && !admission.error && !horseDocuments.loading && !horseDocuments.error
+  const newAdmissionDocument = admissionEditable && !replacementId
+  const submissionBlocker = !horse.photo?.trim() ? 'Thêm ảnh đại diện trong mục Sửa hồ sơ trước khi nộp.'
+    : dossier?.status === 'CANCELLED' ? 'Hồ sơ nhập chuồng đã huỷ. Tạo hồ sơ mới nếu muốn đăng ký lại.'
+      : admissionEditable && !documents.some((item) => item.source !== 'ADMISSION' || item.admissionId === dossier.id)
+        ? 'Thêm ít nhất một giấy tờ trước khi nộp.' : ''
 
-  useEffect(() => {
-    const controller = new AbortController()
-    listHorseDocuments({ id, token, signal: controller.signal }).then((items) => {
-      if (!controller.signal.aborted) setDocuments(items)
-    }).catch((error) => {
-      if (!controller.signal.aborted) setError(error.message)
-    })
-    return () => controller.abort()
-  }, [id, token, attempt])
+  function reloadDocuments() {
+    admission.reload()
+    horseDocuments.reload()
+  }
 
   async function handleUpload(event) {
     event.preventDefault()
+    if (!canChange || busy) return
     const form = event.currentTarget
     const fields = new FormData(form)
     const file = fields.get('file')
     setError('')
     setNotice('')
-    if (!file?.size || file.size > maxFileBytes) {
+    if (!file?.size) {
+      setError('Vui lòng chọn tệp có dữ liệu.')
+      return
+    }
+    if (maxFileBytes > 0 && file.size > maxFileBytes) {
       setError(`Chọn tệp có dung lượng tối đa ${maxFileBytes / 1024 / 1024} MB.`)
       return
     }
     setBusy(true)
     try {
-      const existing = documents.find((doc) => String(doc.id) === replacementId)
-      const uploaded = await saveHorseDocument({ id, token, docType: existing?.docType ?? fields.get('docType'), file, documentId: existing?.id })
-      setDocuments((items) => existing ? items.map((item) => item.id === existing.id ? uploaded : item) : [...items, uploaded])
+      const existing = editableDocuments.find((doc) => String(doc.id) === replacementId)
+      if (replacementId && !existing) throw new Error('Giấy tờ cần thay không còn trong hồ sơ. Hãy chọn lại.')
+      const docType = existing?.docType ?? fields.get('docType')
+      if (newAdmissionDocument) {
+        if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) throw new Error('Giấy tờ nhập chuồng chỉ nhận PDF, JPG hoặc PNG.')
+        await uploadAdmissionDocument({ id: dossier.id, docType, file, token })
+      } else {
+        await saveHorseDocument({ id, token, docType, file, documentId: existing?.id })
+      }
       form.reset()
       setReplacementId('')
+      reloadDocuments()
       setNotice(existing ? 'Đã cập nhật giấy tờ.' : 'Đã thêm giấy tờ.')
     } catch (error) {
       setError(error.message)
@@ -113,14 +134,20 @@ export function HorseRegistration({ horse, token, editable, onSubmitted, maxFile
     }
   }
 
-  async function handleRemove(documentId) {
+  async function handleRemove(file) {
+    if (!canChange || busy) return
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      await deleteHorseDocument({ id, token, documentId })
-      setDocuments((items) => items.filter((item) => item.id !== documentId))
+      if (file.source === 'ADMISSION') {
+        if (!admissionEditable || file.admissionId !== dossier.id) return
+        await deleteAdmissionDocument({ id: dossier.id, token, documentId: file.id })
+      } else {
+        await deleteHorseDocument({ id, token, documentId: file.id })
+      }
       setReplacementId('')
+      reloadDocuments()
       setNotice('Đã bỏ giấy tờ.')
     } catch (error) {
       setError(error.message)
@@ -130,12 +157,16 @@ export function HorseRegistration({ horse, token, editable, onSubmitted, maxFile
   }
 
   async function handleSubmit() {
-    if (busy || submissionBlocker) return
+    if (busy || submissionBlocker || !canChange) return
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      await submitOwnerHorse(id)
+      if (admissionEditable) {
+        await changeAdmission({ id: dossier.id, token, action: 'submit' })
+      } else {
+        await submitOwnerHorse(id)
+      }
       onSubmitted()
     } catch (error) {
       setError(error.message)
@@ -148,30 +179,34 @@ export function HorseRegistration({ horse, token, editable, onSubmitted, maxFile
     <div className="owner-registration-details">
       {error && <p className="owner-form-error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {documents ? (
+      {(admission.loading || horseDocuments.loading) && <p role="status">Đang tải giấy tờ…</p>}
+      {(admission.error || horseDocuments.error) && (
+        <div role="alert">Không tải được đầy đủ hồ sơ và giấy tờ. <button className="owner-secondary-button" type="button" onClick={reloadDocuments}>Tải lại giấy tờ</button></div>
+      )}
+      {(documents.length > 0 || canChange || horseDocuments.data) && (
         <>
           {documents.length ? (
             <ul className="owner-document-list">
               {documents.map((item) => (
-                <li key={item.id}>
-                  <div><strong>{horseDocumentTypes[item.docType]}</strong><a href={apiAssetUrl(item.fileUrl)} target="_blank" rel="noreferrer">{item.fileName}</a></div>
-                  {editable && <button className="owner-secondary-button" type="button" disabled={busy} onClick={() => handleRemove(item.id)} aria-label={`Bỏ ${item.fileName}`}>Bỏ</button>}
+                <li key={`${item.source || 'HORSE'}:${item.admissionId || ''}:${item.id}`}>
+                  <div><strong>{horseDocumentTypes[item.docType]}{item.source === 'ADMISSION' && ' · Nhập chuồng'}</strong><HorseDocumentLink file={item} token={token} className={item.source === 'ADMISSION' ? 'owner-secondary-button' : undefined}>{item.fileName}</HorseDocumentLink></div>
+                  {canChange && (item.source !== 'ADMISSION' || (admissionEditable && item.admissionId === dossier.id)) && <button className="owner-secondary-button" type="button" disabled={busy} onClick={() => handleRemove(item)} aria-label={`Bỏ ${item.fileName}`}>Bỏ</button>}
                 </li>
               ))}
             </ul>
-          ) : <p>Chưa có giấy tờ.</p>}
-          {editable && (
+          ) : !admission.loading && !horseDocuments.loading && !admission.error && !horseDocuments.error && <p>Chưa có giấy tờ.</p>}
+          {canChange && (
             <>
                 <form className="owner-document-upload" onSubmit={handleUpload}>
-                  {documents.length > 0 && <label className="owner-form-field"><span>Thao tác</span><select value={replacementId} disabled={busy} onChange={(event) => setReplacementId(event.target.value)}>
+                  {editableDocuments.length > 0 && <label className="owner-form-field"><span>Thao tác</span><select value={replacementId} disabled={busy} onChange={(event) => setReplacementId(event.target.value)}>
                     <option value="">Thêm giấy tờ mới</option>
-                    {documents.map((item) => <option value={item.id} key={item.id}>{item.fileName}</option>)}
+                    {editableDocuments.map((item) => <option value={item.id} key={item.id}>{item.fileName}</option>)}
                   </select></label>}
                   {!replacementId && <label className="owner-form-field"><span>Loại giấy tờ</span><select name="docType" defaultValue="" required disabled={busy}>
                     <option value="" disabled>Chọn loại giấy tờ</option>
                     {Object.entries(horseDocumentTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select></label>}
-                  <label className="owner-form-field"><span>Tệp giấy tờ</span><input name="file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" required disabled={busy} /></label>
+                  <label className="owner-form-field"><span>{newAdmissionDocument ? 'Tệp giấy tờ nhập chuồng' : 'Tệp giấy tờ ngựa'}</span><input name="file" type="file" accept={newAdmissionDocument ? '.jpg,.jpeg,.png,.pdf' : '.jpg,.jpeg,.png,.webp,.pdf'} required disabled={busy} /></label>
                   <button type="submit" className="owner-secondary-button" disabled={busy}>{replacementId ? 'Thay giấy tờ' : 'Thêm giấy tờ'}</button>
                 </form>
               {submissionBlocker && <p>{submissionBlocker}</p>}
@@ -179,9 +214,7 @@ export function HorseRegistration({ horse, token, editable, onSubmitted, maxFile
             </>
           )}
         </>
-      ) : error ? (
-        <button className="owner-secondary-button" type="button" onClick={() => { setError(''); setAttempt(attempt + 1) }}>Tải lại giấy tờ</button>
-      ) : <p role="status">Đang tải giấy tờ…</p>}
+      )}
     </div>
   )
 }
