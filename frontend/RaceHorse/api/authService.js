@@ -96,7 +96,12 @@ export async function registerOwner({ fullName, email, phone, password, confirmP
     method: 'POST',
     body: { fullName: fullName.trim(), email: normalizedEmail, phone: phone.trim(), password, confirmPassword },
   })
-  return saveSession(response)
+  if (response?.accessToken) return { user: saveSession(response) }
+  return { email: normalizedEmail }
+}
+
+export function requestAuthCode(action, body) {
+  return apiRequest('/api/auth/' + action, { method: 'POST', body })
 }
 
 export async function logout() {

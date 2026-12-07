@@ -118,6 +118,10 @@ export default function App() {
     return <GuestRoute user={user}><Register /></GuestRoute>
   }
 
+  if (path === '/verify-email' || path === '/forgot-password') {
+    return <GuestRoute user={user}><AuthPage key={path} mode={path.slice(1)} /></GuestRoute>
+  }
+
   if (path === '/') {
     return <Home user={user} />
   }

@@ -1,6 +1,6 @@
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
-import { login, logout, registerOwner } from '../../../api/authService.js'
+import { login, logout, registerOwner, requestAuthCode } from '../../../api/authService.js'
 import { changePassword } from '../../../api/accountSessionService.js'
 import loginHorsePhoto from '../../assets/images/login-horse-profile.webp'
 import registerHorsePhoto from '../../assets/images/register-white-horse.jpg'
@@ -37,12 +37,18 @@ function BrandMark() {
 export default function AuthPage({ mode }) {
   const isChangePassword = mode === 'change-password'
   const isRegister = mode === 'register'
+  const isVerify = mode === 'verify-email'
+  const isForgot = mode === 'forgot-password'
+  const [codeStep, setCodeStep] = useState(0)
+  const [authCode, setAuthCode] = useState('')
+  const [email, setEmail] = useState(() => sessionStorage.getItem('racehorse.pendingEmail') || '')
+  const [message, setMessage] = useState('')
   const setsPassword = isChangePassword || isRegister
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const title = isChangePassword ? 'Đổi mật khẩu' : isRegister ? 'Tạo tài khoản' : 'Đăng nhập'
+  const title = isVerify ? 'Xác minh email' : isForgot ? 'Đặt lại mật khẩu' : isChangePassword ? 'Đổi mật khẩu' : isRegister ? 'Tạo tài khoản' : 'Đăng nhập'
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -61,9 +67,17 @@ export default function AuthPage({ mode }) {
     setIsSubmitting(true)
     try {
       const requested = new URLSearchParams(window.location.search).get('next')
-      const user = isChangePassword
-        ? await changePassword({ ...data, newPassword: data.password })
-        : isRegister ? await registerOwner(data) : await login(data)
+      if (isRegister) {
+        const registration = await registerOwner(data)
+        if (registration.user) {
+          window.location.replace(getLoginDestination(registration.user.role, requested) || '/')
+        } else {
+          sessionStorage.setItem('racehorse.pendingEmail', registration.email)
+          window.location.replace('/verify-email')
+        }
+        return
+      }
+      const user = isChangePassword ? await changePassword({ ...data, newPassword: data.password }) : await login(data)
       if (user.mustChangePassword) {
         const query = requested ? `?${new URLSearchParams({ next: requested })}` : ''
         window.location.replace(`/change-password${query}`)
@@ -81,6 +95,51 @@ export default function AuthPage({ mode }) {
     setIsSubmitting(true)
     await logout()
     window.location.replace('/login')
+  }
+
+  async function handleCode(event) {
+    event.preventDefault()
+    if (isSubmitting) return
+    const fields = new FormData(event.currentTarget, event.nativeEvent.submitter)
+    const address = email.trim().toLowerCase()
+    setError('')
+    setMessage('')
+    setIsSubmitting(true)
+    try {
+      if (fields.get('intent') === 'resend') {
+        if (!event.currentTarget.elements.email.reportValidity()) return
+        const result = await requestAuthCode('resend-code', { email: address })
+        setMessage(result.message)
+      } else if (isVerify) {
+        const result = await requestAuthCode('verify-email', { email: address, code: fields.get('code') })
+        sessionStorage.removeItem('racehorse.pendingEmail')
+        setMessage(result.message)
+        setCodeStep(3)
+      } else if (codeStep === 0) {
+        const result = await requestAuthCode('forgot-password', { email: address })
+        setMessage(result.message)
+        setCodeStep(1)
+      } else if (codeStep === 1) {
+        const code = fields.get('code')
+        const result = await requestAuthCode('verify-reset-code', { email: address, code })
+        setAuthCode(code)
+        setMessage(result.message)
+        setCodeStep(2)
+      } else {
+        const newPassword = fields.get('newPassword')
+        const confirmPassword = fields.get('confirmPassword')
+        if (newPassword !== confirmPassword) throw new Error('Mật khẩu xác nhận chưa khớp.')
+        if (new TextEncoder().encode(newPassword).length > 72) throw new Error('Mật khẩu tối đa 72 byte UTF-8.')
+        const result = await requestAuthCode('reset-password', { email: address, code: authCode, newPassword, confirmPassword })
+        setAuthCode('')
+        setMessage(result.message)
+        setCodeStep(3)
+      }
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -114,13 +173,32 @@ export default function AuthPage({ mode }) {
             {!isChangePassword && <span className="auth-eyebrow auth-eyebrow-dark">{isRegister ? 'THAM GIA CÙNG HORSEMASTER' : 'CHÀO MỪNG TRỞ LẠI'}</span>}
             <h2 id="auth-title">{title}</h2>
             <p>
-              {isChangePassword ? 'Đặt mật khẩu mới để tiếp tục sử dụng tài khoản.'
+              {isVerify ? 'Nhập mã 6 chữ số đã gửi tới email đăng ký.'
+                : isForgot ? 'Dùng mã qua email để đặt mật khẩu mới.'
+                  : isChangePassword ? 'Đặt mật khẩu mới để tiếp tục sử dụng tài khoản.'
                 : isRegister ? 'Đăng ký tài khoản chủ ngựa để nộp và theo dõi hồ sơ.'
                   : 'Đăng nhập để tiếp tục quản lý và theo dõi hành trình của những chiến mã.'}
             </p>
           </div>
 
-          <form className="auth-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
+          {(isVerify || isForgot) ? (
+            <form className="auth-form" onSubmit={handleCode} aria-busy={isSubmitting}>
+              {codeStep !== 3 && <>
+                <label className="auth-field"><span>Địa chỉ email</span><input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} readOnly={isForgot && codeStep > 0} required /></label>
+                {(isVerify || codeStep === 1) && <label className="auth-field"><span>Mã 6 chữ số</span><input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required /></label>}
+                {isForgot && codeStep === 2 && <>
+                  <label className="auth-field"><span>Mật khẩu mới</span><input name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /></label>
+                  <label className="auth-field"><span>Nhập lại mật khẩu</span><input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /></label>
+                </>}
+                <button className="auth-submit" type="submit" disabled={isSubmitting}>{isVerify ? 'Xác minh email' : ['Gửi mã', 'Kiểm tra mã', 'Lưu mật khẩu mới'][codeStep]}</button>
+                {isVerify && <button type="submit" name="intent" value="resend" formNoValidate className="auth-back-home" disabled={isSubmitting}>Gửi lại mã</button>}
+                {isForgot && codeStep > 0 && <button type="button" className="auth-back-home" disabled={isSubmitting} onClick={() => { setCodeStep(0); setAuthCode(''); setError(''); setMessage('') }}>Nhập lại email hoặc gửi mã mới</button>}
+              </>}
+              {error && <p className="auth-feedback auth-feedback-error" role="alert">{error}</p>}
+              {message && <p role="status">{message}</p>}
+              <p className="auth-switch"><a href="/login">Quay lại đăng nhập</a></p>
+            </form>
+          ) : <form className="auth-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
             {isRegister && (
               <label className="auth-field">
                 <span>Họ và tên</span>
@@ -189,12 +267,15 @@ export default function AuthPage({ mode }) {
               {isSubmitting ? 'Đang xử lý…' : title}
               <span aria-hidden="true">→</span>
             </button>
-          </form>
+          </form>}
 
           {isChangePassword && (
             <p className="auth-switch"><button className="auth-back-home" type="button" disabled={isSubmitting} onClick={signOut}>Đăng xuất</button></p>
           )}
-          {!isChangePassword && (
+          {!isRegister && !isChangePassword && !isVerify && !isForgot && (
+            <p className="auth-switch"><a href="/forgot-password">Quên mật khẩu?</a> · <a href="/verify-email">Xác minh email</a></p>
+          )}
+          {!isChangePassword && !isVerify && !isForgot && (
             <p className="auth-switch">
               {isRegister ? 'Đã có tài khoản? ' : 'Chưa có tài khoản? '}
               <a href={isRegister ? '/login' : '/register'}>{isRegister ? 'Đăng nhập' : 'Đăng ký chủ ngựa'}</a>
