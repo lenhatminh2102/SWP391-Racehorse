@@ -2,6 +2,7 @@ import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
 import { getAccessToken, logout as logoutUser } from '../../../api/authService.js'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
+import { horseRegistrationStatuses } from '../../../api/horseService.js'
 import './Dashboard/Dashboard.css'
 
 const navigation = [
@@ -23,6 +24,12 @@ function Icon({ name }) {
 
 export function HealthBadge({ tone, children }) {
   return <span className={`owner-health-badge owner-health-badge-${tone}`}><span />{children}</span>
+}
+
+const registrationTone = { APPROVED: 'ready', SUBMITTED: 'watch', REJECTED: 'danger', DRAFT: 'pending' }
+
+export function RegistrationBadge({ status }) {
+  return <HealthBadge tone={registrationTone[status] || 'pending'}>{horseRegistrationStatuses[status] || 'Chưa cập nhật'}</HealthBadge>
 }
 
 export default function OwnerLayout({ user, page, children, horseCount }) {
