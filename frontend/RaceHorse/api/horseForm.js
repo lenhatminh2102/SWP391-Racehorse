@@ -61,11 +61,44 @@ export function toSaveHorseRequest(form) {
   }
 }
 
-export function toDossierRequest({ name, birthDate, sex, color, microchipId, registrationNo, sireId, damId }) {
+export const previousRaceLimit = 50
+
+function optionalRaceNumber(value) {
+  return value == null || String(value).trim() === '' ? null : Number(value)
+}
+
+function toPreviousRaceRequest(race, index) {
+  const raceName = race.raceName?.trim() || ''
+  const raceDate = race.raceDate
+  const racecourse = race.racecourse?.trim() || null
+  const distanceM = optionalRaceNumber(race.distanceM)
+  const finishPosition = optionalRaceNumber(race.finishPosition)
+  const prizeAmount = optionalRaceNumber(race.prizeAmount)
+  const label = `Giải đua ${index + 1}`
+
+  if (raceName.length < 1 || raceName.length > 150) throw new Error(`${label}: Tên giải phải có từ 1 đến 150 ký tự.`)
+  if (calculateHorseAge(raceDate) === null) throw new Error(`${label}: Ngày đua phải hợp lệ và không sau hôm nay.`)
+  if (racecourse?.length > 150) throw new Error(`${label}: Trường đua tối đa 150 ký tự.`)
+  if (distanceM !== null && (!Number.isInteger(distanceM) || distanceM < 200 || distanceM > 5000)) {
+    throw new Error(`${label}: Cự ly phải là số nguyên từ 200 đến 5.000 m.`)
+  }
+  if (finishPosition !== null && (!Number.isInteger(finishPosition) || finishPosition < 1 || finishPosition > 2147483647)) {
+    throw new Error(`${label}: Hạng về đích phải là số nguyên dương hợp lệ.`)
+  }
+  if (prizeAmount !== null && (!Number.isInteger(prizeAmount) || prizeAmount < 0 || prizeAmount > 99999999999999)) {
+    throw new Error(`${label}: Tiền thưởng phải là số nguyên không âm, tối đa 14 chữ số.`)
+  }
+
+  return { raceName, raceDate, racecourse, distanceM, finishPosition, prizeAmount }
+}
+
+export function toDossierRequest({ name, birthDate, sex, color, microchipId, registrationNo, sireId, damId, breed, declaredMedicalHistory }, previousRaces) {
   if (!birthDate) throw new Error('Nhập ngày sinh để lưu hồ sơ nhập chuồng.')
+  if (previousRaces?.length > previousRaceLimit) throw new Error('Chỉ được nhập tối đa 50 giải đua trước đây.')
   return {
-    name, birthDate, sex, color, microchipId, registrationNo,
+    name, birthDate, sex, color, microchipId, registrationNo, breed, declaredMedicalHistory,
     sire: sireId == null ? null : { horseId: sireId },
     dam: damId == null ? null : { horseId: damId },
+    ...(previousRaces == null ? {} : { previousRaces: previousRaces.map(toPreviousRaceRequest) }),
   }
 }

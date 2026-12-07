@@ -7,6 +7,7 @@ import {
 } from '../../../../api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { HorseMedicalHistory } from './HorseRecords.jsx'
+import { PreviousRacesHistory } from './PreviousRaces.jsx'
 
 function dateLabel(value) {
   return value ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'Chưa cập nhật'
@@ -102,6 +103,7 @@ export default function HorseDetails({ id, token, user, horses, onClose, onUpdat
       {feedback?.message && <p role="status">{feedback.message}</p>}
       {feedback?.error && <p role="alert">{feedback.error}</p>}
       {review.error && <p role="alert">Không tải được tiến độ nhập chuồng: {review.error.message} <button type="button" className="owner-secondary-button" onClick={review.reload}>Thử lại</button></p>}
+      {dossier && <PreviousRacesHistory races={dossier.previousRaces} />}
       {horse && <HorseMedicalHistory id={id} token={token} buttonClass="owner-secondary-button" />}
     </section>
   )

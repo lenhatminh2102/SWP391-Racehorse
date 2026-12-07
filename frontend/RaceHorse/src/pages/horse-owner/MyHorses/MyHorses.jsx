@@ -11,6 +11,7 @@ import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
 import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
 import { HorseRegistration, OwnerProfile } from './HorseRegistration.jsx'
 import HorseDetails from './HorseDetails.jsx'
+import { PreviousRacesFields } from './PreviousRaces.jsx'
 import './MyHorses.css'
 
 const birthDateFormatter = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' })
@@ -109,12 +110,23 @@ export default function MyHorses({ user, session }) {
       if (!['DRAFT', 'REJECTED'].includes(horse.registrationStatus)) {
         throw new Error('Hồ sơ đã đổi trạng thái. Chỉ sửa được hồ sơ nháp hoặc bị từ chối. Vui lòng tải lại danh sách.')
       }
-      openHorseForm({ ...horse, admissionId: isEditableAdmission(admission) ? admission.id : undefined })
+      openHorseForm({
+        ...horse,
+        admissionId: isEditableAdmission(admission) ? admission.id : undefined,
+        previousRaces: admission?.previousRaces,
+      })
     } catch (error) {
       setActionError(error.message)
     } finally {
       setPendingEdit(null)
     }
+  }
+
+  function updatePreviousRaces(update) {
+    setForm((current) => ({
+      ...current,
+      previousRaces: update(current.previousRaces ?? originalHorse.previousRaces ?? []),
+    }))
   }
 
   async function handlePhotoChange(event) {
@@ -174,13 +186,11 @@ export default function MyHorses({ user, session }) {
       const values = { ...form, id: target.horseId }
       const body = toSaveHorseRequest(values)
       if (target.admissionId != null || (target.horseId == null && creatingAdmission)) {
-        const saved = await saveAdmission({ id: target.admissionId, body: toDossierRequest(body), token })
+        const saved = await saveAdmission({ id: target.admissionId, body: toDossierRequest(body, form.previousRaces), token })
         target.admissionId = saved.id
         target.horseId = saved.horse.id
         fieldsSaved = true
-        if (body.breed !== (originalHorse.breed ?? null)
-          || body.weightKg !== (originalHorse.weightKg == null ? null : Number(originalHorse.weightKg))
-          || body.declaredMedicalHistory !== (originalHorse.declaredMedicalHistory?.trim() ?? '')) {
+        if (body.weightKg !== (saved.horse.weightKg == null ? null : Number(saved.horse.weightKg))) {
           await updateOwnerHorse(target.horseId, { ...values, id: target.horseId })
         }
       } else {
@@ -361,6 +371,11 @@ export default function MyHorses({ user, session }) {
               <datalist id="owner-dam-options">{horses.filter((horse) => horse.sexCode === 'FEMALE' && horse.apiId !== originalHorse.id).map((horse) => <option key={horse.apiId} value={horse.apiId} label={`${horse.name} · ${horse.id}`} />)}</datalist>
               <p id="owner-parent-help" className="owner-photo-help owner-form-field-wide">Chọn ngựa gợi ý hoặc nhập ID ngựa bố/mẹ đã có trong hệ thống. Để trống nếu chưa có thông tin.</p>
               <label className="owner-form-field owner-form-field-wide"><span>Tiền sử sức khỏe</span><textarea value={form.medicalHistory} maxLength={1000} onChange={(event) => setForm({ ...form, medicalHistory: event.target.value })} /></label>
+              {(creatingAdmission || originalHorse.admissionId != null) && <PreviousRacesFields
+                races={form.previousRaces ?? originalHorse.previousRaces ?? []}
+                onChange={updatePreviousRaces}
+                disabled={isSaving}
+              />}
               {formError && <p className="owner-form-error" role="alert">{formError}</p>}
               <div className="owner-modal-actions"><button className="owner-secondary-button" type="button" onClick={() => setOriginalHorse(null)} disabled={isSaving}>Hủy</button><button className="owner-primary-button" type="submit" disabled={isReadingPhoto || isSaving || Boolean(photoError)}>{isSaving ? 'Đang lưu…' : isReadingPhoto ? 'Đang xử lý ảnh…' : 'Lưu hồ sơ'}</button></div>
             </form>
