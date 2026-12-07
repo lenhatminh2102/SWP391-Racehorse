@@ -1,3 +1,55 @@
+.owner-horses-heading {
+  padding: clamp(1rem, 2.4vw, 1.55rem);
+  border: 1px solid #e8d6c5;
+  border-radius: 0.9rem;
+  background: linear-gradient(136deg, #fffaf3, #f6e9d9);
+}
+
+.owner-horses-heading .owner-horse-controls {
+  justify-content: flex-end;
+}
+
+.owner-horses-heading .owner-page-subtitle {
+  font-size: 0.87rem;
+}
+
+.owner-horses-toolbar {
+  padding: 0.75rem;
+  border: 1px solid #eee4d9;
+  border-radius: 0.65rem;
+  background: #fbf7f2;
+}
+
+.owner-horses-toolbar :is(.owner-search, .owner-filter):focus-within {
+  outline: 2px solid var(--owner-copper);
+  outline-offset: 2px;
+}
+
+.owner-horses-page .owner-horse-page-card {
+  min-width: 0;
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 6px rgb(53 34 27 / 4%);
+}
+
+.owner-horses-page .owner-horse-page-card-selected {
+  border-color: #bb8e68;
+}
+
+.owner-horses-page .owner-horse-page-title {
+  flex-wrap: wrap;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.owner-horses-page .owner-horse-page-title h3 {
+  font-size: 1.24rem;
+}
+
+.owner-horses-page .owner-horse-page-title p,
+.owner-horses-page .owner-horse-page-title .owner-health-badge {
+  font-size: 0.73rem;
+}
+
 .owner-horse-page-art-photo {
   position: relative;
   height: 12rem;
@@ -550,6 +602,10 @@
 }
 
 @media (max-width: 520px) {
+  .owner-horses-heading .owner-horse-controls {
+    justify-content: flex-start;
+  }
+
   .owner-detail-hero-top {
     flex-wrap: wrap;
   }

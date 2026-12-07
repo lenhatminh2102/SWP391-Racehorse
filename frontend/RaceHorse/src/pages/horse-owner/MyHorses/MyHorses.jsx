@@ -28,6 +28,12 @@ function HorseCardImage({ photo, name }) {
   return <img src={photo} alt={`Ảnh đại diện của ${name}`} loading="lazy" onError={() => setMissing(true)} />
 }
 
+function linkedHorseId() {
+  const value = new URLSearchParams(window.location.search).get('horseId')
+  const id = Number(value)
+  return /^[1-9]\d*$/.test(value ?? '') && Number.isSafeInteger(id) ? id : null
+}
+
 export default function MyHorses({ user, session, initialHorseId, initialAdmissionId }) {
   const token = session.token
   const { horses, loading, error: listError, refresh } = useOwnerHorses()
@@ -38,7 +44,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const [limits, setLimits] = useState(photoDefaults)
   const [showProfile, setShowProfile] = useState(false)
   const [openRegistration, setOpenRegistration] = useState(null)
-  const [detailId, setDetailId] = useState(initialHorseId ?? null)
+  const [detailId, setDetailId] = useState(() => initialHorseId ?? linkedHorseId())
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [originalHorse, setOriginalHorse] = useState(null)
@@ -52,6 +58,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const [isReadingPhoto, setIsReadingPhoto] = useState(false)
   const [notice, setNotice] = useState('')
   const dialogRef = useRef(null)
+  const detailsTrigger = useRef(null)
   const photoRequest = useRef(0)
   const saveTarget = useRef(null)
   const age = calculateHorseAge(form?.dateOfBirth)
@@ -238,13 +245,32 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
     }
   }
 
+  function selectHorseDetails(id) {
+    if (initialAdmissionId == null) {
+      const url = new URL(window.location.href)
+      if (id == null) url.searchParams.delete('horseId')
+      else url.searchParams.set('horseId', id)
+      window.history.replaceState(window.history.state, '', url)
+    }
+    setDetailId(id)
+  }
+
+  function closeHorseDetails() {
+    if (initialAdmissionId != null) {
+      window.location.replace('/owner/horses')
+      return
+    }
+    selectHorseDetails(null)
+    const target = detailsTrigger.current?.isConnected ? detailsTrigger.current : document.getElementById('owner-horses-heading')
+    target?.focus()
+  }
+
   return (
     <OwnerLayout user={user} page="horses" horseCount={loading || listError ? undefined : horses.length}>
-      <section className="owner-page-heading">
+      <section className="owner-page-heading owner-horses-heading">
         <div>
-          <p className="owner-eyebrow">HỒ SƠ SỞ HỮU</p>
           <h1>Ngựa của tôi</h1>
-          <p className="owner-page-subtitle">Xem hồ sơ, cân nặng và trạng thái mới nhất của các chiến mã.</p>
+          <p className="owner-page-subtitle">Xem hồ sơ, giấy tờ và tiến độ nhập chuồng của từng ngựa.</p>
         </div>
         <div className="owner-horse-controls">
           <button className="owner-secondary-button" type="button" aria-expanded={showProfile} onClick={() => setShowProfile(!showProfile)}>Hồ sơ chủ ngựa</button>
@@ -256,14 +282,11 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
       {actionError && <p className="owner-form-error" role="alert">{actionError}</p>}
       {showProfile && <OwnerProfile />}
       {detailId != null && <HorseDetails key={detailId} id={detailId} admissionId={detailId === initialHorseId ? initialAdmissionId : undefined} token={token} user={user} horses={horses}
-        onClose={() => {
-          if (initialAdmissionId != null) window.location.replace('/owner/horses')
-          else setDetailId(null)
-        }} onUpdated={() => refresh().catch(() => {})} />}
+        onClose={closeHorseDetails} onUpdated={() => refresh().catch(() => {})} />}
 
       <section className="owner-section owner-horses-page" aria-labelledby="owner-horses-heading">
         <div className="owner-section-heading owner-horses-toolbar">
-          <div><h2 id="owner-horses-heading">{loading || listError ? 'Danh sách ngựa' : `${total} hồ sơ`}</h2></div>
+          <div><h2 id="owner-horses-heading" tabIndex={-1}>{loading || listError ? 'Danh sách ngựa' : `${total} hồ sơ`}</h2></div>
           <div className="owner-horse-controls">
             <label className="owner-search"><span className="owner-sr-only">Tìm ngựa</span><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} placeholder="Tìm theo tên hoặc mã ngựa" /></label>
             <label className="owner-filter"><span className="owner-sr-only">Lọc trạng thái hồ sơ</span><select value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0) }}>
@@ -288,7 +311,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
               const editable = ['DRAFT', 'REJECTED'].includes(horse.registrationStatus)
               const photo = apiAssetUrl(horse.photo)
               return (
-                <article className="owner-horse-page-card" key={horse.apiId}>
+                <article className={`owner-horse-page-card${detailId === horse.apiId ? ' owner-horse-page-card-selected' : ''}`} key={horse.apiId}>
                   <div className={`owner-horse-page-art owner-horse-avatar-${(index % 3) + 1}${photo ? ' owner-horse-page-art-photo' : ''}`}>
                     <HorseCardImage key={photo} photo={photo} name={horse.name} />
                     <span>{horse.id}</span>
@@ -305,7 +328,13 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                     {horse.reviewReason && <p className="owner-horse-page-note">{horse.reviewReason}</p>}
                     <div className="owner-registration-details">
                       <div className="owner-horse-controls">
-                        <button className="owner-secondary-button" type="button" aria-expanded={detailId === horse.apiId} onClick={() => setDetailId(detailId === horse.apiId ? null : horse.apiId)}>Xem chi tiết</button>
+                        <button className="owner-secondary-button" type="button" aria-expanded={detailId === horse.apiId}
+                          aria-controls={detailId === horse.apiId ? 'owner-horse-details' : undefined}
+                          onClick={(event) => {
+                            detailsTrigger.current = event.currentTarget
+                            if (detailId === horse.apiId) closeHorseDetails()
+                            else selectHorseDetails(horse.apiId)
+                          }}>Xem chi tiết</button>
                         {editable && <button className="owner-secondary-button" type="button" disabled={pendingEdit !== null} onClick={() => openEditHorse(horse.apiId)}>Sửa hồ sơ</button>}
                         {editable && horse.lifeStatus !== 'ACTIVE' && horse.stallId == null && <button className="owner-secondary-button owner-delete-button" type="button" disabled={deleting} onClick={() => { setActionError(''); setDeleteTarget(horse.apiId) }}>Xóa hồ sơ</button>}
                         <button className="owner-secondary-button" type="button" aria-expanded={openRegistration === horse.apiId} onClick={() => setOpenRegistration(openRegistration === horse.apiId ? null : horse.apiId)}>{editable ? 'Giấy tờ và nộp hồ sơ' : 'Xem giấy tờ'}</button>
