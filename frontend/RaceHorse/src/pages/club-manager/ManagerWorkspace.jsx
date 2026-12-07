@@ -23,12 +23,12 @@ function LiveDashboard({ token, user }) {
   )
 }
 
-export default function ManagerWorkspace({ page, session, user }) {
+export default function ManagerWorkspace({ page, session, user, initialHorseId, initialAdmissionId }) {
   const { token } = session
   const roles = useApiQuery(listStaffRoles, token, { enabled: page === 'staff' || page === 'access' })
 
   if (page === 'dashboard') return <LiveDashboard token={token} user={user} />
-  if (page === 'horses') return <LiveHorsesPage token={token} />
+  if (page === 'horses') return <LiveHorsesPage token={token} initialHorseId={initialHorseId} initialAdmissionId={initialAdmissionId} />
   if (page === 'staff') return <LiveStaffPage token={token} roles={roles} />
   if (page === 'access') {
     return (

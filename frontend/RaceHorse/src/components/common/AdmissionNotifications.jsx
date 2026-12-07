@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react'
+import { getUnreadNotificationCount, listNotifications, markNotificationRead } from '../../../api/notificationService.js'
+import { getAdmissionRoute } from '../../routes/workspaceRoutes.js'
+import { VetIcon, VetPagination } from '../ui/VetControls.jsx'
+import '../../layouts/VetLayout.css'
+
+export default function AdmissionNotifications({ token, role, open: controlledOpen, toggle: controlledToggle }) {
+  const [localOpen, setLocalOpen] = useState(false)
+  const open = controlledOpen ?? localOpen
+  const toggle = controlledToggle ?? (() => setLocalOpen((value) => !value))
+  const [page, setPage] = useState(1)
+  const [result, setResult] = useState(null)
+  const [unread, setUnread] = useState(null)
+  const [readError, setReadError] = useState('')
+  const [marking, setMarking] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getUnreadNotificationCount({ token, signal: controller.signal })
+      .then(({ count }) => {
+        if (!controller.signal.aborted) setUnread(count)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [token, refresh])
+
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController()
+    listNotifications({ page: page - 1, size: 4, token, signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ data, page })
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setResult({ error: error.message, page })
+      })
+    return () => controller.abort()
+  }, [open, page, token, refresh])
+
+  async function markRead(notice) {
+    setReadError('')
+    setMarking(true)
+    try {
+      await markNotificationRead(notice.id, token)
+      setResult(null)
+      setRefresh((previous) => previous + 1)
+    } catch (error) {
+      setReadError(error.message)
+    } finally {
+      setMarking(false)
+    }
+  }
+
+  const visible = result?.page === page ? result : null
+  return (
+    <div className="vet-menu admission-notification-menu">
+      <button className="vet-header-button vet-bell" type="button" aria-label={unread == null ? 'Thông báo' : `Thông báo (${unread} chưa đọc)`} aria-expanded={open} onClick={() => {
+        if (!open) setRefresh((previous) => previous + 1)
+        setResult(null)
+        setReadError('')
+        setPage(1)
+        toggle()
+      }}>
+        <VetIcon name="bell" />
+        {unread > 0 && <span aria-hidden="true">{unread}</span>}
+      </button>
+      {open && (
+        <section className="vet-popover vet-notices" aria-label="Thông báo nhập chuồng">
+          <div className="vet-notices-heading"><h2>Thông báo</h2></div>
+          {!visible && <p role="status">Đang tải thông báo…</p>}
+          {visible?.error && <p role="alert">{visible.error}</p>}
+          {readError && <p role="alert">{readError}</p>}
+          {visible?.data && (visible.data.items.length === 0 ? <p>Chưa có thông báo.</p> : (
+            <ul>{visible.data.items.map((notice) => (
+              <li className="vet-live-notice" data-unread={!notice.read} key={notice.id}>
+                <strong>{notice.title}</strong>
+                <span>{notice.content}</span>
+                {getAdmissionRoute(notice.link)?.role === role && <a className="admission-notification-link" href={notice.link}>Mở hồ sơ</a>}
+                {!notice.read && <button className="vet-text-button" type="button" onClick={() => markRead(notice)} disabled={marking}>Đánh dấu đã đọc</button>}
+              </li>
+            ))}</ul>
+          ))}
+          {visible?.data?.totalPages > 1 && <VetPagination label="Phân trang thông báo" page={page} totalPages={visible.data.totalPages} onPage={setPage} />}
+        </section>
+      )}
+    </div>
+  )
+}

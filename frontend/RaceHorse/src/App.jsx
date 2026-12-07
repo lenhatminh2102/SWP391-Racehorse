@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { restoreSession } from '../api/accountSessionService.js'
+import { getAdmission } from '../api/admissionService.js'
 import { getCurrentSession, SESSION_INVALIDATED_EVENT } from '../api/sessionStore.js'
 import Home from './pages/Home/Home.jsx'
 import Login from './pages/auth/Login/Login.jsx'
@@ -11,7 +12,9 @@ import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.js
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
-import { getLoginDestination, medicalPaths } from './routes/workspaceRoutes.js'
+import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
+import { getAdmissionRoute, getLoginDestination, medicalPaths } from './routes/workspaceRoutes.js'
+import { useApiQuery } from './hooks/useApiQuery.js'
 
 const ownerPages = {
   '/owner': OwnerDashboard,
@@ -49,6 +52,32 @@ function GuestRoute({ user, children }) {
   const requested = new URLSearchParams(window.location.search).get('next')
   const destination = getLoginDestination(user?.role, requested) || '/'
   return user ? <Redirect to={destination} /> : children
+}
+
+function loadAdmission({ id, token, signal }) {
+  return getAdmission(id, { token, signal })
+}
+
+function AdmissionHorseRoute({ id, user, session }) {
+  const query = useApiQuery(loadAdmission, session.token, { id })
+  const owner = user.role === 'HORSE_OWNER'
+  const back = owner ? '/owner/horses' : '/manager/horses'
+  const horseId = query.data?.horse?.id
+
+  if (owner && horseId != null) {
+    return <MyHorses user={user} session={session} initialHorseId={horseId} initialAdmissionId={id} />
+  }
+  const content = horseId != null
+    ? <ManagerWorkspace page="horses" user={user} session={session} initialHorseId={horseId} initialAdmissionId={id} />
+    : <section aria-label="Hồ sơ nhập chuồng">
+        {query.loading ? <p role="status">Đang tải hồ sơ nhập chuồng…</p>
+          : <><p role="alert">{query.error?.message || 'Không tìm thấy hồ sơ nhập chuồng.'}</p>
+              {query.error && ![403, 404].includes(query.error.status) && <button type="button" onClick={query.reload}>Thử lại</button>}
+              <a href={back}>Về danh sách ngựa</a></>}
+      </section>
+  return owner
+    ? <OwnerLayout user={user} page="horses">{content}</OwnerLayout>
+    : <ManagerLayout user={user} token={session.token} page="horses">{content}</ManagerLayout>
 }
 
 export default function App() {
@@ -126,6 +155,15 @@ export default function App() {
     return <Home user={user} />
   }
 
+  const admissionRoute = getAdmissionRoute(path)
+  if (admissionRoute) {
+    if (!user) return <Redirect to={`/login?${new URLSearchParams({ next: path + window.location.search })}`} />
+    if (user.role !== admissionRoute.role) return <Redirect to={getLoginDestination(user.role) || '/'} />
+    return user.role === 'VETERINARIAN'
+      ? <VetLayout key={path} user={user} session={session} admissionId={admissionRoute.id} />
+      : <AdmissionHorseRoute key={path} id={admissionRoute.id} user={user} session={session} />
+  }
+
   if (path === medicalPaths.dashboard || path.startsWith(`${medicalPaths.dashboard}/`)) {
     if (!user) {
       const query = new URLSearchParams({ next: path + window.location.search })
@@ -142,7 +180,7 @@ export default function App() {
       return <Redirect to={`/login?${query}`} />
     }
     return user.role === 'CLUB_MANAGER'
-      ? <ManagerLayout user={user} page={managerPage}><ManagerWorkspace page={managerPage} user={user} session={session} /></ManagerLayout>
+      ? <ManagerLayout user={user} token={token} page={managerPage}><ManagerWorkspace page={managerPage} user={user} session={session} /></ManagerLayout>
       : <Redirect to={getLoginDestination(user.role) || '/'} />
   }
 

@@ -26,9 +26,27 @@ export function getMedicalHorseId(path) {
   return /^\/medical\/horses\/(RH-\d+)$/.exec(path)?.[1]
 }
 
+const admissionPaths = {
+  CLUB_MANAGER: '/manager/admissions',
+  HORSE_OWNER: '/owner/dossiers',
+  VETERINARIAN: '/vet/admission-exams',
+}
+
+export function getAdmissionRoute(path) {
+  if (typeof path !== 'string') return null
+  const separator = path.lastIndexOf('/')
+  const prefix = path.slice(0, separator)
+  const value = path.slice(separator + 1)
+  if (!/^[1-9]\d*$/.test(value)) return null
+  const id = Number(value)
+  const role = Object.keys(admissionPaths).find((key) => admissionPaths[key] === prefix)
+  return role && Number.isSafeInteger(id) ? { role, id } : null
+}
+
 export function getLoginDestination(role, requested) {
   if (requested) {
     const path = requested.split('?')[0].replace(/\/$/, '')
+    if (role && getAdmissionRoute(path)?.role === role) return requested
     if (role === 'VETERINARIAN' && (getMedicalPage(path) || getMedicalHorseId(path))) return requested
     if (role === 'HORSE_OWNER' && /^\/owner(?:\/(dashboard|horses|health))?$/.test(path)) return requested
     if (role === 'CLUB_MANAGER' && /^\/manager(?:\/(dashboard|horses|staff|inventory|training|finance|audit|access))?$/.test(path)) return requested

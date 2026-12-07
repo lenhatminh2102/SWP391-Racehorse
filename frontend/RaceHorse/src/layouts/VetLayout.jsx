@@ -1,91 +1,11 @@
 import horseMasterLogo from '../assets/images/horsemaster-logo.svg'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { logout } from '../../api/authService.js'
-import { getUnreadNotificationCount, listNotifications, markNotificationRead } from '../../api/notificationService.js'
-import { VetIcon, VetPagination } from '../components/ui/VetControls.jsx'
+import AdmissionNotifications from '../components/common/AdmissionNotifications.jsx'
+import { VetIcon } from '../components/ui/VetControls.jsx'
 import AdmissionExams from '../pages/veterinarian/AdmissionExams/AdmissionExams.jsx'
 import { medicalPaths } from '../routes/workspaceRoutes.js'
 import './VetLayout.css'
-
-function Notifications({ token, open, toggle }) {
-  const [page, setPage] = useState(1)
-  const [result, setResult] = useState(null)
-  const [unread, setUnread] = useState(null)
-  const [readError, setReadError] = useState('')
-  const [marking, setMarking] = useState(false)
-  const [refresh, setRefresh] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getUnreadNotificationCount({ token, signal: controller.signal })
-      .then(({ count }) => {
-        if (!controller.signal.aborted) setUnread(count)
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [token, refresh])
-
-  useEffect(() => {
-    if (!open) return
-    const controller = new AbortController()
-    listNotifications({ page: page - 1, size: 4, token, signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) setResult({ data, page })
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) setResult({ error: error.message, page })
-      })
-    return () => controller.abort()
-  }, [open, page, token, refresh])
-
-  async function markRead(notice) {
-    setReadError('')
-    setMarking(true)
-    try {
-      await markNotificationRead(notice.id, token)
-      setResult(null)
-      setRefresh((previous) => previous + 1)
-    } catch (error) {
-      setReadError(error.message)
-    } finally {
-      setMarking(false)
-    }
-  }
-
-  const visible = result?.page === page ? result : null
-  return (
-    <div className="vet-menu">
-      <button className="vet-header-button vet-bell" type="button" aria-label={unread == null ? 'Thông báo' : `Thông báo (${unread} chưa đọc)`} aria-expanded={open} onClick={() => {
-        if (!open) setRefresh((previous) => previous + 1)
-        setResult(null)
-        setReadError('')
-        setPage(1)
-        toggle()
-      }}>
-        <VetIcon name="bell" />
-        {unread > 0 && <span aria-hidden="true">{unread}</span>}
-      </button>
-      {open && (
-        <section className="vet-popover vet-notices" aria-label="Thông báo nhập chuồng">
-          <div className="vet-notices-heading"><h2>Thông báo</h2></div>
-          {!visible && <p role="status">Đang tải thông báo…</p>}
-          {visible?.error && <p role="alert">{visible.error}</p>}
-          {readError && <p role="alert">{readError}</p>}
-          {visible?.data && (visible.data.items.length === 0 ? <p>Chưa có thông báo.</p> : (
-            <ul>{visible.data.items.map((notice) => (
-              <li className="vet-live-notice" data-unread={!notice.read} key={notice.id}>
-                <strong>{notice.title}</strong>
-                <span>{notice.content}</span>
-                {!notice.read && <button className="vet-text-button" type="button" onClick={() => markRead(notice)} disabled={marking}>Đánh dấu đã đọc</button>}
-              </li>
-            ))}</ul>
-          ))}
-          {visible?.data?.totalPages > 1 && <VetPagination label="Phân trang thông báo" page={page} totalPages={visible.data.totalPages} onPage={setPage} />}
-        </section>
-      )}
-    </div>
-  )
-}
 
 function VetHeader({ user, token }) {
   const [openMenu, setOpenMenu] = useState('')
@@ -120,7 +40,7 @@ function VetHeader({ user, token }) {
             setOpenMenu('')
           }
         }}>
-          <Notifications token={token} open={openMenu === 'notifications'} toggle={() => toggle('notifications')} />
+          <AdmissionNotifications token={token} role={user.role} open={openMenu === 'notifications'} toggle={() => toggle('notifications')} />
           <div className="vet-menu">
             <button className="vet-header-button vet-profile" type="button" aria-label="Tài khoản bác sĩ thú y" aria-expanded={openMenu === 'profile'} onClick={() => toggle('profile')}>
               <span className="vet-avatar" aria-hidden="true">TY</span>
@@ -141,13 +61,13 @@ function VetHeader({ user, token }) {
   )
 }
 
-export default function VetLayout({ user, session }) {
+export default function VetLayout({ user, session, admissionId }) {
   return (
     <div className="vet-app">
       <a className="vet-skip" href="#vet-main">Đến nội dung chính</a>
       <VetHeader user={user} token={session.token} />
       <main className="vet-content" id="vet-main" tabIndex={-1}>
-        <AdmissionExams session={session} />
+        <AdmissionExams session={session} admissionId={admissionId} />
         <footer className="vet-footer"><span>HorseMaster / Khu bác sĩ thú y</span></footer>
       </main>
     </div>

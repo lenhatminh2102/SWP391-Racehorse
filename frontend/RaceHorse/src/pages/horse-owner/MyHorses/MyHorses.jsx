@@ -28,7 +28,7 @@ function HorseCardImage({ photo, name }) {
   return <img src={photo} alt={`Ảnh đại diện của ${name}`} loading="lazy" onError={() => setMissing(true)} />
 }
 
-export default function MyHorses({ user, session }) {
+export default function MyHorses({ user, session, initialHorseId, initialAdmissionId }) {
   const token = session.token
   const { horses, loading, error: listError, refresh } = useOwnerHorses()
   const [search, setSearch] = useState('')
@@ -38,7 +38,7 @@ export default function MyHorses({ user, session }) {
   const [limits, setLimits] = useState(photoDefaults)
   const [showProfile, setShowProfile] = useState(false)
   const [openRegistration, setOpenRegistration] = useState(null)
-  const [detailId, setDetailId] = useState(null)
+  const [detailId, setDetailId] = useState(initialHorseId ?? null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [originalHorse, setOriginalHorse] = useState(null)
@@ -255,7 +255,11 @@ export default function MyHorses({ user, session }) {
       {notice && <p className="owner-inline-notice" role="status">{notice}</p>}
       {actionError && <p className="owner-form-error" role="alert">{actionError}</p>}
       {showProfile && <OwnerProfile />}
-      {detailId != null && <HorseDetails key={detailId} id={detailId} token={token} user={user} horses={horses} onClose={() => setDetailId(null)} onUpdated={() => refresh().catch(() => {})} />}
+      {detailId != null && <HorseDetails key={detailId} id={detailId} admissionId={detailId === initialHorseId ? initialAdmissionId : undefined} token={token} user={user} horses={horses}
+        onClose={() => {
+          if (initialAdmissionId != null) window.location.replace('/owner/horses')
+          else setDetailId(null)
+        }} onUpdated={() => refresh().catch(() => {})} />}
 
       <section className="owner-section owner-horses-page" aria-labelledby="owner-horses-heading">
         <div className="owner-section-heading owner-horses-toolbar">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { changeAdmission, getOwnerHorseAdmission } from '../../../../api/admissionService.js'
+import { changeAdmission, getAdmission, getOwnerHorseAdmission } from '../../../../api/admissionService.js'
 import { apiAssetUrl } from '../../../../api/apiClient.js'
 import {
   getHorse, horseBreeds, horseHealthStatuses, horseLifeStatuses,
@@ -13,14 +13,20 @@ function dateLabel(value) {
   return value ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'Chưa cập nhật'
 }
 
-export default function HorseDetails({ id, token, user, horses, onClose, onUpdated }) {
+function getAdmissionById({ id, token, signal }) {
+  return getAdmission(id, { token, signal })
+}
+
+export default function HorseDetails({ id, admissionId, token, user, horses, onClose, onUpdated }) {
   const sectionRef = useRef(null)
   useEffect(() => {
     sectionRef.current.focus({ preventScroll: true })
     sectionRef.current.scrollIntoView({ block: 'start' })
   }, [id])
   const detail = useApiQuery(getHorse, token, { id })
-  const review = useApiQuery(getOwnerHorseAdmission, token, { id })
+  const review = useApiQuery(admissionId == null ? getOwnerHorseAdmission : getAdmissionById, token, {
+    id: admissionId ?? id,
+  })
   const horse = detail.data
   const dossier = review.data
   const [confirmCancel, setConfirmCancel] = useState(false)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { changeAdmission, checkAdmissionPapers, getManagerHorseAdmission, listWaitingAdmissions } from '../../../api/admissionService.js'
+import { changeAdmission, checkAdmissionPapers, getAdmission, getManagerHorseAdmission, listWaitingAdmissions } from '../../../api/admissionService.js'
 import { apiAssetUrl } from '../../../api/apiClient.js'
 import {
   getHorse, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseLifeStatuses,
@@ -32,11 +32,15 @@ function dateLabel(date) {
   return date ? date.split('-').reverse().join('/') : '—'
 }
 
-function HorseReview({ token, horse, onSaved }) {
+function loadAdmission({ id, token, signal }) {
+  return getAdmission(id, { token, signal })
+}
+
+function HorseReview({ token, horse, admissionId, onSaved }) {
   const [action, setAction] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const review = useApiQuery(getManagerHorseAdmission, token, { id: horse.id })
+  const review = useApiQuery(admissionId == null ? getManagerHorseAdmission : loadAdmission, token, { id: admissionId ?? horse.id })
   const canReserveStall = action === 'schedule' || action === 'refer-to-vet'
   const stalls = useApiQuery(listHorseStalls, token, { enabled: canReserveStall || action === 'admit' })
   const workload = useApiQuery(listStaffWorkload, token, { enabled: action === 'admit' })
@@ -184,7 +188,7 @@ function HorseReview({ token, horse, onSaved }) {
   )
 }
 
-function HorseDetails({ token, id, onSaved, onClose }) {
+function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
   const detail = useApiQuery(getHorse, token, { id })
   const [editor, setEditor] = useState('')
   const horse = detail.data
@@ -227,7 +231,8 @@ function HorseDetails({ token, id, onSaved, onClose }) {
       </Panel>
       {editor === 'horse' && horse && <ManagedHorseForm token={token} horse={horse} onClose={() => setEditor('')} onSaved={() => refresh('Đã lưu hồ sơ ngựa.')} />}
       {editor === 'staff' && <ReassignHorseStaff token={token} id={id} onClose={() => setEditor('')} onSaved={() => refresh('Đã cập nhật người phụ trách.')} />}
-      {horse?.registrationStatus === 'SUBMITTED' && <HorseReview token={token} horse={horse} onSaved={refresh} />}
+      {horse && (horse.registrationStatus === 'SUBMITTED' || admissionId != null) &&
+        <HorseReview token={token} horse={horse} admissionId={admissionId} onSaved={refresh} />}
       {horse && <HorseDocuments token={token} id={horse.id} />}
       {horse && <Panel title="Bệnh án"><div className="mgr-live-content"><HorseMedicalHistory token={token} id={horse.id} buttonClass="mgr-small-button" /></div></Panel>}
     </>
@@ -248,12 +253,12 @@ function HorseDocuments({ token, id }) {
   </Panel>
 }
 
-export default function LiveHorsesPage({ token }) {
+export default function LiveHorsesPage({ token, initialHorseId, initialAdmissionId }) {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
   const [healthFilter, setHealthFilter] = useState('all')
   const [registrationFilter, setRegistrationFilter] = useState('all')
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedId, setSelectedId] = useState(initialHorseId ?? null)
   const [creating, setCreating] = useState(false)
   const [showWaiting, setShowWaiting] = useState(false)
   const [message, setMessage] = useState('')
@@ -283,7 +288,15 @@ export default function LiveHorsesPage({ token }) {
       {creating ? (
         <ManagedHorseForm token={token} onClose={() => setCreating(false)} onSaved={(horse) => { setCreating(false); setSelectedId(horse.id); handleSaved('Đã tạo hồ sơ ngựa.') }} />
       ) : selectedId ? (
-        <HorseDetails key={selectedId} token={token} id={selectedId} onSaved={handleSaved} onClose={() => { setMessage(''); setSelectedId(null) }} />
+        <HorseDetails key={selectedId} token={token} id={selectedId} admissionId={selectedId === initialHorseId ? initialAdmissionId : undefined} onSaved={handleSaved}
+          onClose={() => {
+            if (initialAdmissionId != null) {
+              window.location.replace('/manager/horses')
+              return
+            }
+            setMessage('')
+            setSelectedId(null)
+          }} />
       ) : showWaiting ? (
         <Panel title="Hàng chờ nhập chuồng">
           <QueryFeedback query={waiting} loadingLabel="Đang tải hàng chờ…" />

@@ -1,6 +1,7 @@
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
-import { logout as logoutUser } from '../../../api/authService.js'
+import { getAccessToken, logout as logoutUser } from '../../../api/authService.js'
+import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
 import './Dashboard/Dashboard.css'
 
 const navigation = [
@@ -26,6 +27,7 @@ export function HealthBadge({ tone, children }) {
 
 export default function OwnerLayout({ user, page, children, horseCount }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [token] = useState(getAccessToken)
 
   async function handleLogout() {
     setIsLoggingOut(true)
@@ -58,6 +60,7 @@ export default function OwnerLayout({ user, page, children, horseCount }) {
         <header className="owner-topbar">
           <div className="owner-breadcrumb"><a href="/owner/dashboard">HorseMaster</a><span>/</span>Khu vực chủ ngựa</div>
           <div className="owner-profile-menu">
+            {token && <AdmissionNotifications token={token} role={user.role} />}
             <div className="owner-avatar" aria-hidden="true">{(user?.fullName || 'CN').trim().slice(0, 1).toUpperCase()}</div>
             <div className="owner-profile-text"><strong>{user?.fullName || 'Chủ sở hữu'}</strong><span>Chủ sở hữu Ngựa</span></div>
             <button className="owner-logout" type="button" onClick={handleLogout} disabled={isLoggingOut} aria-label="Đăng xuất" title="Đăng xuất"><Icon name="logout" /></button>

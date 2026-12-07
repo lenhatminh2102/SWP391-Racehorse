@@ -192,7 +192,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
     }
   }
 
-  const title = entry.horse?.name || `Hồ sơ #${id}`
+  const title = detail?.horse?.name || entry.horse?.name || `Hồ sơ #${id}`
   const exam = detail?.exam
   const scheduled = detail?.status === 'SCHEDULED'
   const todayISO = getOwnerToday()
@@ -235,12 +235,12 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
   )
 }
 
-export default function AdmissionExams({ session }) {
+export default function AdmissionExams({ session, admissionId }) {
   const { token } = session
   const [page, setPage] = useState(0)
   const [refresh, setRefresh] = useState(0)
   const [result, setResult] = useState(null)
-  const [selection, setSelection] = useState(null)
+  const [selection, setSelection] = useState(() => admissionId == null ? null : { id: admissionId })
   const requestKey = `${page}:${refresh}`
   const current = result?.key === requestKey ? result : null
 
@@ -293,6 +293,9 @@ export default function AdmissionExams({ session }) {
         onPage={(nextPage) => setPage(nextPage - 1)}
       />}
     </section>
-    {selection && <AdmissionExamDialog entry={selection} token={token} onSaved={refreshQueue} onClose={() => setSelection(null)} />}
+    {selection && <AdmissionExamDialog entry={selection} token={token} onSaved={refreshQueue} onClose={() => {
+      if (admissionId != null) window.location.replace('/medical')
+      else setSelection(null)
+    }} />}
   </>
 }
