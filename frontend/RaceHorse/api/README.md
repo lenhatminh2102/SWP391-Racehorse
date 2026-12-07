@@ -23,7 +23,7 @@ Riêng Flow 1, xem [ghi chú endpoint còn thiếu và vị trí cần tích h�
 | Đổi backend URL hoặc cấu hình proxy | [apiConfig.js](./apiConfig.js) và [vite.config.js](../vite.config.js) |
 | Lưu/xóa token và kiểm tra hạn phiên | [sessionStore.js](./sessionStore.js) |
 
-`managerService.js` nhóm các tác vụ quản lý ở `/api/staff` và `/api/horses`. Danh sách ngựa ở các vai trò dùng `listOwnerHorses()` của nhánh. Backend xác định phạm vi dữ liệu từ phiên đăng nhập.
+`managerService.js` nhóm các tác vụ quản lý ở `/api/staff-accounts`, `/api/stalls` và `/api/horses`. Danh sách ngựa ở các vai trò dùng `listOwnerHorses()`. Backend xác định phạm vi dữ liệu từ phiên đăng nhập.
 
 ## Cấu trúc và trách nhiệm
 
@@ -64,6 +64,7 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 | --- | --- | --- |
 | POST | `/api/auth/login` | `login` |
 | POST | `/api/auth/register` | `registerOwner` |
+| POST | `/api/auth/{verify-email,resend-code,forgot-password,verify-reset-code,reset-password}` | `requestAuthCode` |
 | POST | `/api/auth/change-password` | `changePassword` trong `accountSessionService.js` |
 | GET | `/api/auth/me` | `restoreSession` trong `accountSessionService.js` |
 | POST | `/api/auth/logout` | `logout` |
@@ -85,6 +86,9 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
 | GET | `/api/horses/{id}` | `getHorse` |
+| GET | `/api/horses/{id}/medical-history` | `getHorseMedicalHistory` |
+| POST / PUT | `/api/horses[/{id}]` | `saveManagedHorse` |
+| PUT | `/api/horses/{id}/responsible-staff` | `assignHorseStaff` |
 | DELETE | `/api/horses/{id}` | `deleteHorse`: chủ ngựa xác nhận xóa hồ sơ nháp/bị từ chối, BE kiểm tra điều kiện vòng đời và phả hệ |
 | DELETE | `/api/horses/{id}/photo` | `deleteHorsePhoto` |
 | GET | `/api/horses/{id}/documents` | `listHorseDocuments` |
@@ -100,20 +104,30 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
-| GET | `/api/staff` | `listStaff` |
-| GET | `/api/staff/roles` | `listStaffRoles` |
-| POST | `/api/staff` | `saveStaff` |
-| PUT | `/api/staff/{id}` | `saveStaff` |
-| PATCH | `/api/staff/{id}/status` | `updateStaffStatus` |
-| GET | `/api/horses/available-stalls` | `listHorseStalls` |
-| POST | `/api/horses/{id}/{action}` | `reviewHorse` — `action`: `refer-to-vet`, `approve` hoặc `reject` |
+| GET | `/api/staff-accounts` | `listStaff` |
+| GET | `/api/staff-accounts/{id}` | `getStaffAccount` |
+| GET | `/api/staff-accounts/roles` | `listStaffRoles` |
+| GET | `/api/staff-accounts/workload` | `listStaffWorkload` |
+| POST / PUT | `/api/staff-accounts[/{id}]` | `saveStaff` |
+| POST | `/api/staff-accounts/{id}/{deactivate,reactivate}` | `updateStaffStatus` |
+| GET | `/api/staff-accounts/{id}/handover` | `getStaffHandover` |
+| POST | `/api/staff-accounts/{id}/reset-password` | `resetStaffPassword` |
+| GET | `/api/stalls/available` | `listHorseStalls` |
+| POST | `/api/horses/{id}/{refer-to-vet,reject}` | `reviewHorse` cho ngựa chưa có hồ sơ nhập chuồng |
 
-`listStaff()` nhận query `search`, `page`, `size`. `reviewHorse()` nhận ID ngựa.
+`listStaff()` chuyển tham số `search` thành query `q` của backend. Có thể gửi thêm `role`, `active`, `page`, `size`. `reviewHorse()` nhận ID ngựa.
 
 ### Tiếp nhận/khám nhập trại — [admissionService.js](./admissionService.js)
 
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
+| POST / PUT | `/api/admissions[/{id}]` | `saveAdmission` |
+| POST | `/api/admissions/{id}/documents?docType={docType}` | `uploadAdmissionDocument` |
+| DELETE | `/api/admissions/{id}/documents/{documentId}` | `deleteAdmissionDocument` |
+| GET | `/api/admissions/my` | `getOwnerHorseAdmission` |
+| GET | `/api/admissions` | `getManagerHorseAdmission` |
+| GET | `/api/admissions/waiting` | `listWaitingAdmissions` |
+| POST | `/api/admissions/{id}/{submit,return,schedule,reschedule,wait,cancel,stay-in-queue,admit,reject}` | `changeAdmission` |
 | GET | `/api/admissions/exam-queue?page={page}&size=20` | `getAdmissionExamQueue` |
 | GET | `/api/admissions/{id}` | `getAdmission` |
 | POST | `/api/admissions/{id}/papers-check` | `checkAdmissionPapers` |
@@ -133,46 +147,9 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 
 ## Endpoint còn thiếu hoặc chưa tích hợp
 
-Đối chiếu Swagger local và source backend `SWP391-Racehorse-BE`, nhánh `feature/horse-admission`, commit `637d253`.
+Cập nhật Flow 1 theo BE `origin/main` (`ef5ae63`). Xem [ghi chú cần xử lý ở BE](../docs/FLOW_1_ENDPOINT_GAPS.md#việc-cần-sửa-ở-be). Màn hình xếp chuồng chọn ô qua `GET /api/stalls/available` và nhận ngựa qua `POST /api/admissions/{id}/admit`.
 
-### Backend đã có, frontend chưa gọi
-
-Các bảng này ghi mức độ sử dụng endpoint. Một số endpoint phục vụ luồng thay thế hoặc tính năng mở rộng, nên cần chọn luồng trước khi bổ sung UI.
-
-**Hồ sơ ngựa — `HorseController.java`:** thao tác `DELETE /api/horses/{id}` đã được nối trong màn hình Ngựa của tôi, kèm xác nhận trước khi gửi. Form tạo/sửa chuyển dữ liệu qua `horseForm.js` để giữ định danh và phả hệ; cân nặng bỏ trống được gửi `null`.
-
-**Hồ sơ tiếp nhận — `AdmissionController.java`; bổ sung tại `admissionService.js` nếu chọn luồng hồ sơ tiếp nhận riêng.**
-
-| Method | Endpoint chưa tích hợp | Ghi chú |
-| --- | --- | --- |
-| POST | `/api/admissions` | Chủ ngựa tạo hồ sơ tiếp nhận nháp |
-| PUT | `/api/admissions/{id}` | Chủ ngựa sửa hồ sơ nháp/bị trả lại |
-| POST | `/api/admissions/{id}/documents` | Thêm giấy tờ cho hồ sơ tiếp nhận |
-| DELETE | `/api/admissions/{id}/documents/{docId}` | Xóa giấy tờ của hồ sơ tiếp nhận |
-| POST | `/api/admissions/{id}/submit` | Chủ ngựa nộp hồ sơ tiếp nhận |
-| GET | `/api/admissions/my` | Danh sách hồ sơ tiếp nhận của chủ ngựa |
-| GET | `/api/admissions` | Quản lý lấy hàng chờ; query `status`, `page`, `size` |
-| POST | `/api/admissions/{id}/return` | Trả hồ sơ để bổ sung, kèm lý do |
-| POST | `/api/admissions/{id}/schedule` | Hẹn ngày ngựa đến |
-| POST | `/api/admissions/{id}/admit` | Nhận ngựa và xếp chuồng |
-| POST | `/api/admissions/{id}/reject` | Từ chối hồ sơ tiếp nhận |
-
-**Nhân sự — `StaffAccountController.java`; bổ sung tại `managerService.js` khi làm các chức năng hỗ trợ này.**
-
-| Method | Endpoint chưa tích hợp | Ghi chú |
-| --- | --- | --- |
-| GET | `/api/staff/{id}` | Chi tiết nhân viên; editor hiện dùng dữ liệu từ danh sách |
-| POST | `/api/staff/{id}/reset-password` | Đặt lại mật khẩu tạm cho nhân viên |
-
-**Chuồng — `StallController.java`; chỉ bổ sung lời gọi khi cần hợp đồng response của endpoint này.**
-
-| Method | Endpoint chưa tích hợp | Ghi chú |
-| --- | --- | --- |
-| GET | `/api/stalls/available` | Frontend đã lấy chuồng trống qua `/api/horses/available-stalls` |
-
-Nhóm `/api/horses` và `/api/admissions` có các thao tác liên quan nhau nhưng dùng ID và giấy tờ riêng. Backend `HorseServiceImpl.approve()` gọi tiếp `AdmissionService.admit()`, và `HorseServiceImpl.reject()` có xử lý hồ sơ tiếp nhận đang chờ. Vì vậy, chưa gọi trực tiếp `/admit` hoặc `/reject` của admissions không đồng nghĩa thiếu toàn bộ chức năng nhận/từ chối ngựa. Không cần tạo hai bộ UI cho cùng một thao tác.
-
-### Chức năng bắt buộc chưa thấy API đầy đủ ở backend này
+### Đối chiếu lịch sử với BE `637d253`
 
 Đối chiếu [Flow 1–3 trong README gốc](../../../README.md). Các dòng dưới mô tả thao tác còn thiếu; method/URL mới cần thống nhất với backend trước khi viết service. Tên service là vị trí đề xuất khi triển khai, chưa phải file có sẵn.
 

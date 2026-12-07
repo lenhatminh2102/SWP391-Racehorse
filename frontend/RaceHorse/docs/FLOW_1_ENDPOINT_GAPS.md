@@ -1,4 +1,21 @@
-# Flow 1 — Ghi chú endpoint còn thiếu
+# Flow 1 — Bàn giao FE và BE
+
+## Cập nhật 07/12/2026 — BE `origin/main` (`ef5ae63`)
+
+### FE đã nối
+
+Đủ 22 endpoint của `/api/admissions`: tạo/sửa, giấy tờ, nộp hồ sơ, hàng chờ, hẹn lịch, khám và xếp chuồng. Đã dợt luồng trên H2. Upload thành công dùng tệp thử vì chưa cấu hình Cloudinary thật.
+
+### Việc cần sửa ở BE
+
+- **Ưu tiên** `POST /api/horses/{horseId}/submit` — trả `admissionId` cho cùng ngựa để quản lý hẹn lịch hoặc đưa vào hàng chờ. Nộp lại không tạo trùng.
+- `POST /api/admissions` và `PUT /api/admissions/{id}` — lưu thêm giống, cân nặng và tiền sử sức khỏe.
+- `GET /api/horses/{horseId}/review` — trả hồ sơ mới nhất theo quyền xem, kể cả ngoài trạng thái đã hẹn.
+
+<details>
+<summary>Đối chiếu cũ ngày 06/12/2026</summary>
+
+Các bảng dưới đây lưu kết quả đối chiếu trước khi nối các API ở trên.
 
 Ngày rà soát: **06/12/2026**. Đối chiếu frontend hiện tại với backend `SWP391-Racehorse-BE`, nhánh `feature/horse-admission`, commit `637d253`.
 
@@ -136,3 +153,5 @@ Backend, tính từ gốc repo `SWP391-Racehorse-BE`:
 - `src/main/java/com/rtms/service/impl/HorseServiceImpl.java` và `src/main/java/com/rtms/service/AdmissionService.java`.
 
 Khi backend đổi nhánh, DTO hoặc quyền, cần đối chiếu lại các ghi chú trước khi dùng làm danh sách triển khai.
+
+</details>

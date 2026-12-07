@@ -15,15 +15,15 @@ npm test
 
 `npm test` kiểm tra dữ liệu tạo/sửa hồ sơ: giữ nguyên định danh và cha/mẹ khi sửa, xóa trường tùy chọn, kiểm tra microchip, cân nặng và ngày sinh.
 
-Flow 1 dùng các API hiện có: chủ ngựa tạo/sửa/xóa hồ sơ nháp hoặc bị từ chối, xem chi tiết, quản lý ảnh/giấy tờ và nộp hồ sơ; quản lý chuyển thú y, duyệt/từ chối và xếp chuồng; bác sĩ ghi lần khám và kết luận. Danh sách chủ ngựa và quản lý có tìm kiếm, lọc sức khỏe và trạng thái hồ sơ. Bộ lọc áp dụng trên danh sách đã tải từ BE.
+Trong Flow 1, nút **Thêm ngựa** mặc định tạo hồ sơ nhập chuồng nháp. Chủ ngựa có thể chọn chỉ lưu lý lịch, hoặc bổ sung ảnh, giấy tờ và nộp hồ sơ nhập chuồng. Quản lý hẹn lịch, xử lý hàng chờ và xếp chuồng sau khi thú y kết luận. Danh sách chủ ngựa và quản lý tìm kiếm, lọc sức khỏe và trạng thái trên dữ liệu đã tải từ BE.
 
-Form giữ nguyên microchip, số đăng ký và cha/mẹ của hồ sơ khi sửa. Cha/mẹ dùng ID ngựa đã có, có gợi ý từ danh sách được phép xem. Tên chủ ngựa hoặc mã chuồng không được suy ra từ ID nếu BE chưa cung cấp. Lịch sử cân nặng, trạng thái khóa tập và giấy tờ ngựa chưa duyệt cho bác sĩ còn phụ thuộc hợp đồng/quyền của BE; FE không tạo dữ liệu mô phỏng cho các phần này.
+Form giữ nguyên microchip, số đăng ký và cha/mẹ của hồ sơ khi sửa. Cha/mẹ dùng ID ngựa đã có, với gợi ý từ danh sách được phép xem. Chi tiết hiển thị lịch sử khám, cân nặng và khóa tập từ BE.
 
 ## Kết nối Swagger API
 
 Tra cứu [endpoint nằm ở file nào, danh sách method/URL và quy ước thêm API](./api/README.md) trước khi sửa code gọi backend.
 
-Phần còn thiếu của Flow 1 được ghi riêng trong [ghi chú endpoint hồ sơ ngựa và nhập trại](./docs/FLOW_1_ENDPOINT_GAPS.md).
+Phần còn thiếu của Flow 1 được ghi trong [ghi chú FE bàn giao cho BE](./docs/FLOW_1_ENDPOINT_GAPS.md#việc-cần-sửa-ở-be).
 
 Khởi động backend tại `http://localhost:8080`. Vite chuyển tiếp các request `/api` và `/uploads` đến backend khi chạy `dev` hoặc `preview`. Có thể xem hợp đồng API trong [Swagger UI](http://localhost:8080/swagger-ui/index.html).
 
