@@ -122,13 +122,12 @@
 .owner-horse-tile h3 span { font: 1rem var(--owner-body); color: var(--owner-copper); }
 .owner-horse-description { font-size: .88rem; color: var(--owner-muted); overflow-wrap: anywhere; }
 .owner-horse-shortcuts { display: flex; align-items: center; gap: 1.15rem; flex-wrap: wrap; border-top: 1px solid var(--owner-rule); }
-.owner-horse-shortcuts :is(a,button), .owner-profile-back {
+.owner-horse-shortcuts :is(a,button) {
   display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0;
   font: 550 .85rem/1.4 var(--owner-body); color: var(--owner-brown);
   border: 0; background: transparent; text-decoration: none; cursor: pointer;
 }
-.owner-horse-shortcuts :is(a,button):hover, .owner-profile-back:hover { text-decoration: underline; text-underline-offset: .25em; }
-.owner-profile-back { margin-block-end: .75rem; }
+.owner-horse-shortcuts :is(a,button):hover { text-decoration: underline; text-underline-offset: .25em; }
 .owner-filter-menu { position: relative; }
 .owner-filter-menu summary { min-height: 2.75rem; padding: .65rem .85rem; border: 1px solid var(--owner-rule); border-radius: .35rem; background: var(--owner-card); cursor: pointer; font-size: .9rem; }
 .owner-filter-menu[open] summary, .owner-filter-menu summary:hover { background: var(--owner-sand); }

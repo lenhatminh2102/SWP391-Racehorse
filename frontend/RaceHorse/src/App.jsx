@@ -8,6 +8,7 @@ import Register from './pages/auth/Register/Register.jsx'
 import AuthPage from './pages/auth/AuthPage.jsx'
 import MyHorses from './pages/horse-owner/MyHorses/MyHorses.jsx'
 import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.jsx'
+import OwnerProfile from './pages/horse-owner/Profile/OwnerProfile.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
@@ -19,6 +20,7 @@ import { useApiQuery } from './hooks/useApiQuery.js'
 const ownerPages = {
   '/owner/horses': MyHorses,
   '/owner/health': HealthTracking,
+  '/owner/profile': OwnerProfile,
 }
 
 const managerPages = {
@@ -198,6 +200,9 @@ export default function App() {
       return <Redirect to={`/login?${query}`} />
     }
     if (user.role !== 'HORSE_OWNER') return <Redirect to="/" />
+    if (path === '/owner/horses' && new URLSearchParams(window.location.search).get('profile') === '1') {
+      return <Redirect to="/owner/profile" />
+    }
     return OwnerPage ? <OwnerPage user={user} session={session} /> : <Redirect to={`/owner/horses${window.location.search}`} />
   }
 

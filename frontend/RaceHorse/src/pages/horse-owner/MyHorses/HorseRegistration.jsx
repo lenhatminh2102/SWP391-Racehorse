@@ -1,78 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { changeAdmission, deleteAdmissionDocument, getOwnerHorseAdmission, isEditableAdmission, uploadAdmissionDocument } from '../../../../api/admissionService.js'
 import {
   deleteHorseDocument, horseDocumentTypes, listHorseDocuments, saveHorseDocument,
 } from '../../../../api/horseService.js'
-import { getOwnerProfile, submitOwnerHorse, updateOwnerProfile } from '../../../../api/ownerService.js'
+import { submitOwnerHorse } from '../../../../api/ownerService.js'
 import { HorseDocumentLink } from './HorseRecords.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
-
-const blankProfile = { address: '', citizenId: '', taxCode: '' }
-
-export function OwnerProfile() {
-  const [form, setForm] = useState(blankProfile)
-  const [status, setStatus] = useState({ loading: true })
-  const [attempt, setAttempt] = useState(0)
-  const titleRef = useRef(null)
-
-  useEffect(() => { titleRef.current?.focus() }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getOwnerProfile().then((profile) => {
-      if (controller.signal.aborted) return
-      setForm({
-        address: profile.address ?? '',
-        citizenId: profile.citizenId ?? '',
-        taxCode: profile.taxCode ?? '',
-      })
-      setStatus({ loaded: true, complete: profile.complete })
-    }).catch((error) => {
-      if (!controller.signal.aborted) setStatus({ error: error.message })
-    })
-    return () => controller.abort()
-  }, [attempt])
-
-  async function handleSave(event) {
-    event.preventDefault()
-    setStatus({ ...status, saving: true, error: '', message: '' })
-    try {
-      const body = {
-        address: form.address.trim(),
-        citizenId: form.citizenId.trim(),
-        taxCode: form.taxCode.trim(),
-      }
-      if (!body.address) throw new Error('Vui lòng nhập địa chỉ.')
-      if (!body.citizenId && !body.taxCode) throw new Error('Vui lòng nhập số CCCD hoặc mã số thuế.')
-      const profile = await updateOwnerProfile(body)
-      setStatus({ loaded: true, complete: profile.complete, message: 'Đã lưu hồ sơ chủ ngựa.' })
-    } catch (error) {
-      setStatus({ ...status, saving: false, error: error.message, message: '' })
-    }
-  }
-
-  return (
-    <section className="owner-section owner-registration-panel" aria-labelledby="owner-profile-title">
-      <div className="owner-section-heading"><h1 id="owner-profile-title" ref={titleRef} tabIndex={-1}>Hồ sơ chủ ngựa</h1></div>
-      {status.loading && <p role="status">Đang tải hồ sơ chủ ngựa…</p>}
-      {status.error && <p className="owner-form-error" role="alert">{status.error}</p>}
-      {status.error && !status.loaded && (
-        <button className="owner-secondary-button" type="button" onClick={() => { setStatus({ loading: true }); setAttempt(attempt + 1) }}>Tải lại hồ sơ chủ ngựa</button>
-      )}
-      {status.loaded && (
-        <form className="owner-horse-form" onSubmit={handleSave}>
-          <p className="owner-form-field-wide">{status.complete ? 'Hồ sơ chủ ngựa đã đủ thông tin để nộp hồ sơ ngựa.' : 'Bổ sung thông tin để nộp hồ sơ ngựa.'}</p>
-          <label className="owner-form-field owner-form-field-wide"><span>Địa chỉ (bắt buộc)</span><input autoComplete="street-address" name="address" required maxLength={255} value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
-          <p id="owner-profile-identification" className="owner-form-field-wide">Nhập ít nhất một trong hai thông tin: CCCD hoặc mã số thuế.</p>
-          <label className="owner-form-field"><span>CCCD</span><input name="citizenId" aria-describedby="owner-profile-identification" inputMode="numeric" pattern="[0-9]{12}" maxLength={12} value={form.citizenId} onChange={(event) => setForm({ ...form, citizenId: event.target.value })} /></label>
-          <label className="owner-form-field"><span>Mã số thuế</span><input name="taxCode" aria-describedby="owner-profile-identification" pattern="[0-9]{10}(-[0-9]{3})?" maxLength={14} value={form.taxCode} onChange={(event) => setForm({ ...form, taxCode: event.target.value })} /></label>
-          {status.message && <p className="owner-form-field-wide" role="status">{status.message}</p>}
-          <div className="owner-modal-actions"><button className="owner-primary-button" type="submit" disabled={status.saving}>{status.saving ? 'Đang lưu…' : 'Lưu hồ sơ chủ ngựa'}</button></div>
-        </form>
-      )}
-    </section>
-  )
-}
 
 function documentKey(document) {
   return document.source === 'ADMISSION' ? `admission:${document.admissionId}:${document.id}` : `horse:${document.id}`

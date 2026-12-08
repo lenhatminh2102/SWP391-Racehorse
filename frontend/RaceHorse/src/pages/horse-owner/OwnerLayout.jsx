@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getAccessToken, logout } from '../../../api/authService.js'
+import { getAccessToken } from '../../../api/authService.js'
 import { horseRegistrationStatuses } from '../../../api/horseService.js'
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
@@ -24,23 +24,23 @@ export function RegistrationBadge({ status }) {
 }
 
 function OwnerHeader({ user, page }) {
-  const [menu, setMenu] = useState(null)
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [noticesOpen, setNoticesOpen] = useState(false)
   const [token] = useState(getAccessToken)
   const actions = useRef(null)
-  const parts = (user.fullName || 'Chủ ngựa').trim().split(/\s+/)
+  const name = user.fullName?.trim() || 'Chủ ngựa'
+  const parts = name.split(/\s+/)
   const initials = (parts.length > 1 ? parts[0][0] + parts.at(-1)[0] : parts[0].slice(0, 1)).toLocaleUpperCase('vi')
 
   useEffect(() => {
-    if (!menu) return
+    if (!noticesOpen) return
     const current = actions.current
     const trigger = current.querySelector('[aria-expanded="true"]')
     function outside(event) {
-      if (!current.contains(event.target)) setMenu(null)
+      if (!current.contains(event.target)) setNoticesOpen(false)
     }
     function escape(event) {
       if (event.key === 'Escape') {
-        setMenu(null)
+        setNoticesOpen(false)
         trigger?.focus()
       }
     }
@@ -52,16 +52,7 @@ function OwnerHeader({ user, page }) {
       document.removeEventListener('focusin', outside)
       document.removeEventListener('keydown', escape)
     }
-  }, [menu])
-
-  async function handleLogout() {
-    setIsLoggingOut(true)
-    try {
-      await logout()
-    } finally {
-      window.location.replace('/')
-    }
-  }
+  }, [noticesOpen])
 
   return (
     <header className="owner-site-header">
@@ -76,16 +67,11 @@ function OwnerHeader({ user, page }) {
           ))}
         </nav>
         <div ref={actions} className="owner-account-actions">
-          {token && <AdmissionNotifications token={token} role={user.role} open={menu === 'notifications'} toggle={() => setMenu(menu === 'notifications' ? null : 'notifications')} />}
-          <button className="owner-account-trigger" type="button" aria-expanded={menu === 'account'} aria-label={`Tài khoản của ${user.fullName || 'chủ ngựa'}`} onClick={() => setMenu(menu === 'account' ? null : 'account')}>
+          {token && <AdmissionNotifications token={token} role={user.role} open={noticesOpen} toggle={() => setNoticesOpen((open) => !open)} />}
+          <a className="owner-account-trigger" href="/owner/profile" aria-label={`Hồ sơ cá nhân · ${name}`} aria-current={page === 'profile' ? 'page' : undefined}>
             <span className="owner-monogram" aria-hidden="true">{initials}</span>
-            <span className="owner-account-name">{user.fullName || 'Chủ ngựa'}</span>
-            <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" /></svg>
-          </button>
-          {menu === 'account' && <div className="owner-account-popover">
-            <a href="/owner/horses?profile=1">Hồ sơ chủ ngựa</a>
-            <button type="button" disabled={isLoggingOut} onClick={handleLogout}>{isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
-          </div>}
+            <span className="owner-account-name">{name}</span>
+          </a>
         </div>
       </div>
     </header>
@@ -93,7 +79,7 @@ function OwnerHeader({ user, page }) {
 }
 
 export default function OwnerLayout({ user, page, children }) {
-  const title = navigation.find((item) => item.key === page)?.label || 'Ngựa của tôi'
+  const title = page === 'profile' ? 'Hồ sơ cá nhân' : navigation.find((item) => item.key === page)?.label || 'Ngựa của tôi'
   useEffect(() => { document.title = `${title} | HorseMaster` }, [title])
 
   return (
@@ -101,10 +87,6 @@ export default function OwnerLayout({ user, page, children }) {
       <a className="owner-skip-link" href="#owner-main">Đến nội dung chính</a>
       <OwnerHeader user={user} page={page} />
       <main id="owner-main" className="owner-site-content" tabIndex={-1}>{children}</main>
-      <footer className="owner-site-footer">
-        <span translate="no">HorseMaster</span>
-        <a href="/">Về trang chủ</a>
-      </footer>
     </div>
   )
 }

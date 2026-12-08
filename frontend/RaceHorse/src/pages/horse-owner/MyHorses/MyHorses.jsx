@@ -10,7 +10,6 @@ import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
 import OwnerLayout, { RegistrationBadge } from '../OwnerLayout.jsx'
 import rosterPhoto from '../../../assets/images/login-horse-profile.webp'
-import { OwnerProfile } from './HorseRegistration.jsx'
 import HorseDetails from './HorseDetails.jsx'
 import { PreviousRacesFields } from './PreviousRaces.jsx'
 import './MyHorses.css'
@@ -44,7 +43,6 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const [healthFilter, setHealthFilter] = useState('all')
   const [page, setPage] = useState(0)
   const [limits, setLimits] = useState(photoDefaults)
-  const showProfile = new URLSearchParams(window.location.search).get('profile') === '1'
   const [startNew] = useState(() => new URLSearchParams(window.location.search).get('new') === '1' && initialHorseId == null)
   const [openRegistration, setOpenRegistration] = useState(null)
   const [detailId, setDetailId] = useState(() => initialHorseId ?? linkedHorseId())
@@ -270,12 +268,13 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
 
   return (
     <OwnerLayout user={user} page="horses" horseCount={loading || listError ? undefined : horses.length}>
-      {!showProfile && detailId == null && <header className="owner-directory-cover" data-enter>
+      {detailId == null && <header className="owner-directory-cover" data-enter>
         <div className="owner-directory-intro">
           <h1>Ngựa của tôi</h1>
           <p>Chọn một ngựa để xem hồ sơ, sức khỏe và những buổi tập gần đây.</p>
           <div className="owner-horse-controls">
             <button className="owner-primary-button" type="button" disabled={pendingEdit !== null} onClick={() => openHorseForm()}><span aria-hidden="true">+</span> Thêm ngựa</button>
+            <a className="owner-secondary-button" href="/owner/profile">Hồ sơ chủ ngựa</a>
           </div>
         </div>
         <img src={rosterPhoto} alt="" className="owner-directory-photo" fetchPriority="high" />
@@ -283,10 +282,6 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
 
       {notice && <p className="owner-inline-notice" role="status">{notice}</p>}
       {actionError && <p className="owner-form-error" role="alert">{actionError}</p>}
-      {showProfile && detailId == null && <>
-        <a className="owner-profile-back" href="/owner/horses">← Ngựa của tôi</a>
-        <OwnerProfile />
-      </>}
       {detailId != null && <HorseDetails key={`${detailId}:${detailRevision}`} id={detailId} admissionId={detailId === initialHorseId ? initialAdmissionId : undefined} token={token} user={user} horses={horses}
         onEdit={openEditHorse} editPending={pendingEdit !== null}
         maxFileBytes={limits.maxFileBytes} documentsOpen={openRegistration === detailId}
@@ -298,7 +293,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
         }}
         onClose={closeHorseDetails} onUpdated={() => refresh().catch(() => {})} />}
 
-      {!showProfile && detailId == null && <section className="owner-section owner-horses-page" aria-labelledby="owner-horses-heading">
+      {detailId == null && <section className="owner-section owner-horses-page" aria-labelledby="owner-horses-heading">
         <div className="owner-section-heading owner-horses-toolbar">
           <h2 id="owner-horses-heading" tabIndex={-1}>Danh sách ngựa {!loading && !listError && <span className="owner-ledger-count">({total})</span>}</h2>
           <div className="owner-horse-controls">
