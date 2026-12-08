@@ -1,10 +1,6 @@
 import { apiRequest } from './apiClient.js'
 import { getHorseReview } from './horseService.js'
 
-export function isEditableAdmission(admission) {
-  return admission?.status === 'DRAFT' || admission?.status === 'RETURNED'
-}
-
 function admissionPath(id) {
   return `/api/admissions/${encodeURIComponent(id)}`
 }
@@ -34,8 +30,12 @@ export function changeAdmission({ id, action, body, token }) {
   return apiRequest(`${admissionPath(id)}/${action}`, { token, method: 'POST', body })
 }
 
+export function listOwnerAdmissions({ token, signal }) {
+  return apiRequest('/api/admissions/my', { token, signal })
+}
+
 export async function getOwnerHorseAdmission({ id, token, signal }) {
-  const dossiers = await apiRequest('/api/admissions/my', { token, signal })
+  const dossiers = await listOwnerAdmissions({ token, signal })
   const dossier = dossiers.find((entry) => entry.horse.id === id)
   return dossier ? getAdmission(dossier.id, { token, signal }) : undefined
 }
@@ -82,9 +82,9 @@ export function decideAdmissionExam(id, approvedForAdmission, token) {
   })
 }
 
-export function downloadAdmissionDocument(id, documentId, token) {
+export function downloadAdmissionDocument(id, documentId, token, signal) {
   return apiRequest(`${admissionPath(id)}/documents/${encodeURIComponent(documentId)}/file`, {
-    token, responseType: 'blob',
+    token, signal, responseType: 'blob',
   })
 }
 

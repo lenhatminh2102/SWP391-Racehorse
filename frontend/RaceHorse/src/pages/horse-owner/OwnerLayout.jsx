@@ -19,8 +19,11 @@ export function HealthBadge({ tone, children }) {
 
 const registrationTone = { APPROVED: 'ready', SUBMITTED: 'watch', REJECTED: 'danger', DRAFT: 'pending' }
 
-export function RegistrationBadge({ status }) {
-  return <HealthBadge tone={registrationTone[status] || 'pending'}>{horseRegistrationStatuses[status] || 'Chưa cập nhật'}</HealthBadge>
+export function RegistrationBadge({ status, admission }) {
+  const label = status === 'SUBMITTED'
+    ? (admission?.status !== 'SUBMITTED' && admission?.statusLabel) || 'Đang chờ duyệt'
+    : horseRegistrationStatuses[status] || 'Chưa cập nhật'
+  return <HealthBadge tone={registrationTone[status] || 'pending'}>{label}</HealthBadge>
 }
 
 function OwnerHeader({ user, page }) {

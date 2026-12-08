@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { getOwnerHorseAdmission, isEditableAdmission, saveAdmission } from '../../../../api/admissionService.js'
+import { listOwnerAdmissions, saveAdmission, uploadAdmissionDocument } from '../../../../api/admissionService.js'
 import { apiAssetUrl } from '../../../../api/apiClient.js'
 import {
-  deleteHorsePhoto, getHorse, getUploadLimits, horseBreeds, horseHealthStatuses, horseRegistrationStatuses, horseSexes,
+  deleteHorsePhoto, getUploadLimits, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseRegistrationStatuses, horseSexes,
 } from '../../../../api/horseService.js'
 import { canEditOwnerHorse, horseToForm, toDossierRequest, toSaveHorseRequest } from '../../../../api/horseForm.js'
-import { createOwnerHorse, updateOwnerHorse, uploadOwnerHorsePhoto } from '../../../../api/ownerService.js'
+import { createOwnerHorse, getOwnerDraft, submitOwnerHorse, updateOwnerHorse, uploadOwnerHorsePhoto } from '../../../../api/ownerService.js'
+import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
 import OwnerLayout, { RegistrationBadge } from '../OwnerLayout.jsx'
 import rosterPhoto from '../../../assets/images/login-horse-profile.webp'
+import DraftDelete from './DraftDelete.jsx'
 import HorseDetails from './HorseDetails.jsx'
 import { PreviousRacesFields } from './PreviousRaces.jsx'
 import './MyHorses.css'
@@ -38,6 +40,12 @@ function linkedHorseId() {
 export default function MyHorses({ user, session, initialHorseId, initialAdmissionId }) {
   const token = session.token
   const { horses, loading, error: listError, refresh } = useOwnerHorses()
+  const admissions = useApiQuery(listOwnerAdmissions, token)
+  const latestAdmissions = new Map()
+  for (const admission of admissions.data ?? []) {
+    const horseId = admission.horse.id
+    if (!latestAdmissions.has(horseId)) latestAdmissions.set(horseId, admission)
+  }
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [healthFilter, setHealthFilter] = useState('all')
@@ -53,12 +61,15 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const [isSaving, setIsSaving] = useState(false)
   const [form, setForm] = useState(() => startNew ? { ...horseToForm(), photo: '' } : null)
   const [creatingAdmission, setCreatingAdmission] = useState(true)
+  const [saveIntent, setSaveIntent] = useState('')
+  const [documentSaved, setDocumentSaved] = useState(false)
   const [formError, setFormError] = useState('')
   const [photoError, setPhotoError] = useState('')
   const [isReadingPhoto, setIsReadingPhoto] = useState(false)
   const [notice, setNotice] = useState('')
   const dialogRef = useRef(null)
   const detailsTrigger = useRef(null)
+  const [focusSubmission, setFocusSubmission] = useState(false)
   const photoRequest = useRef(0)
   const saveTarget = useRef({})
   const age = calculateHorseAge(form?.dateOfBirth)
@@ -110,6 +121,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   function openHorseForm(horse = {}) {
     saveTarget.current = { horseId: horse.id, admissionId: horse.admissionId }
     setCreatingAdmission(horse.id == null)
+    setDocumentSaved(false)
     setOriginalHorse(horse)
     setForm({
       ...horseToForm(horse),
@@ -126,15 +138,10 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
     setPendingEdit(id)
     setActionError('')
     try {
-      const [horse, admission] = await Promise.all([getHorse({ id, token }), getOwnerHorseAdmission({ id, token })])
-      if (!canEditOwnerHorse(horse, user)) {
-        throw new Error(horse.ownerId === user.id
-          ? 'Chỉ sửa được hồ sơ nháp hoặc bị từ chối. Vui lòng tải lại danh sách.'
-          : 'Bạn không có quyền sửa hồ sơ ngựa này.')
-      }
+      const { horse, admission } = await getOwnerDraft(id, token, user)
       openHorseForm({
         ...horse,
-        admissionId: isEditableAdmission(admission) ? admission.id : undefined,
+        admissionId: admission?.id,
         previousRaces: admission?.previousRaces,
       })
     } catch (error) {
@@ -201,10 +208,28 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
       setFormError(!name ? 'Vui lòng nhập tên ngựa.' : 'Vui lòng chọn ngày sinh hợp lệ, không sau hôm nay.')
       return
     }
+    const shouldSubmit = event.nativeEvent.submitter?.value === 'submit'
+    const fields = new FormData(event.currentTarget)
+    const documentFile = event.currentTarget.elements.namedItem('document')?.files[0]
+    const documentType = fields.get('documentType')
+    const target = saveTarget.current
+
+    if (creatingAdmission && originalHorse.id == null) {
+      if (documentFile?.size && (!documentType || !/\.(pdf|jpe?g|png)$/i.test(documentFile.name)
+        || (limits.maxFileBytes > 0 && documentFile.size > limits.maxFileBytes))) {
+        setFormError('Chọn loại giấy tờ và tệp PDF, JPG hoặc PNG trong giới hạn dung lượng.')
+        return
+      }
+      if (shouldSubmit && (!form.photo || (!documentSaved && !documentFile?.size))) {
+        setFormError('Thêm ảnh đại diện và ít nhất một giấy tờ trước khi nộp hồ sơ.')
+        return
+      }
+    }
     setIsSaving(true)
+    setSaveIntent(shouldSubmit ? 'submit' : 'draft')
     let fieldsSaved = false
     try {
-      const target = saveTarget.current
+      if (target.horseId != null) await getOwnerDraft(target.horseId, token, user)
       const values = { ...form, id: target.horseId }
       const body = toSaveHorseRequest(values)
       if (target.admissionId != null || (target.horseId == null && creatingAdmission)) {
@@ -220,32 +245,43 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
         target.horseId = saved.id
         fieldsSaved = true
       }
-      if (form.file) await uploadOwnerHorsePhoto(target.horseId, form.file)
-      else if (!form.photo && originalHorse.photoUrl) await deleteHorsePhoto({ id: target.horseId, token })
+      if (form.file) {
+        await uploadOwnerHorsePhoto(target.horseId, form.file)
+        setForm((current) => ({ ...current, file: null }))
+      } else if (!form.photo && originalHorse.photoUrl) {
+        await deleteHorsePhoto({ id: target.horseId, token })
+      }
+      if (target.admissionId != null && documentFile?.size && documentFile !== target.uploadedFile) {
+        await uploadAdmissionDocument({ id: target.admissionId, docType: documentType, file: documentFile, token })
+        target.uploadedFile = documentFile
+        setDocumentSaved(true)
+      }
+      if (shouldSubmit) await submitOwnerHorse(target.horseId, target.admissionId)
+      admissions.reload()
       refresh().catch(() => {})
       setOriginalHorse(null)
       if (detailId === target.horseId) setDetailRevision((revision) => revision + 1)
-      if (target.admissionId != null) {
-        if (target.horseId !== detailId) selectHorseDetails(target.horseId, true)
-        else setOpenRegistration(target.horseId)
-      }
-      setNotice(originalHorse.id == null && target.admissionId != null ? 'Đã tạo hồ sơ nhập chuồng nháp. Bổ sung giấy tờ trước khi nộp.'
-        : originalHorse.id == null ? 'Đã tạo hồ sơ ngựa.' : 'Đã cập nhật hồ sơ ngựa.')
+      if (shouldSubmit) selectHorseDetails(target.horseId, true)
+      setNotice(shouldSubmit ? 'Đã nộp hồ sơ. Câu lạc bộ sẽ xem xét hồ sơ này.'
+        : originalHorse.id == null ? 'Đã lưu bản nháp. Bạn có thể chỉnh sửa và nộp sau.' : 'Đã cập nhật bản nháp.')
     } catch (error) {
       if (fieldsSaved) {
         const horseId = saveTarget.current.horseId
         setForm((current) => ({ ...current, id: horseId }))
+        admissions.reload()
         refresh().catch(() => {})
       }
       setFormError(fieldsSaved
-        ? `Thông tin cơ bản đã được lưu. Bấm Lưu hồ sơ để thử lưu phần còn lại. ${error.message}`
+        ? `Đã lưu thông tin cơ bản vào bản nháp. ${error.message}`
         : error.message)
     } finally {
       setIsSaving(false)
     }
   }
 
-  function selectHorseDetails(id, showDocuments = false) {
+  function selectHorseDetails(id, showDocuments = false, submit = false) {
+    setFocusSubmission(submit)
+    setNotice('')
     setOpenRegistration(showDocuments ? id : null)
     setActionError('')
     if (initialAdmissionId == null) {
@@ -264,6 +300,13 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
     }
     selectHorseDetails(null)
     requestAnimationFrame(() => (document.getElementById(`owner-horse-link-${detailsTrigger.current}`) ?? document.getElementById('owner-horses-heading'))?.focus())
+  }
+
+  function handleDeleted(name) {
+    if (detailId != null) closeHorseDetails()
+    setNotice(`Đã xóa hồ sơ ${name}.`)
+    admissions.reload()
+    refresh().catch(() => {})
   }
 
   return (
@@ -285,13 +328,11 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
       {detailId != null && <HorseDetails key={`${detailId}:${detailRevision}`} id={detailId} admissionId={detailId === initialHorseId ? initialAdmissionId : undefined} token={token} user={user} horses={horses}
         onEdit={openEditHorse} editPending={pendingEdit !== null}
         maxFileBytes={limits.maxFileBytes} documentsOpen={openRegistration === detailId}
-        onToggleDocuments={() => setOpenRegistration(openRegistration === detailId ? null : detailId)}
-        onDeleted={(name) => {
-          setNotice(`Đã xóa hồ sơ ${name}.`)
-          closeHorseDetails()
-          refresh().catch(() => {})
-        }}
-        onClose={closeHorseDetails} onUpdated={() => refresh().catch(() => {})} />}
+        onToggleDocuments={() => { setFocusSubmission(false); setOpenRegistration(openRegistration === detailId ? null : detailId) }}
+        focusSubmission={openRegistration === detailId && focusSubmission}
+        onOpenSubmission={() => { setFocusSubmission(true); setOpenRegistration(detailId) }}
+        onDeleted={handleDeleted}
+        onClose={closeHorseDetails} onUpdated={() => { admissions.reload(); refresh().catch(() => {}) }} />}
 
       {detailId == null && <section className="owner-section owner-horses-page" aria-labelledby="owner-horses-heading">
         <div className="owner-section-heading owner-horses-toolbar">
@@ -349,7 +390,17 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                     <p className="owner-horse-description">{[horse.breed, horse.age].filter((value) => value && value !== 'Chưa cập nhật').join(' · ')}</p>
                   </div>
                 </div>
-                <RegistrationBadge status={horse.registrationStatus} />
+                <RegistrationBadge status={horse.registrationStatus} admission={latestAdmissions.get(horse.apiId)} />
+                {!admissions.loading && !admissions.error && canEditOwnerHorse(horse, user, latestAdmissions.get(horse.apiId)) && (
+                  <div className="owner-horse-controls owner-tile-draft-actions">
+                    <DraftDelete id={horse.apiId} name={horse.name} token={token} user={user} onDeleted={handleDeleted} />
+                    <button className="owner-secondary-button" type="button" disabled={pendingEdit !== null} onClick={() => openEditHorse(horse.apiId)}>Chỉnh sửa</button>
+                    <button className="owner-primary-button" type="button" onClick={() => {
+                      detailsTrigger.current = horse.apiId
+                      selectHorseDetails(horse.apiId, true, true)
+                    }}>Nộp hồ sơ</button>
+                  </div>
+                )}
                 <div className="owner-horse-shortcuts">
                   <a href={`/owner/health?horseId=${horse.apiId}`}>Sức khỏe</a>
                   <a href={`/owner/training?horse=${horse.apiId}&view=plans`}>Huấn luyện</a>
@@ -377,7 +428,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
           <dialog ref={dialogRef} className="owner-modal owner-add-horse-modal" aria-labelledby="owner-add-horse-title" aria-describedby="owner-add-horse-intro" onCancel={(event) => { if (isSaving) event.preventDefault(); else setOriginalHorse(null) }}>
             <div className="owner-modal-heading"><h2 id="owner-add-horse-title">{originalHorse.id == null ? 'Thêm hồ sơ ngựa' : 'Sửa hồ sơ ngựa'}</h2><button type="button" className="owner-modal-close" onClick={() => setOriginalHorse(null)} aria-label="Đóng" disabled={isSaving}>×</button></div>
             <p className="owner-modal-intro" id="owner-add-horse-intro">
-              Nhập thông tin cơ bản, định danh và phả hệ. Tuổi được tính tự động từ ngày sinh.
+              Điền thông tin ngựa. Bạn có thể lưu bản nháp để tiếp tục sau.
             </p>
             <form className="owner-horse-form" onSubmit={handleSubmit}>
               {originalHorse.id == null && <label className="owner-form-field owner-form-field-wide"><span>Loại hồ sơ</span><select value={creatingAdmission ? 'admission' : 'profile'} disabled={isSaving || form.id != null} onChange={(event) => setCreatingAdmission(event.target.value === 'admission')}><option value="admission">Đăng ký nhập chuồng</option><option value="profile">Chỉ lưu lý lịch ngựa</option></select></label>}
@@ -414,8 +465,31 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                 onChange={updatePreviousRaces}
                 disabled={isSaving}
               />}
+              {originalHorse.id == null && creatingAdmission && (
+                <section className="owner-form-field-wide owner-form-documents" aria-labelledby="owner-new-documents">
+                  <h3 className="owner-form-subheading" id="owner-new-documents">Giấy tờ hồ sơ</h3>
+                  <p className="owner-photo-help" id="owner-new-documents-help">Để nộp hồ sơ, hãy thêm ảnh đại diện và ít nhất một giấy tờ (PDF, JPG hoặc PNG).</p>
+                  {documentSaved && <p role="status">Giấy tờ đã được lưu vào bản nháp.</p>}
+                  <div className="owner-horse-form">
+                    <label className="owner-form-field"><span>Loại giấy tờ</span><select name="documentType" defaultValue="REGISTRATION_PAPER" disabled={isSaving}>
+                      {Object.entries(horseDocumentTypes).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                    </select></label>
+                    <label className="owner-form-field"><span>Tệp giấy tờ</span><input name="document" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="owner-new-documents-help" disabled={isSaving} /></label>
+                  </div>
+                </section>
+              )}
               {formError && <p className="owner-form-error" role="alert">{formError}</p>}
-              <div className="owner-modal-actions"><button className="owner-secondary-button" type="button" onClick={() => setOriginalHorse(null)} disabled={isSaving}>Hủy</button><button className="owner-primary-button" type="submit" disabled={isReadingPhoto || isSaving || Boolean(photoError)}>{isSaving ? 'Đang lưu…' : isReadingPhoto ? 'Đang xử lý ảnh…' : 'Lưu hồ sơ'}</button></div>
+              <div className="owner-modal-actions">
+                <button className="owner-secondary-button" type="button" onClick={() => setOriginalHorse(null)} disabled={isSaving}>Hủy</button>
+                <button className="owner-secondary-button" type="submit" value="draft" disabled={isReadingPhoto || isSaving || Boolean(photoError)}>
+                  {isSaving && saveIntent === 'draft' ? 'Đang lưu…' : 'Lưu bản nháp'}
+                </button>
+                {originalHorse.id == null && creatingAdmission && (
+                  <button className="owner-primary-button" type="submit" value="submit" disabled={isReadingPhoto || isSaving || Boolean(photoError)}>
+                    {isSaving && saveIntent === 'submit' ? 'Đang nộp…' : 'Nộp hồ sơ'}
+                  </button>
+                )}
+              </div>
             </form>
           </dialog>
       )}

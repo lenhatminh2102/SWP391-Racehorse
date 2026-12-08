@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { changeAdmission, getAdmission, getOwnerHorseAdmission } from '../../../../api/admissionService.js'
 import { canEditOwnerHorse } from '../../../../api/horseForm.js'
 import {
-  deleteHorse, getHorse, horseBreeds, horseHealthStatuses, horseLifeStatuses,
+  getHorse, horseBreeds, horseHealthStatuses, horseLifeStatuses,
   horseSexes,
 } from '../../../../api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import HorsePortrait from '../HorsePortrait.jsx'
 import { HealthBadge, RegistrationBadge } from '../OwnerLayout.jsx'
 import { mapOwnerHorse } from '../../../../api/ownerService.js'
+import DraftDelete from './DraftDelete.jsx'
 import { HorseRegistration } from './HorseRegistration.jsx'
 import { HorseMedicalHistory, HorseDocumentLink } from './HorseRecords.jsx'
 import { PreviousRacesHistory } from './PreviousRaces.jsx'
@@ -43,8 +44,9 @@ function DetailFacts({ fields }) {
   )
 }
 
-export default function HorseDetails({ id, admissionId, token, user, horses, onEdit, editPending, onClose, onDeleted, onUpdated, maxFileBytes, documentsOpen, onToggleDocuments }) {
+export default function HorseDetails({ id, admissionId, token, user, horses, onEdit, editPending, onClose, onDeleted, onUpdated, maxFileBytes, documentsOpen, onToggleDocuments, focusSubmission, onOpenSubmission }) {
   const sectionRef = useRef(null)
+  const documentsHeading = useRef(null)
   useEffect(() => {
     sectionRef.current.focus({ preventScroll: true })
     window.scrollTo(0, 0)
@@ -54,9 +56,11 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
     id: admissionId ?? id,
   })
   const horse = detail.data
+  useEffect(() => {
+    if (horse && documentsOpen && focusSubmission) documentsHeading.current?.focus()
+  }, [horse, documentsOpen, focusSubmission])
   const dossier = review.data
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [deleteError, setDeleteError] = useState('')
+  const editable = admissionId == null && !review.loading && !review.error && canEditOwnerHorse(horse, user, dossier)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [pending, setPending] = useState(false)
   const [feedback, setFeedback] = useState(null)
@@ -77,20 +81,6 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
       setPending(false)
     }
   }
-  async function removeHorse() {
-    if (pending) return
-    setPending(true)
-    setDeleteError('')
-    try {
-      await deleteHorse({ id, token })
-      onDeleted(horse.name)
-    } catch (error) {
-      setDeleteError(error.message)
-    } finally {
-      setPending(false)
-    }
-  }
-
   function parentLabel(parentId, relationship) {
     if (relationship?.name) return [relationship.name, relationship.code].filter(Boolean).join(' · ')
     if (parentId == null) return null
@@ -132,15 +122,17 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
               <h1 id="owner-detail-heading" ref={sectionRef} tabIndex={-1}>{horse?.name || 'Chi tiết hồ sơ ngựa'}</h1>
               {horse && <div className="owner-detail-badges">
                 <span className="owner-sr-only">Trạng thái hồ sơ</span>
-                <RegistrationBadge status={horse.registrationStatus} />
+                <RegistrationBadge status={horse.registrationStatus} admission={dossier} />
                 {horseLifeStatuses[horse.lifeStatus] && <span className="owner-detail-life-status">{horseLifeStatuses[horse.lifeStatus]}</span>}
               </div>}
             </div>
           </div>
           <div className="owner-horse-controls">
-            {canEditOwnerHorse(horse, user) && (
-              <button type="button" className="owner-secondary-button" disabled={editPending} onClick={() => onEdit(id)}>Sửa hồ sơ</button>
+            {editable && (
+              <button type="button" className="owner-secondary-button" disabled={editPending} onClick={() => onEdit(id)}>Chỉnh sửa</button>
             )}
+            {editable && <DraftDelete id={id} name={horse.name} token={token} user={user} onDeleted={onDeleted} />}
+            {editable && !documentsOpen && <button type="button" className="owner-primary-button" onClick={onOpenSubmission}>Nộp hồ sơ</button>}
             <button type="button" className="owner-secondary-button" aria-expanded={documentsOpen} onClick={onToggleDocuments}>Giấy tờ hồ sơ</button>
           </div>
         </div>
@@ -155,9 +147,9 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
         </nav>}
       </header>
       {documentsOpen && horse && <section className="owner-detail-card" aria-labelledby="owner-detail-documents">
-        <h2 id="owner-detail-documents">Giấy tờ hồ sơ</h2>
-        {admissionId == null ? <HorseRegistration horse={mapOwnerHorse(horse)} user={user} token={token} maxFileBytes={maxFileBytes}
-          horseEditable={canEditOwnerHorse(horse, user)}
+        <h2 id="owner-detail-documents" ref={documentsHeading} tabIndex={-1}>Giấy tờ hồ sơ</h2>
+        {admissionId == null ? <HorseRegistration horse={mapOwnerHorse(horse)} token={token} maxFileBytes={maxFileBytes}
+          horseEditable={editable}
           onStatusRefresh={() => { detail.reload(); review.reload(); onUpdated() }}
           onSubmitted={() => {
             setFeedback({ message: 'Đã nộp hồ sơ nhập chuồng.' })
@@ -167,7 +159,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
           }} /> : review.loading ? <p role="status">Đang tải giấy tờ…</p> : review.error
             ? <p role="alert">{review.error.message}</p>
             : dossier?.documents?.length ? <ul className="owner-document-list">{dossier.documents.map((file) => (
-              <li key={file.id}><HorseDocumentLink token={token} className="owner-secondary-button" file={{ ...file, source: 'ADMISSION', admissionId, fileName: file.originalName }}>{file.originalName}</HorseDocumentLink></li>
+              <li key={file.id}><HorseDocumentLink token={token} className="owner-secondary-button" preview file={{ ...file, source: 'ADMISSION', admissionId, fileName: file.originalName }}>{file.originalName}</HorseDocumentLink></li>
             ))}</ul> : <p>Hồ sơ nhập chuồng này chưa có giấy tờ.</p>}
       </section>}
 
@@ -225,16 +217,6 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
       {(dossier || horse) && <div className="owner-detail-columns owner-detail-histories">
         {horse && <div className="owner-detail-card"><HorseMedicalHistory id={id} token={token} buttonClass="owner-secondary-button" /></div>}
         {dossier && <div className="owner-detail-card"><PreviousRacesHistory races={dossier.previousRaces} /></div>}
-      </div>}
-      {canEditOwnerHorse(horse, user) && horse.lifeStatus !== 'ACTIVE' && horse.stallId == null && <div className="owner-detail-delete">
-        {confirmDelete ? <div className="owner-delete-confirm" role="group" aria-label="Xác nhận xóa hồ sơ">
-          <p>Xóa hồ sơ <strong>{horse.name}</strong> khỏi danh sách?</p>
-          <div className="owner-horse-controls">
-            <button type="button" className="owner-secondary-button" disabled={pending} onClick={() => { setConfirmDelete(false); setDeleteError('') }}>Giữ hồ sơ</button>
-            <button type="button" className="owner-primary-button owner-delete-button" disabled={pending} onClick={removeHorse}>{pending ? 'Đang xóa…' : 'Xác nhận xóa'}</button>
-          </div>
-          {deleteError && <p className="owner-form-error" role="alert">{deleteError}</p>}
-        </div> : <button type="button" className="owner-secondary-button owner-delete-button" onClick={() => setConfirmDelete(true)}>Xóa hồ sơ</button>}
       </div>}
     </section>
   )

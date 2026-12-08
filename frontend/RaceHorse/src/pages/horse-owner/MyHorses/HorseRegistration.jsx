@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { changeAdmission, deleteAdmissionDocument, getOwnerHorseAdmission, isEditableAdmission, uploadAdmissionDocument } from '../../../../api/admissionService.js'
+import { deleteAdmissionDocument, getOwnerHorseAdmission, uploadAdmissionDocument } from '../../../../api/admissionService.js'
 import {
   deleteHorseDocument, horseDocumentTypes, listHorseDocuments, saveHorseDocument,
 } from '../../../../api/horseService.js'
@@ -11,7 +11,7 @@ function documentKey(document) {
   return document.source === 'ADMISSION' ? `admission:${document.admissionId}:${document.id}` : `horse:${document.id}`
 }
 
-export function HorseRegistration({ horse, user, token, horseEditable, onSubmitted, onStatusRefresh, maxFileBytes }) {
+export function HorseRegistration({ horse, token, horseEditable, onSubmitted, onStatusRefresh, maxFileBytes }) {
   const [replacementId, setReplacementId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -28,24 +28,17 @@ export function HorseRegistration({ horse, user, token, horseEditable, onSubmitt
   const loading = admission.loading || horseDocuments.loading
   const loadError = admission.error || horseDocuments.error
   const ready = !loading && !loadError
-  const canChangeAdmission = ready && isEditableAdmission(dossier)
-    && dossier.horse?.id === id && (dossier.owner?.id ?? horse.ownerId) === user.id
-    && dossier.horse.lifeStatus !== 'ACTIVE' && !dossier.horse.stallCode
+  const canChange = ready && horseEditable && (!dossier || dossier.status === 'DRAFT')
+  const canChangeAdmission = canChange && dossier?.status === 'DRAFT'
   const rejected = dossier?.status === 'REJECTED'
-  const canReapply = ready && horseEditable && rejected
-    && dossier.horse?.lifeStatus !== 'ACTIVE' && !dossier.horse?.stallCode
-    && horse.lifeStatus !== 'ACTIVE' && horse.stallId == null
-  const canChangeHorse = ready && horseEditable && dossier?.status !== 'CANCELLED' && (!rejected || canReapply)
-  const canChange = canChangeHorse || canChangeAdmission
-  const canSubmit = canChangeAdmission || canReapply || (canChangeHorse && !dossier)
   const editableDocuments = documents.filter((item) => item.source === 'ADMISSION'
     ? canChangeAdmission && item.admissionId === dossier.id
-    : canChangeHorse)
+    : canChange)
   const replacement = editableDocuments.find((item) => documentKey(item) === replacementId)
   const admissionUpload = replacement ? replacement.source === 'ADMISSION' : canChangeAdmission
   const canDelete = (item) => editableDocuments.includes(item)
-  const submissionBlocker = !horse.photo?.trim() ? 'Thêm ảnh đại diện trong mục Sửa hồ sơ trước khi nộp.'
-    : canChangeAdmission && !documents.some((item) => item.source !== 'ADMISSION' || item.admissionId === dossier.id)
+  const submissionBlocker = !horse.photo?.trim() ? 'Thêm ảnh đại diện trong mục Chỉnh sửa trước khi nộp.'
+    : !documents.some((item) => item.source !== 'ADMISSION' || item.admissionId === dossier?.id)
       ? 'Thêm ít nhất một giấy tờ trước khi nộp.' : ''
   const documentGroups = rejected ? [
     { title: 'Giấy tờ đã bổ sung', items: documents.filter((item) => item.source !== 'ADMISSION') },
@@ -133,17 +126,14 @@ export function HorseRegistration({ horse, user, token, horseEditable, onSubmitt
   }
 
   async function handleSubmit() {
-    if (busy || submissionBlocker || !canSubmit) return
+    if (busy || submissionBlocker || !canChange) return
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      if (canChangeAdmission) {
-        await changeAdmission({ id: dossier.id, token, action: 'submit' })
-      } else {
-        await submitOwnerHorse(id)
-      }
-      onSubmitted(canReapply)
+      await submitOwnerHorse(id, dossier?.id)
+      reloadDocuments()
+      onSubmitted()
     } catch (error) {
       setError(error.message)
     } finally {
@@ -162,22 +152,11 @@ export function HorseRegistration({ horse, user, token, horseEditable, onSubmitt
       {ready && dossier && (
         <div className={`owner-admission-status${rejected ? ' owner-admission-status-rejected' : ''}`}>
           <h4>Hồ sơ nhập chuồng · {dossier.statusLabel}</h4>
-          {rejected ? (
+          {dossier.returnReason && <p><strong>Lý do trả lại</strong><span>{dossier.returnReason}</span></p>}
+          {rejected && dossier.decisionReason && <p><strong>Lý do từ chối</strong><span>{dossier.decisionReason}</span></p>}
+          {!canChange && (
             <>
-              {dossier.decisionReason && <p><strong>Lý do từ chối</strong><span>{dossier.decisionReason}</span></p>}
-              <p>{canReapply
-                ? 'Sửa thông tin theo lý do từ chối, bổ sung giấy tờ rồi gửi đăng ký mới cho ngựa này.'
-                : horse.registrationStatus === 'APPROVED'
-                  ? 'Lý lịch ngựa đang ở trạng thái Đã duyệt. Liên hệ câu lạc bộ về hồ sơ này nếu cần đăng ký lại.'
-                  : 'Liên hệ câu lạc bộ về hồ sơ này nếu cần đăng ký lại.'}</p>
-            </>
-          ) : canChangeAdmission ? (
-            dossier.returnReason && <p><strong>Lý do trả lại</strong><span>{dossier.returnReason}</span></p>
-          ) : (
-            <>
-              <p>{dossier.status === 'SUBMITTED'
-                ? 'Nhờ quản lý trả lại hồ sơ để tải lại giấy tờ.'
-                : 'Hồ sơ nhập chuồng này đã khóa tải lên. Liên hệ câu lạc bộ nếu cần bổ sung tệp.'}</p>
+              <p>Giấy tờ đã được khóa. Liên hệ câu lạc bộ nếu cần bổ sung tệp.</p>
               {['SUBMITTED', 'WAITING_STALL', 'SCHEDULED'].includes(dossier.status) && (
                 <button type="button" className="owner-secondary-button" disabled={busy} onClick={() => { reloadDocuments(); onStatusRefresh() }}>Kiểm tra lại trạng thái</button>
               )}
@@ -195,7 +174,7 @@ export function HorseRegistration({ horse, user, token, horseEditable, onSubmitt
                 <li key={documentKey(item)}>
                   <div>
                     <strong>{horseDocumentTypes[item.docType]}{item.source === 'ADMISSION' && ' · Nhập chuồng'}</strong>
-                    <HorseDocumentLink file={item} token={token}
+                    <HorseDocumentLink preview file={item} token={token}
                       className={item.source === 'ADMISSION' ? 'owner-secondary-button' : undefined}
                       missingFileMessage={<span className="owner-document-recovery">
                         <span role="alert">Tệp này không còn trên máy chủ.</span>
@@ -212,7 +191,6 @@ export function HorseRegistration({ horse, user, token, horseEditable, onSubmitt
           {documents.length === 0 && ready && <p>Chưa có giấy tờ.</p>}
           {canChange && (
                 <form className="owner-document-upload" onSubmit={handleUpload}>
-                  {canReapply && <h4>Giấy tờ cho lần đăng ký mới</h4>}
                   {editableDocuments.length > 0 && <label className="owner-form-field"><span>Thao tác</span><select value={replacementId} disabled={busy} onChange={(event) => setReplacementId(event.target.value)}>
                     <option value="">Thêm giấy tờ mới</option>
                     {editableDocuments.map((item) => <option value={documentKey(item)} key={documentKey(item)}>{item.fileName}</option>)}
@@ -229,10 +207,10 @@ export function HorseRegistration({ horse, user, token, horseEditable, onSubmitt
                   <button type="submit" className="owner-secondary-button" disabled={busy}>{busy ? 'Đang xử lý…' : replacementId ? 'Tải lên bản thay thế' : 'Tải giấy tờ lên'}</button>
                 </form>
           )}
-          {canSubmit && (
+          {canChange && (
             <>
               {submissionBlocker && <p>{submissionBlocker}</p>}
-              <button type="button" className="owner-primary-button" onClick={handleSubmit} disabled={busy || Boolean(submissionBlocker)}>{canReapply ? 'Gửi đăng ký mới' : 'Nộp hồ sơ'}</button>
+              <button type="button" className="owner-primary-button" onClick={handleSubmit} disabled={busy || Boolean(submissionBlocker)}>Nộp hồ sơ</button>
             </>
           )}
         </>

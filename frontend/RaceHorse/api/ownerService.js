@@ -1,7 +1,9 @@
 import { calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
+import { getHorse } from './horseService.js'
+import { changeAdmission, getOwnerHorseAdmission } from './admissionService.js'
 import { getAccessToken } from './authService.js'
 import { apiRequest } from './httpClient.js'
-import { toSaveHorseRequest } from './horseForm.js'
+import { canEditOwnerHorse, toSaveHorseRequest } from './horseForm.js'
 
 export { toSaveHorseRequest } from './horseForm.js'
 
@@ -121,9 +123,18 @@ export async function uploadOwnerHorsePhoto(id, file) {
   return apiRequest(`/api/horses/${id}/photo`, { method: 'PUT', token, body })
 }
 
-export async function submitOwnerHorse(id) {
+export async function getOwnerDraft(id, token, user) {
+  const [horse, admission] = await Promise.all([getHorse({ id, token }), getOwnerHorseAdmission({ id, token })])
+  if (!canEditOwnerHorse(horse, user, admission)) throw new Error('Chỉ có thể thay đổi hồ sơ đang ở trạng thái Bản nháp.')
+  return { horse, admission }
+}
+
+export async function submitOwnerHorse(id, admissionId) {
   const token = getAccessToken()
   if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+  if (admissionId != null) return changeAdmission({ id: admissionId, token, action: 'submit' })
+  const profile = await getOwnerProfile()
+  if (!profile.complete) throw new Error('Bổ sung địa chỉ và CCCD hoặc mã số thuế trong hồ sơ chủ ngựa trước khi nộp.')
   return apiRequest(`/api/horses/${id}/submit`, { method: 'POST', token })
 }
 
