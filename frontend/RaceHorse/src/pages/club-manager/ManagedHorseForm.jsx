@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { horseToForm, toSaveHorseRequest } from '../../../api/horseForm.js'
 import { assignHorseStaff, horseBreeds, horseSexes, saveManagedHorse } from '../../../api/horseService.js'
 import { listStaff, listStaffWorkload } from '../../../api/managerService.js'
@@ -18,6 +18,13 @@ export function ManagedHorseForm({ token, horse, onSaved, onClose }) {
   const [pending, setPending] = useState(false)
   const owners = useApiQuery(findActiveOwners, token, { search, enabled: !horse && !external })
   const form = horseToForm(horse)
+  const nameInput = useRef(null)
+  const editing = horse != null
+
+  useEffect(() => {
+    if (editing) nameInput.current?.focus()
+  }, [editing])
+
   async function submit(event) {
     event.preventDefault()
     if (pending) return
@@ -39,7 +46,7 @@ export function ManagedHorseForm({ token, horse, onSaved, onClose }) {
   return (
     <Panel title={horse ? 'Sửa hồ sơ ngựa' : 'Thêm hồ sơ ngựa'}>
       <form className="mgr-live-content mgr-fields" onSubmit={submit}>
-        <label>Tên ngựa<input name="name" required maxLength={100} defaultValue={form.name} /></label>
+        <label>Tên ngựa<input ref={nameInput} name="name" required maxLength={100} defaultValue={form.name} /></label>
         <label>Giống<select name="breed" defaultValue={form.breed}><option value="">Chưa cập nhật</option>{Object.entries(horseBreeds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Ngày sinh<input type="date" name="dateOfBirth" max={getOwnerToday()} defaultValue={form.dateOfBirth} /></label>
         <label>Giới tính<select name="gender" required defaultValue={form.gender}><option value="" disabled>Chọn giới tính</option>{Object.entries(horseSexes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

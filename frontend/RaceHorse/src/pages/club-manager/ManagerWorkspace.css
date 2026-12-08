@@ -86,6 +86,9 @@
 .mgr-table td { padding: 12px 14px; border-top: 1px solid #f0ebe6; color: #44352d; font-size: 10px; }
 .mgr-table td > small { display: block; margin-top: 3px; color: var(--manager-muted); font-size: 9px; }
 .mgr-table td b { font-weight: 700; }
+.mgr-horse-row { cursor: pointer; }
+.mgr-horse-row:hover, .mgr-horse-row:focus-within { background: #f5eee8; }
+.mgr-horse-row-actions .mgr-small-button { min-height: 44px; text-decoration: none; }
 .mgr-horse-cell, .mgr-person-cell { display: inline-flex; align-items: center; gap: 8px; }
 .mgr-horse-cell i, .mgr-person-cell i { display: grid; width: 27px; aspect-ratio: 1; place-items: center; border-radius: 8px; background: #f1e8df; color: #735138; font-size: 9px; font-style: normal; font-weight: 800; }
 .mgr-person-cell i { border-radius: 50%; background: #eee8e2; }
