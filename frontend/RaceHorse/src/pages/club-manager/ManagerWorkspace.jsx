@@ -1,5 +1,4 @@
-import { listOwnerHorses } from '../../../api/ownerService.js'
-import { listStaff, listStaffRoles } from '../../../api/managerService.js'
+import { listManagerHorses, listStaff, listStaffRoles } from '../../../api/managerService.js'
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
 import LiveHorsesPage from './LiveHorsesPage.jsx'
 import LiveStaffPage from './LiveStaffPage.jsx'
@@ -8,7 +7,7 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import './ManagerWorkspace.css'
 
 function LiveDashboard({ token, user }) {
-  const horses = useApiQuery(listOwnerHorses, token)
+  const horses = useApiQuery(listManagerHorses, token)
   const staff = useApiQuery(listStaff, token, { size: 1 })
   return (
     <>

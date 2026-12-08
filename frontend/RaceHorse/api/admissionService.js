@@ -1,5 +1,4 @@
 import { apiRequest } from './apiClient.js'
-import { getHorseReview } from './horseService.js'
 
 function admissionPath(id) {
   return `/api/admissions/${encodeURIComponent(id)}`
@@ -32,32 +31,6 @@ export function changeAdmission({ id, action, body, token }) {
 
 export function listOwnerAdmissions({ token, signal }) {
   return apiRequest('/api/admissions/my', { token, signal })
-}
-
-export async function getOwnerHorseAdmission({ id, token, signal }) {
-  const dossiers = await listOwnerAdmissions({ token, signal })
-  const dossier = dossiers.find((entry) => entry.horse.id === id)
-  return dossier ? getAdmission(dossier.id, { token, signal }) : undefined
-}
-
-export async function getManagerHorseAdmission({ id, token, signal }) {
-  const scheduled = await getHorseReview({ id, token, signal })
-  if (scheduled) return scheduled
-
-  const query = new URLSearchParams([['status', 'SUBMITTED'], ['status', 'WAITING_STALL'], ['size', '100']])
-  let latest
-  let page = 0
-  let totalPages
-  do {
-    query.set('page', page)
-    const data = await apiRequest(`/api/admissions?${query}`, { token, signal })
-    for (const entry of data.items) {
-      if (entry.horse.id === id && (!latest || entry.id > latest.id)) latest = entry
-    }
-    totalPages = data.totalPages
-    page += 1
-  } while (page < totalPages)
-  return latest ? getAdmission(latest.id, { token, signal }) : undefined
 }
 
 export function getAdmissionExamQueue(page, options) {

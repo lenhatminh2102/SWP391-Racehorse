@@ -1,4 +1,12 @@
 import { apiRequest } from './apiClient.js'
+import { listOwnerHorses } from './ownerService.js'
+
+export async function listManagerHorses({ token, signal }) {
+  const statuses = ['SUBMITTED', 'APPROVED', 'REJECTED']
+  const batches = await Promise.all(statuses.map((registrationStatus) => listOwnerHorses({ token, signal, registrationStatus })))
+  return batches.flat().filter((horse) => horse.registrationStatus !== 'DRAFT')
+    .sort((first, second) => second.apiId - first.apiId)
+}
 
 export function listStaff({ token, signal, search, page, size, role, active }) {
   const query = new URLSearchParams()
