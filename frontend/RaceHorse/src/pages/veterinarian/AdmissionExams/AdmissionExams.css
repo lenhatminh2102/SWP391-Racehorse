@@ -8,9 +8,9 @@
 
 .vet-admission-queue li {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, .75fr) auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .75fr) minmax(0, auto) auto;
   align-items: center;
-  gap: 1rem;
+  gap: .85rem;
   padding: .85rem 1.2rem;
   overflow-wrap: anywhere;
 }
@@ -72,7 +72,18 @@
   color: var(--vet-muted);
 }
 
+.vet-queue-horse { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.vet-queue-horse-icon { display: grid; flex: none; width: 2.35rem; height: 2.35rem; place-items: center; border-radius: .5rem; background: var(--dashboard-wash); color: var(--vet-brand); }
+.vet-admission-queue .vet-badge { justify-self: start; white-space: normal; }
+.vet-admission-queue .vet-button { justify-self: end; }
+.vet-admission-queue .vet-button .vet-icon { width: .85rem; }
+.vet-app .vet-dialog:has(.vet-admission-detail) { width: min(45rem, calc(100% - 1.5rem)); }
+.vet-admission-detail h4 { margin: 0; }
+
+@media (min-width: 64.01rem) and (max-width: 75rem), (min-width: 38.01rem) and (max-width: 51rem) {
+  .vet-queue-horse-icon { display: none; }
+}
 @media (max-width: 38rem) {
-  .vet-admission-queue li { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
-  .vet-admission-queue button { justify-self: end; }
+  .vet-admission-queue li { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem .7rem; padding: .9rem; }
+  .vet-queue-horse { grid-column: 1 / -1; }
 }

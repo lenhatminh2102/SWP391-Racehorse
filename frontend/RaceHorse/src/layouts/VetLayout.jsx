@@ -1,15 +1,40 @@
-import horseMasterLogo from '../assets/images/horsemaster-logo.svg'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { logout } from '../../api/authService.js'
 import AdmissionNotifications from '../components/common/AdmissionNotifications.jsx'
+import TrainingWorkspace from '../features/training/TrainingWorkspace.jsx'
+import VetDashboard from '../pages/veterinarian/Dashboard/VetDashboard.jsx'
+import DashboardShell from './DashboardShell.jsx'
 import { VetIcon } from '../components/ui/VetControls.jsx'
 import AdmissionExams from '../pages/veterinarian/AdmissionExams/AdmissionExams.jsx'
 import { medicalPaths } from '../routes/workspaceRoutes.js'
 import './VetLayout.css'
 
-function VetHeader({ user, token }) {
+const navigation = [
+  { key: 'dashboard', href: medicalPaths.dashboard, label: 'Tổng quan', icon: 'dashboard' },
+  { key: 'admissions', href: medicalPaths.admissions, label: 'Khám nhập chuồng', icon: 'clipboard' },
+  { key: 'training', href: medicalPaths.training, label: 'Sau buổi tập', icon: 'calendar' },
+]
+
+function VetAccount({ user, token }) {
   const [openMenu, setOpenMenu] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
+
+  const account = useRef(null)
+  const name = user.fullName?.trim() || 'Bác sĩ thú y'
+  const initials = name.split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toLocaleUpperCase('vi')
+
+  useEffect(() => {
+    if (!openMenu) return
+    function closeOutside(event) {
+      if (!account.current?.contains(event.target)) setOpenMenu('')
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+    }
+  }, [openMenu])
 
   function toggle(menu) {
     setOpenMenu((current) => current === menu ? '' : menu)
@@ -25,51 +50,41 @@ function VetHeader({ user, token }) {
   }
 
   return (
-    <header className="vet-topbar">
-      <div className="vet-topbar-inner">
-        <a className="vet-brand" href={medicalPaths.dashboard} aria-label="HorseMaster, tổng quan bác sĩ thú y">
-          <img className="vet-brand-mark" src={horseMasterLogo} alt="" />
-          HorseMaster
-        </a>
-        <nav className="vet-nav" aria-label="Điều hướng bác sĩ thú y">
-          <a href={medicalPaths.dashboard} aria-current="page">Khám nhập chuồng</a>
-        </nav>
-        <div className="vet-account" onKeyDown={(event) => {
-          if (event.key === 'Escape' && openMenu) {
-            event.currentTarget.querySelector('[aria-expanded="true"]')?.focus()
-            setOpenMenu('')
-          }
-        }}>
-          <AdmissionNotifications token={token} role={user.role} open={openMenu === 'notifications'} toggle={() => toggle('notifications')} />
-          <div className="vet-menu">
-            <button className="vet-header-button vet-profile" type="button" aria-label="Tài khoản bác sĩ thú y" aria-expanded={openMenu === 'profile'} onClick={() => toggle('profile')}>
-              <span className="vet-avatar" aria-hidden="true">TY</span>
-              <span className="vet-profile-text"><strong>Bác sĩ thú y</strong><small>Khu chăm sóc ngựa</small></span>
-              <VetIcon name="chevronDown" />
-            </button>
-            {openMenu === 'profile' && (
-              <section className="vet-popover vet-profile-popover" aria-label="Tài khoản">
-                <strong>{user?.fullName || 'Bác sĩ thú y'}</strong>
-                <a href="/">Về trang chủ</a>
-                <button className="vet-button" type="button" onClick={signOut} disabled={loggingOut}><VetIcon name="logout" /> Đăng xuất</button>
-              </section>
-            )}
-          </div>
-        </div>
+    <div className="vet-account" ref={account} onKeyDown={(event) => {
+      if (event.key === 'Escape' && openMenu) {
+        event.currentTarget.querySelector('[aria-expanded="true"]')?.focus()
+        setOpenMenu('')
+      }
+    }}>
+      <AdmissionNotifications token={token} role={user.role} open={openMenu === 'notifications'} toggle={() => toggle('notifications')} />
+      <div className="vet-menu">
+        <button className="vet-header-button vet-profile" type="button" aria-label="Tài khoản bác sĩ thú y" aria-expanded={openMenu === 'profile'} onClick={() => toggle('profile')}>
+          <span className="vet-avatar" aria-hidden="true">{initials}</span>
+          <strong className="vet-profile-text">{name}</strong>
+          <VetIcon name="chevronDown" />
+        </button>
+        {openMenu === 'profile' && (
+          <section className="vet-popover vet-profile-popover" aria-label="Tài khoản">
+            <strong>{user?.fullName || 'Bác sĩ thú y'}</strong>
+            <a href="/">Về trang chủ</a>
+            <button className="vet-button" type="button" onClick={signOut} disabled={loggingOut}><VetIcon name="logout" /> Đăng xuất</button>
+          </section>
+        )}
       </div>
-    </header>
+    </div>
   )
 }
 
-export default function VetLayout({ user, session, admissionId }) {
+export default function VetLayout({ user, session, page = 'dashboard', admissionId }) {
+  const title = navigation.find((item) => item.key === page)?.label
+  useEffect(() => { document.title = `${title} | HorseMaster Thú y` }, [title])
+
   return (
-    <div className="vet-app">
-      <a className="vet-skip" href="#vet-main">Đến nội dung chính</a>
-      <VetHeader user={user} token={session.token} />
-      <main className="vet-content" id="vet-main" tabIndex={-1}>
-        <AdmissionExams session={session} admissionId={admissionId} />
-        <footer className="vet-footer"><span>HorseMaster / Khu bác sĩ thú y</span></footer>
-      </main>
-    </div>
+    <DashboardShell className="vet-app" role="Bác sĩ thú y" home={medicalPaths.dashboard} navigation={navigation} page={page}
+      mainId="vet-main" actions={<VetAccount user={user} token={session.token} />}>
+      {page === 'dashboard' && <VetDashboard token={session.token} />}
+      {page === 'admissions' && <AdmissionExams session={session} admissionId={admissionId} />}
+      {page === 'training' && <TrainingWorkspace user={user} token={session.token} />}
+    </DashboardShell>
   )
 }

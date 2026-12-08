@@ -41,38 +41,7 @@
 .vet-app button:disabled { cursor: not-allowed; background: var(--vet-subtle); border-color: var(--vet-line); color: var(--vet-muted); }
 .vet-app :focus-visible { outline: 2px solid var(--vet-focus); outline-offset: 3px; }
 .vet-icon { display: block; width: 1.25rem; height: 1.25rem; flex: none; }
-.vet-skip { position: absolute; z-index: 12; inset-inline-start: 1rem; top: 1rem; padding: .75rem; background: var(--vet-paper); }
-.vet-skip:not(:focus) { clip-path: inset(50%); }
-
-.vet-topbar { background: var(--vet-brand); color: var(--vet-paper); position: relative; z-index: 2; }
-.vet-topbar-inner {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: clamp(1rem, 3.8vw, 4.3rem);
-  max-width: 110rem;
-  min-height: 4.25rem;
-  margin-inline: auto;
-  padding: 0 var(--vet-gutter);
-}
-.vet-topbar :focus-visible { outline-color: var(--vet-accent); }
-.vet-brand { display: inline-flex; align-items: center; gap: .7rem; text-decoration: none; font: 760 1.85rem/1 var(--vet-title); white-space: nowrap; }
 .vet-avatar { display: grid; width: 2.2rem; aspect-ratio: 1; place-items: center; border-radius: 50%; flex: none; }
-.vet-brand-mark { width: 2.2rem; flex: none; }
-.vet-nav { display: flex; align-items: center; gap: .3rem; }
-.vet-nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: .65rem clamp(.55rem, 1.1vw, 1.25rem);
-  border-radius: var(--vet-radius);
-  color: var(--vet-header-text);
-  text-decoration: none;
-  white-space: nowrap;
-  font-weight: 650;
-}
-.vet-nav a:hover { background: var(--vet-brand-hover); color: var(--vet-paper); }
-.vet-nav a[aria-current="page"] { background: var(--vet-accent); color: var(--vet-brand); }
 .vet-account { display: flex; align-items: center; gap: .55rem; }
 .vet-menu { position: relative; }
 .vet-header-button {
@@ -115,7 +84,6 @@
   :is(.manager-app, .owner-dashboard) .admission-notification-menu .vet-notices { position: fixed; top: 4rem; inset-inline: 1rem; width: auto; }
 }
 
-.vet-content { max-width: 110rem; min-width: 0; margin-inline: auto; padding: clamp(1.5rem, 2.5vw, 3rem) var(--vet-gutter) 1.3rem; }
 .vet-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-block-end: 1.65rem; }
 .vet-heading h1 { font-size: clamp(1.9rem, 2.2vw, 2.5rem); font-weight: 750; letter-spacing: -.035em; }
 .vet-heading p { margin-block-start: .5rem; color: var(--vet-muted); }
@@ -170,6 +138,7 @@
 .vet-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .vet-app .vet-button.vet-delete-button { color: var(--vet-danger); }
 .vet-badge { display: inline-flex; align-items: center; min-height: 1.7rem; padding: .16rem .55rem; border-radius: .35rem; background: var(--vet-tint); font-size: .72rem; font-weight: 650; white-space: nowrap; }
+.vet-badge[data-tone="neutral"] { color: var(--vet-muted); background: var(--vet-tint); }
 .vet-badge[data-tone="ready"] { color: var(--vet-success); background: var(--vet-success-bg); }
 .vet-badge[data-tone="watch"] { color: var(--vet-warning); background: var(--vet-warning-bg); }
 .vet-badge[data-tone="injured"] { color: var(--vet-danger); background: var(--vet-danger-bg); }
@@ -182,25 +151,53 @@
 .vet-dialog form { display: grid; gap: .85rem; }
 .vet-dialog form .vet-actions { justify-content: flex-end; }
 .vet-message { padding: .65rem .8rem; border-radius: .4rem; background: var(--vet-success-bg); color: var(--vet-success); }
-.vet-content > .vet-message { margin-block-end: 1rem; }
 .vet-message.vet-error { background: var(--vet-danger-bg); color: var(--vet-danger); }
 
-@media (max-width: 62rem) {
-  .vet-topbar-inner { grid-template-columns: minmax(0, 1fr) auto; gap: .4rem 1rem; padding-block: .55rem; }
-  .vet-nav { grid-row: 2; grid-column: 1 / -1; flex-wrap: wrap; }
-}
-
-@media (max-width: 38rem) {
-  .vet-brand { font-size: 1.5rem; }
+@media (max-width: 44rem) {
   .vet-profile-text { display: none; }
-  .vet-menu:first-child { position: static; }
-  .vet-notices { inset-inline: var(--vet-gutter); top: calc(100% + .35rem); width: auto; }
-  .vet-nav a { font-size: .76rem; }
+}
+@media (max-width: 38rem) {
+  .vet-account .vet-menu:first-child { position: static; }
+  .vet-account .vet-notices { position: fixed; top: 3.85rem; inset-inline: var(--dashboard-gutter); width: auto; }
   .vet-heading { flex-wrap: wrap; }
-  .vet-app :is(.vet-button, .vet-header-button) { min-height: 2.75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .vet-button { transition: none; }
   .vet-button:active:not(:disabled) { transform: none; }
 }
+
+.dashboard-shell.vet-app {
+  --vet-bg: var(--dashboard-bg);
+  --vet-paper: var(--dashboard-card);
+  --vet-ink: var(--dashboard-ink);
+  --vet-muted: var(--dashboard-muted);
+  --vet-line: var(--dashboard-line);
+  --vet-brand: var(--dashboard-brand);
+  --vet-brand-hover: var(--color-bay-dark);
+  --vet-tint: var(--dashboard-wash);
+  --vet-subtle: var(--dashboard-bg);
+  --vet-focus: var(--dashboard-focus);
+  --vet-radius: var(--dashboard-radius);
+}
+.vet-account { flex: none; }
+.vet-account .vet-bell { color: var(--vet-brand) !important; }
+.vet-account .vet-header-button:is(:hover,[aria-expanded='true']) { background: var(--vet-tint); }
+.vet-profile-text { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+.vet-account .vet-notices { max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain; }
+.vet-profile-popover { overflow-wrap: anywhere; }
+.vet-app :is(.vet-button, .vet-header-button) { min-height: 2.75rem; }
+
+.vet-app .training-workspace {
+  --training-ink: var(--vet-ink);
+  --training-muted: var(--vet-muted);
+  --training-line: var(--vet-line);
+  --training-paper: var(--vet-paper);
+  --training-brand: var(--vet-brand);
+  --training-green: var(--vet-focus);
+}
+.vet-app .training-button { min-height: 2.75rem; }
+.vet-app .training-button:hover { background: var(--vet-tint); }
+.vet-app .training-button-primary:hover { background: var(--vet-brand-hover); }
+.vet-app .training-nav button[aria-current] { border-bottom-color: var(--vet-brand); }
+.vet-app .training-workspace :focus-visible { outline-color: var(--vet-focus); }

@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react'
 import { decideAdmissionExam, getAdmission, getAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
 import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabels, listHorseDocuments } from '../../../../api/horseService.js'
-import { VetDialog, VetPagination } from '../../../components/ui/VetControls.jsx'
+import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import { HorseDocumentLink } from '../../horse-owner/MyHorses/HorseRecords.jsx'
+import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
+import { medicalPaths } from '../../../routes/workspaceRoutes.js'
+import { formatExamDay, getExamStatus } from './examStatus.js'
 import './AdmissionExams.css'
 
 const feeFormat = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
 const weightFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
-
-function formatDay(value) {
-  return value ? value.slice(0, 10).split('-').reverse().join('/') : 'Chưa có ngày hẹn'
-}
 
 function decisionLabel(value) {
   if (value == null) return 'Chờ kết luận'
@@ -63,7 +62,7 @@ function ExamResult({ busy, exam, canDecide, onDecide }) {
     <section className="vet-admission-section" aria-label="Kết quả khám">
       <h3>Kết quả khám</h3>
       <dl className="vet-admission-facts">
-        <div><dt>Bác sĩ thú y</dt><dd>{exam.vetName} · {formatDay(exam.examDate)}</dd></div>
+        <div><dt>Bác sĩ thú y</dt><dd>{exam.vetName} · {formatExamDay(exam.examDate)}</dd></div>
         <div><dt>Triệu chứng</dt><dd>{exam.symptoms || 'Chưa ghi nhận'}</dd></div>
         <div><dt>Chẩn đoán</dt><dd>{exam.diagnosis}</dd></div>
         <div><dt>Tình trạng sức khỏe</dt><dd>{healthLabels[exam.healthStatus] || 'Chưa cập nhật'}</dd></div>
@@ -130,7 +129,7 @@ function AdmissionHistory({ medicalHistory, previousRaces }) {
         <ul className="vet-admission-races">
           {previousRaces.map((race) => {
             const details = [
-              race.raceDate && formatDay(race.raceDate),
+              race.raceDate && formatExamDay(race.raceDate),
               race.racecourse,
               race.distanceM != null && `${weightFormat.format(race.distanceM)} m`,
               race.finishPosition != null && `Hạng ${race.finishPosition}`,
@@ -210,7 +209,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
           <dl className="vet-admission-facts">
             <div><dt>Mã ngựa</dt><dd>{detail.horse?.code || 'Chưa cấp mã'}</dd></div>
             <div><dt>Chủ ngựa</dt><dd>{detail.owner?.fullName || 'Chưa cập nhật'}</dd></div>
-            <div><dt>Ngày hẹn</dt><dd>{formatDay(detail.arrivalDate)}</dd></div>
+            <div><dt>Ngày hẹn</dt><dd>{formatExamDay(detail.arrivalDate)}</dd></div>
             <div><dt>Giấy tờ gốc</dt><dd>{detail.papersChecked ? 'Đã đối chiếu' : 'Chờ đối chiếu'}</dd></div>
             {detail.horse?.weightKg != null && <div><dt>Cân nặng</dt><dd>{weightFormat.format(detail.horse.weightKg)} kg</dd></div>}
           </dl>
@@ -263,11 +262,10 @@ export default function AdmissionExams({ session, admissionId }) {
     setRefresh((count) => count + 1)
   }
 
-  return <>
-    <div className="vet-heading">
-      <div><h1>Khám nhập chuồng</h1><p>Xem lịch hẹn, giấy tờ và kết quả khám nhập chuồng.</p></div>
-      <button className="vet-button" type="button" onClick={refreshQueue} disabled={!current}>Tải lại</button>
-    </div>
+  return <div className="dashboard-overview vet-admissions-page">
+    <DashboardHeading title="Khám nhập chuồng" description="Mở hồ sơ để xem lịch hẹn, đối chiếu giấy tờ và lưu kết quả khám.">
+      <button className="vet-button" type="button" onClick={refreshQueue} disabled={!current}>Tải lại danh sách</button>
+    </DashboardHeading>
     <section className="vet-panel" aria-labelledby="vet-exam-queue-title" aria-busy={!current}>
       <header className="vet-panel-header">
         <h2 id="vet-exam-queue-title">Danh sách chờ xử lý</h2>
@@ -277,14 +275,19 @@ export default function AdmissionExams({ session, admissionId }) {
       {current?.error && <div className="vet-empty"><p className="vet-message vet-error" role="alert">{current.error}</p></div>}
       {current?.queue?.items.length === 0 && <p className="vet-empty" role="status">Hiện chưa có hồ sơ chờ khám hoặc chờ kết luận.</p>}
       {current?.queue?.items.length > 0 && <ul className="vet-admission-queue">
-        {current.queue.items.map((entry) => (
-          <li key={entry.id}>
-            <div><strong>{entry.horse?.name || `Hồ sơ #${entry.id}`}</strong><small>{entry.horse?.code || 'Chưa cấp mã'}</small></div>
-            <div><small>Chủ ngựa</small>{entry.owner?.fullName || 'Chưa cập nhật'}</div>
-            <div><small>Ngày hẹn</small>{formatDay(entry.arrivalDate)}</div>
-            <button className="vet-button" type="button" onClick={() => setSelection(entry)} aria-label={`Mở hồ sơ ${entry.horse?.name || `#${entry.id}`}`}>Mở hồ sơ</button>
+        {current.queue.items.map((entry) => {
+          const status = getExamStatus(entry)
+          return <li key={entry.id}>
+            <div className="vet-queue-horse">
+              <span className="vet-queue-horse-icon"><VetIcon name="horse" /></span>
+              <div><strong>{entry.horse?.name || `Hồ sơ #${entry.id}`}</strong><small>{entry.horse?.code || 'Chưa cấp mã'}</small></div>
+            </div>
+            <div className="vet-queue-person"><small>Chủ ngựa</small>{entry.owner?.fullName || 'Chưa cập nhật'}</div>
+            <div className="vet-queue-date"><small>Ngày hẹn</small>{formatExamDay(entry.arrivalDate)}</div>
+            <span className="vet-badge" data-tone={status.tone}>{status.label}</span>
+            <button className="vet-button" type="button" onClick={() => setSelection(entry)} aria-label={`Mở hồ sơ ${entry.horse?.name || `#${entry.id}`}`}>Mở hồ sơ <VetIcon name="chevronRight" /></button>
           </li>
-        ))}
+        })}
       </ul>}
       {current?.queue?.totalPages > 1 && <VetPagination
         label="Phân trang danh sách chờ khám"
@@ -294,8 +297,8 @@ export default function AdmissionExams({ session, admissionId }) {
       />}
     </section>
     {selection && <AdmissionExamDialog entry={selection} token={token} onSaved={refreshQueue} onClose={() => {
-      if (admissionId != null) window.location.replace('/medical')
+      if (admissionId != null) window.location.replace(medicalPaths.admissions)
       else setSelection(null)
     }} />}
-  </>
+  </div>
 }

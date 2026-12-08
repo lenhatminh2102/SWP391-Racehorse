@@ -161,7 +161,7 @@ export default function App() {
     if (!user) return <Redirect to={`/login?${new URLSearchParams({ next: path + window.location.search })}`} />
     if (user.role !== admissionRoute.role) return <Redirect to={getLoginDestination(user.role) || '/'} />
     return user.role === 'VETERINARIAN'
-      ? <VetLayout key={path} user={user} session={session} admissionId={admissionRoute.id} />
+      ? <VetLayout key={path} page="admissions" user={user} session={session} admissionId={admissionRoute.id} />
       : <AdmissionHorseRoute key={path} id={admissionRoute.id} user={user} session={session} />
   }
 
@@ -181,7 +181,10 @@ export default function App() {
       return <Redirect to={`/login?${query}`} />
     }
     if (user.role !== 'VETERINARIAN') return <Redirect to="/" />
-    return path === medicalPaths.dashboard ? <VetLayout user={user} session={session} /> : <Redirect to={medicalPaths.dashboard} />
+    const page = Object.keys(medicalPaths).find((key) => medicalPaths[key] === path)
+    return ['dashboard', 'admissions', 'training'].includes(page)
+      ? <VetLayout key={page} page={page} user={user} session={session} />
+      : <Redirect to={medicalPaths.dashboard} />
   }
 
   const managerPage = managerPages[path]

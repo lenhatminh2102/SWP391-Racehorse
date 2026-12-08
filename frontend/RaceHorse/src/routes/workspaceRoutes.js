@@ -1,5 +1,7 @@
 export const medicalPaths = {
   dashboard: '/medical',
+  admissions: '/medical/admissions',
+  training: '/medical/training',
   health: '/medical/health',
   care: '/medical/care',
   prescriptions: '/medical/prescriptions',
