@@ -89,6 +89,24 @@
 .mgr-horse-row { cursor: pointer; }
 .mgr-horse-row:hover, .mgr-horse-row:focus-within { background: #f5eee8; }
 .mgr-horse-row-actions .mgr-small-button { min-height: 44px; text-decoration: none; }
+.mgr-horse-row-actions button:disabled { color: var(--manager-muted); background: #f5eee8; }
+.mgr-registration-dialog {
+  width: min(26rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--manager-line);
+  border-radius: 10px;
+  background: var(--manager-paper);
+  color: var(--manager-ink);
+  overflow-y: auto;
+}
+body:has(.mgr-registration-dialog[open]) { overflow: hidden; }
+.mgr-registration-dialog::backdrop { background: rgb(42 29 22 / 45%); }
+.mgr-registration-dialog .mgr-panel-heading { min-height: auto; padding-block: 12px; overflow-wrap: anywhere; }
+.mgr-registration-dialog .mgr-panel-heading h2 { font-size: 16px; }
+.mgr-registration-dialog .mgr-panel-heading p { font-size: 12px; }
+.mgr-registration-dialog .mgr-fields { grid-template-columns: minmax(0, 1fr); }
+.mgr-registration-dialog :is(button, select) { min-height: 44px; }
 .mgr-horse-cell, .mgr-person-cell { display: inline-flex; align-items: center; gap: 8px; }
 .mgr-horse-cell i, .mgr-person-cell i { display: grid; width: 27px; aspect-ratio: 1; place-items: center; border-radius: 8px; background: #f1e8df; color: #735138; font-size: 9px; font-style: normal; font-weight: 800; }
 .mgr-person-cell i { border-radius: 50%; background: #eee8e2; }

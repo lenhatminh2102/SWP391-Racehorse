@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { changeAdmission, checkAdmissionPapers, getAdmission, getManagerHorseAdmission, listWaitingAdmissions } from '../../../api/admissionService.js'
 import { apiAssetUrl } from '../../../api/apiClient.js'
 import {
@@ -27,6 +27,8 @@ const reviewActions = {
 
 const arrivalActions = ['schedule', 'reschedule', 'refer-to-vet']
 const reservedStallOption = 'reserved'
+const registrationDecisions = { admit: 'Đã duyệt', reject: 'Bị từ chối' }
+const statusUnavailable = 'Chỉ hồ sơ đang được xử lý mới có thao tác chỉnh sửa trạng thái.'
 
 function dateLabel(date) {
   return date ? date.split('-').reverse().join('/') : '—'
@@ -36,24 +38,36 @@ function loadAdmission({ id, token, signal }) {
   return getAdmission(id, { token, signal })
 }
 
-function HorseReview({ token, horse, admissionId, onSaved }) {
+function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
+  const registrationOnly = Boolean(onClose)
+  const statusDialog = useRef(null)
+  const titleId = useId()
   const [action, setAction] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const review = useApiQuery(admissionId == null ? getManagerHorseAdmission : loadAdmission, token, { id: admissionId ?? horse.id })
-  const canReserveStall = action === 'schedule' || action === 'refer-to-vet'
-  const stalls = useApiQuery(listHorseStalls, token, { enabled: canReserveStall || action === 'admit' })
-  const workload = useApiQuery(listStaffWorkload, token, { enabled: action === 'admit' })
   const dossier = review.data
   const reservedStall = dossier?.reservedStall
+  const canReserveStall = action === 'schedule' || action === 'refer-to-vet'
+  const usesReservedStall = registrationOnly && Boolean(reservedStall)
+  const needsStallOptions = canReserveStall || (action === 'admit' && !usesReservedStall)
+  const stalls = useApiQuery(listHorseStalls, token, { enabled: needsStallOptions })
+  const workload = useApiQuery(listStaffWorkload, token, { enabled: action === 'admit' && !registrationOnly })
   const availableStalls = stalls.data ?? []
   const canChooseStall = reservedStall != null || availableStalls.length > 0
   const today = getOwnerToday()
   const arrived = dossier?.arrivalDate && dossier.arrivalDate <= today
   const selectsArrivalDate = arrivalActions.includes(action)
   const actions = []
+
+  useEffect(() => {
+    const dialog = statusDialog.current
+    if (!dialog) return
+    dialog.showModal()
+    return () => dialog.close()
+  }, [registrationOnly])
   if (!review.loading && !review.error) {
-    if (!dossier && !horse.external) actions.push('refer-to-vet', 'reject')
+    if (!dossier && horse.registrationStatus === 'SUBMITTED' && !horse.external) actions.push('refer-to-vet', 'reject')
     if (dossier?.status === 'SUBMITTED') actions.push('schedule', 'wait', 'return', 'reject', 'cancel')
     if (dossier?.status === 'WAITING_STALL') actions.push('schedule', 'reject', 'cancel')
     if (dossier?.status === 'SCHEDULED') {
@@ -64,15 +78,17 @@ function HorseReview({ token, horse, admissionId, onSaved }) {
     }
   }
 
+  const availableActions = registrationOnly ? actions.filter((value) => Object.hasOwn(registrationDecisions, value)) : actions
+
   async function submit(event) {
     event.preventDefault()
-    if (pending || !actions.includes(action)) return
+    if (pending || !availableActions.includes(action)) return
     const fields = new FormData(event.currentTarget)
     let body
     if (action === 'papers-check') {
       body = { papersMatch: true, scannedMicrochipId: fields.get('scannedMicrochipId') || null }
     } else if (action === 'admit') {
-      const selection = fields.get('stallId')
+      const selection = usesReservedStall ? reservedStallOption : fields.get('stallId')
       if (!canChooseStall || !selection) {
         setError('Vui lòng chọn ô chuồng.')
         return
@@ -109,8 +125,10 @@ function HorseReview({ token, horse, admissionId, onSaved }) {
         ? 'Hồ sơ đang trong hàng chờ nhập chuồng.'
         : reviewActions[action][1]
       const messages = result?.warnings || []
-      setAction('')
-      review.reload()
+      if (!registrationOnly) {
+        setAction('')
+        review.reload()
+      }
       onSaved([message, ...messages].join(' '))
     } catch (requestError) {
       setError(requestError.message)
@@ -119,15 +137,25 @@ function HorseReview({ token, horse, admissionId, onSaved }) {
     }
   }
 
-  return (
-    <Panel title="Xét duyệt hồ sơ">
+  const content = (
+    <>
       <QueryFeedback query={review} loadingLabel="Đang tải thông tin xét duyệt…" />
       <div className="mgr-live-content">
-        {!review.loading && !review.error && !dossier && <p>Hồ sơ ngựa này chưa có mã nhập chuồng. Chọn ngày ngựa đến để chuyển thú y.</p>}
-        {dossier && (
+        {!dossier && availableActions.includes('refer-to-vet') && <p>Hồ sơ ngựa này chưa có mã nhập chuồng. Chọn ngày ngựa đến để chuyển thú y.</p>}
+        {registrationOnly && (
+          <dl className="mgr-details">
+            <div><dt>Trạng thái hiện tại</dt><dd>{horseRegistrationStatuses[horse.registrationStatus] || 'Chưa cập nhật'}</dd></div>
+          </dl>
+        )}
+        {registrationOnly && !review.loading && !review.error && (
+          availableActions.length === 0 ? <p>{statusUnavailable}</p>
+            : !availableActions.includes('admit') && <p>Quản lý có thể duyệt từ ngày hẹn, sau khi đối chiếu giấy tờ và có kết luận đủ điều kiện của bác sĩ.</p>
+        )}
+        {!registrationOnly && dossier && (
           <dl className="mgr-details">
             <div><dt>Chủ ngựa</dt><dd>{dossier.owner?.fullName || '—'}</dd></div>
             <div><dt>Trạng thái nhập chuồng</dt><dd>{dossier.statusLabel}</dd></div>
+            {dossier.status === 'RETURNED' && dossier.returnReason && <div><dt>Lý do trả lại</dt><dd>{dossier.returnReason}</dd></div>}
             {dossier.queue && <div><dt>Hàng chờ</dt><dd>Vị trí {dossier.queue.position} · {dossier.queue.reasonLabel}</dd></div>}
             <div><dt>Ngày hẹn</dt><dd>{dateLabel(dossier.arrivalDate)}</dd></div>
             {reservedStall && <div><dt>Ô chuồng đã giữ</dt><dd>{reservedStall.code}</dd></div>}
@@ -137,10 +165,12 @@ function HorseReview({ token, horse, admissionId, onSaved }) {
         )}
         {!action && (
           <div className="mgr-list-tools">
-            {actions.map((value) => (
-              <button className="mgr-secondary-button" type="button" key={value} onClick={() => { setError(''); setAction(value) }}>{reviewActions[value][0]}</button>
+            {availableActions.map((value) => (
+              <button className="mgr-secondary-button" type="button" key={value} onClick={() => { setError(''); setAction(value) }}>
+                {registrationOnly ? registrationDecisions[value] : reviewActions[value][0]}
+              </button>
             ))}
-            {dossier && <button className="mgr-secondary-button" type="button" onClick={review.reload}>Làm mới kết quả</button>}
+            {!registrationOnly && dossier && <button className="mgr-secondary-button" type="button" onClick={review.reload}>Làm mới kết quả</button>}
           </div>
         )}
         {!action && error && <p className="mgr-form-error" role="alert">{error}</p>}
@@ -152,7 +182,8 @@ function HorseReview({ token, horse, admissionId, onSaved }) {
                 <label>Mã microchip đã quét<input name="scannedMicrochipId" inputMode="numeric" pattern="[0-9]{15}" title="Gồm 15 chữ số" disabled={!horse.microchipId} /></label>
               </>
             )}
-            {(action === 'admit' || canReserveStall) && (
+            {action === 'admit' && usesReservedStall && <p>Sử dụng ô chuồng đã giữ · {reservedStall.code}</p>}
+            {needsStallOptions && (
               <>
                 <QueryFeedback query={stalls} loadingLabel="Đang tải danh sách ô chuồng trống…" />
                 {stalls.data?.length === 0 && !reservedStall && (
@@ -167,7 +198,7 @@ function HorseReview({ token, horse, admissionId, onSaved }) {
                     {availableStalls.map((stall) => <option key={stall.id} value={stall.id}>{[stall.code, stall.areaName, stall.groomName].filter(Boolean).join(' · ')}</option>)}
                   </select>
                 </label>
-                {action === 'admit' && <ResponsibleStaffFields query={workload} />}
+                {action === 'admit' && !registrationOnly && <ResponsibleStaffFields query={workload} />}
               </>
             )}
             {selectsArrivalDate && <>
@@ -178,13 +209,30 @@ function HorseReview({ token, horse, admissionId, onSaved }) {
             {['reject', 'return', 'cancel'].includes(action) && <label>Lý do<textarea name="reason" maxLength={500} required /></label>}
             {error && <p className="mgr-form-error" role="alert">{error}</p>}
             <div className="mgr-list-tools mgr-field-actions">
-              <button className="mgr-primary-button" type="submit" disabled={pending || (action === 'admit' && !canChooseStall)}>{pending ? 'Đang lưu…' : reviewActions[action][0]}</button>
+              <button className="mgr-primary-button" type="submit" disabled={pending || (action === 'admit' && !canChooseStall)}>
+                {pending ? 'Đang lưu…' : registrationOnly && action === 'admit' ? 'Xác nhận duyệt' : reviewActions[action][0]}
+              </button>
               <button className="mgr-secondary-button" type="button" disabled={pending} onClick={() => { setAction(''); setError('') }}>Hủy</button>
             </div>
           </form>
         )}
       </div>
-    </Panel>
+    </>
+  )
+
+  if (!registrationOnly) return <Panel title="Xét duyệt hồ sơ">{content}</Panel>
+
+  return (
+    <dialog ref={statusDialog} className="mgr-registration-dialog" aria-labelledby={titleId} onCancel={(event) => {
+      event.preventDefault()
+      if (!pending) onClose()
+    }}>
+      <header className="mgr-panel-heading">
+        <div><h2 id={titleId}>Chỉnh sửa trạng thái</h2><p>{horse.name} · {horse.code}</p></div>
+        <button type="button" className="mgr-secondary-button" onClick={onClose} disabled={pending}>Đóng</button>
+      </header>
+      {content}
+    </dialog>
   )
 }
 
@@ -273,10 +321,13 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
   const [healthFilter, setHealthFilter] = useState('all')
   const [registrationFilter, setRegistrationFilter] = useState('all')
   const [selectedId, setSelectedId] = useState(() => initialHorseId ?? horseIdFromUrl())
+  const [statusHorse, setStatusHorse] = useState(null)
+  const statusOpener = useRef(null)
+  const registrationFilterControl = useRef(null)
   const [creating, setCreating] = useState(false)
   const [showWaiting, setShowWaiting] = useState(false)
   const [message, setMessage] = useState('')
-  const horses = useApiQuery(listOwnerHorses, token)
+  const horses = useApiQuery(listOwnerHorses, token, { keepPreviousData: true })
   const waiting = useApiQuery(listWaitingAdmissions, token, { enabled: showWaiting && !selectedId && !creating })
   const term = search.trim().toLocaleLowerCase('vi')
   const filtered = horses.data?.filter((horse) => `${horse.name} ${horse.id}`.toLocaleLowerCase('vi').includes(term)
@@ -291,6 +342,7 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
     function restoreSelection() {
       setCreating(false)
       setMessage('')
+      setStatusHorse(null)
       setSelectedId(horseIdFromUrl())
     }
     window.addEventListener('popstate', restoreSelection)
@@ -309,6 +361,11 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
     setMessage('')
   }
 
+  function closeStatus(focusTarget = statusOpener.current) {
+    setStatusHorse(null)
+    requestAnimationFrame(() => focusTarget?.focus({ preventScroll: true }))
+  }
+
   function handleSaved(text) {
     setMessage(text)
     horses.reload()
@@ -321,6 +378,9 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
         <button type="button" className="mgr-secondary-button" aria-pressed={showWaiting} onClick={() => setShowWaiting(!showWaiting)}>Hàng chờ nhập chuồng</button>
         <button type="button" className="mgr-primary-button" onClick={() => { setMessage(''); setCreating(true) }}>Thêm hồ sơ ngựa</button>
       </div>} />
+      {statusHorse && <HorseReview key={statusHorse.id} token={token} horse={statusHorse}
+        onClose={() => closeStatus()}
+        onSaved={(text) => { closeStatus(registrationFilterControl.current); handleSaved(text) }} />}
       {message && <p className="mgr-live-message" role="status">{message}</p>}
       {creating ? (
         <ManagedHorseForm token={token} onClose={() => setCreating(false)} onSaved={(horse) => { setCreating(false); selectHorse(horse.id); handleSaved('Đã tạo hồ sơ ngựa.') }} />
@@ -351,7 +411,7 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
               <option value="all">Tất cả sức khỏe</option><option value="UNASSESSED">Chưa đánh giá</option>
               {Object.entries(horseHealthStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
-            <label>Hồ sơ<select aria-label="Lọc trạng thái hồ sơ" value={registrationFilter} onChange={(event) => { setRegistrationFilter(event.target.value); setPage(0) }}>
+            <label>Hồ sơ<select ref={registrationFilterControl} aria-label="Lọc trạng thái hồ sơ" value={registrationFilter} onChange={(event) => { setRegistrationFilter(event.target.value); setPage(0) }}>
               <option value="all">Tất cả hồ sơ</option>
               {Object.entries(horseRegistrationStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
@@ -361,25 +421,34 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
             <div className="mgr-table-wrap">
               <table className="mgr-table">
                 <thead><tr><th>MÃ NGỰA</th><th>NGỰA</th><th>CHỦ / CHUỒNG</th><th>SỨC KHỎE</th><th>ĐĂNG KÝ</th><th>THAO TÁC</th></tr></thead>
-                <tbody>{visible.map((horse) => (
-                  <tr key={horse.apiId} className="mgr-horse-row" onClick={(event) => {
-                    if (event.target.closest('a, button') || window.getSelection()?.type === 'Range') return
-                    selectHorse(horse.apiId)
-                  }}>
-                    <td><b>{horse.id}</b></td>
-                    <td><div className="mgr-horse-summary">{horse.photo && <img className="mgr-horse-thumb" src={apiAssetUrl(horse.photo)} alt={`Ảnh của ${horse.name}`} loading="lazy" />}<div><b>{horse.name}</b><small>{horse.breed} · {horse.age} · {horse.gender}</small></div></div></td>
-                    <td><span>{horse.ownerName ?? (horse.ownerId == null ? 'Chưa có chủ' : `Chủ #${horse.ownerId}`)}</span><small>{horse.stallCode ?? (horse.stallId == null ? 'Chưa xếp chuồng' : `Ô #${horse.stallId}`)}{horse.stableAreaName && ` · ${horse.stableAreaName}`}</small></td>
-                    <td><Status tone={horse.healthStatus === 'ELIGIBLE' ? 'green' : 'amber'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</Status>{horse.trainingLocked && <small>Đang khóa tập</small>}</td>
-                    <td>{horseRegistrationStatuses[horse.registrationStatus] || '—'}</td>
-                    <td><div className="mgr-list-tools mgr-horse-row-actions">
-                      <a className="mgr-small-button" href={`/manager/horses?horseId=${horse.apiId}`} aria-label={`Xem hồ sơ ${horse.name}`} onClick={(event) => {
-                        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-                        event.preventDefault()
-                        selectHorse(horse.apiId)
-                      }}>Xem hồ sơ</a>
-                    </div></td>
-                  </tr>
-                ))}</tbody>
+                <tbody>{visible.map((horse) => {
+                  const canChangeStatus = horse.registrationStatus === 'SUBMITTED'
+                  return (
+                    <tr key={horse.apiId} className="mgr-horse-row" onClick={(event) => {
+                      if (event.target.closest('a, button') || window.getSelection()?.type === 'Range') return
+                      selectHorse(horse.apiId)
+                    }}>
+                      <td><b>{horse.id}</b></td>
+                      <td><div className="mgr-horse-summary">{horse.photo && <img className="mgr-horse-thumb" src={apiAssetUrl(horse.photo)} alt={`Ảnh của ${horse.name}`} loading="lazy" />}<div><b>{horse.name}</b><small>{horse.breed} · {horse.age} · {horse.gender}</small></div></div></td>
+                      <td><span>{horse.ownerName ?? (horse.ownerId == null ? 'Chưa có chủ' : `Chủ #${horse.ownerId}`)}</span><small>{horse.stallCode ?? (horse.stallId == null ? 'Chưa xếp chuồng' : `Ô #${horse.stallId}`)}{horse.stableAreaName && ` · ${horse.stableAreaName}`}</small></td>
+                      <td><Status tone={horse.healthStatus === 'ELIGIBLE' ? 'green' : 'amber'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</Status>{horse.trainingLocked && <small>Đang khóa tập</small>}</td>
+                      <td>{horseRegistrationStatuses[horse.registrationStatus] || '—'}</td>
+                      <td><div className="mgr-list-tools mgr-horse-row-actions">
+                        <a className="mgr-small-button" href={`/manager/horses?horseId=${horse.apiId}`} aria-label={`Xem hồ sơ ${horse.name}`} onClick={(event) => {
+                          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+                          event.preventDefault()
+                          selectHorse(horse.apiId)
+                        }}>Xem hồ sơ</a>
+                        <button className="mgr-small-button" type="button" disabled={horses.loading || !canChangeStatus} title={canChangeStatus ? undefined : statusUnavailable}
+                          aria-haspopup="dialog" aria-label={`Chỉnh sửa trạng thái ${horse.name}`}
+                          onClick={(event) => {
+                            statusOpener.current = event.currentTarget
+                            setStatusHorse({ id: horse.apiId, code: horse.id, name: horse.name, registrationStatus: horse.registrationStatus })
+                          }}>Chỉnh sửa trạng thái</button>
+                      </div></td>
+                    </tr>
+                  )
+                })}</tbody>
               </table>
             </div>
           )}
