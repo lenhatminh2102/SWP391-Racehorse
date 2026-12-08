@@ -7,12 +7,8 @@
   --training-green: var(--owner-focus);
   gap: 1.5rem;
 }
-.owner-training :is(h1,h2,h3) { font: normal 1.5rem/1.16 Georgia, 'Times New Roman', serif; letter-spacing: -.035em; color: var(--training-brand); overflow-wrap: anywhere; }
-.owner-training .training-heading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
-.owner-training .training-heading h1 { font-size: clamp(2.65rem, 4.6vw, 4rem); }
-.owner-training .training-heading p { margin-top: .65rem; font-size: 1rem; color: var(--training-muted); }
-.owner-training .training-heading select { min-width: 12rem; }
-.owner-training .training-panel { border: 1px solid var(--training-line); border-radius: 4px; padding: clamp(1.25rem, 2.3vw, 2rem); gap: 1.4rem; }
+.owner-training :is(h1,h2,h3) { font: 600 1.5rem/1.3 var(--owner-display); letter-spacing: -.035em; color: var(--training-brand); overflow-wrap: anywhere; }
+.owner-training .training-panel { border: 1px solid var(--training-line); border-radius: var(--dashboard-radius); padding: clamp(1.25rem, 2.3vw, 2rem); gap: 1.4rem; }
 .owner-training .training-session-panel { padding: 0; gap: 0; }
 .owner-training .training-panel h2 { font-size: clamp(1.75rem, 2.7vw, 2.5rem); }
 .owner-training .training-nav { gap: 1.75rem; }

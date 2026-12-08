@@ -8,7 +8,7 @@ export const medicalPaths = {
 
 const workspacePaths = {
   CLUB_MANAGER: '/manager/dashboard',
-  HORSE_OWNER: '/owner/horses',
+  HORSE_OWNER: '/owner/dashboard',
   VETERINARIAN: medicalPaths.dashboard,
 }
 

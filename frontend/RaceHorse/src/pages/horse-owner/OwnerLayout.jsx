@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { getAccessToken } from '../../../api/authService.js'
 import { horseRegistrationStatuses } from '../../../api/horseService.js'
-import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
+import DashboardShell from '../../layouts/DashboardShell.jsx'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
 import './OwnerControls.css'
 import './OwnerLayout.css'
 
+const home = '/owner/dashboard'
 const navigation = [
-  { key: 'home', href: '/', label: 'Trang chủ' },
-  { key: 'horses', href: '/owner/horses', label: 'Ngựa của tôi' },
-  { key: 'health', href: '/owner/health', label: 'Sức khỏe' },
-  { key: 'training', href: '/owner/training', label: 'Huấn luyện' },
+  { key: 'overview', href: home, label: 'Tổng quan', icon: 'dashboard' },
+  { key: 'horses', href: '/owner/horses', label: 'Ngựa của tôi', icon: 'horse' },
+  { key: 'health', href: '/owner/health', label: 'Sức khỏe', icon: 'cross' },
+  { key: 'training', href: '/owner/training', label: 'Huấn luyện', icon: 'calendar' },
 ]
 
 export function HealthBadge({ tone, children }) {
@@ -26,7 +27,7 @@ export function RegistrationBadge({ status, admission }) {
   return <HealthBadge tone={registrationTone[status] || 'pending'}>{label}</HealthBadge>
 }
 
-function OwnerHeader({ user, page }) {
+function OwnerAccount({ user, page }) {
   const [noticesOpen, setNoticesOpen] = useState(false)
   const [token] = useState(getAccessToken)
   const actions = useRef(null)
@@ -58,26 +59,13 @@ function OwnerHeader({ user, page }) {
   }, [noticesOpen])
 
   return (
-    <header className="owner-site-header">
-      <div className="owner-masthead">
-        <a href="/" className="owner-wordmark" aria-label="HorseMaster, trang chủ">
-          <img src={horseMasterLogo} width="38" height="38" alt="" />
-          <span translate="no">HorseMaster</span>
-        </a>
-        <nav className="owner-site-nav" aria-label="Điều hướng chủ ngựa">
-          {navigation.map((item) => (
-            <a key={item.key} href={item.href} aria-current={page === item.key ? 'page' : undefined}>{item.label}</a>
-          ))}
-        </nav>
-        <div ref={actions} className="owner-account-actions">
-          {token && <AdmissionNotifications token={token} role={user.role} open={noticesOpen} toggle={() => setNoticesOpen((open) => !open)} />}
-          <a className="owner-account-trigger" href="/owner/profile" aria-label={`Hồ sơ cá nhân · ${name}`} aria-current={page === 'profile' ? 'page' : undefined}>
-            <span className="owner-monogram" aria-hidden="true">{initials}</span>
-            <span className="owner-account-name">{name}</span>
-          </a>
-        </div>
-      </div>
-    </header>
+    <div ref={actions} className="owner-account-actions">
+      {token && <AdmissionNotifications token={token} role={user.role} open={noticesOpen} toggle={() => setNoticesOpen((open) => !open)} />}
+      <a className="owner-account-trigger" href="/owner/profile" aria-label={`Hồ sơ cá nhân · ${name}`} aria-current={page === 'profile' ? 'page' : undefined}>
+        <span className="owner-monogram" aria-hidden="true">{initials}</span>
+        <span className="owner-account-name">{name}</span>
+      </a>
+    </div>
   )
 }
 
@@ -86,10 +74,9 @@ export default function OwnerLayout({ user, page, children }) {
   useEffect(() => { document.title = `${title} | HorseMaster` }, [title])
 
   return (
-    <div className="owner-dashboard owner-site">
-      <a className="owner-skip-link" href="#owner-main">Đến nội dung chính</a>
-      <OwnerHeader user={user} page={page} />
-      <main id="owner-main" className="owner-site-content" tabIndex={-1}>{children}</main>
-    </div>
+    <DashboardShell className="owner-dashboard owner-site" role="Chủ ngựa" home={home} navigation={navigation} page={page}
+      mainId="owner-main" actions={<OwnerAccount user={user} page={page} />}>
+      {children}
+    </DashboardShell>
   )
 }

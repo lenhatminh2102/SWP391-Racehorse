@@ -10,7 +10,7 @@ import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
 import OwnerLayout, { RegistrationBadge } from '../OwnerLayout.jsx'
-import rosterPhoto from '../../../assets/images/login-horse-profile.webp'
+import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import DraftDelete from './DraftDelete.jsx'
 import HorseDetails from './HorseDetails.jsx'
 import { PreviousRacesFields } from './PreviousRaces.jsx'
@@ -311,17 +311,11 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
 
   return (
     <OwnerLayout user={user} page="horses" horseCount={loading || listError ? undefined : horses.length}>
-      {detailId == null && <header className="owner-directory-cover" data-enter>
-        <div className="owner-directory-intro">
-          <h1>Ngựa của tôi</h1>
-          <p>Chọn một ngựa để xem hồ sơ, sức khỏe và những buổi tập gần đây.</p>
-          <div className="owner-horse-controls">
-            <button className="owner-primary-button" type="button" disabled={pendingEdit !== null} onClick={() => openHorseForm()}><span aria-hidden="true">+</span> Thêm ngựa</button>
-            <a className="owner-secondary-button" href="/owner/profile">Hồ sơ chủ ngựa</a>
-          </div>
-        </div>
-        <img src={rosterPhoto} alt="" className="owner-directory-photo" fetchPriority="high" />
-      </header>}
+      {detailId == null && <div className="owner-directory-heading">
+        <DashboardHeading title="Ngựa của tôi" description="Mở hồ sơ để xem tiến độ nhập chuồng, sức khỏe và huấn luyện của từng ngựa.">
+          <button className="owner-primary-button" type="button" disabled={pendingEdit !== null} onClick={() => openHorseForm()}><span aria-hidden="true">+</span> Thêm ngựa</button>
+        </DashboardHeading>
+      </div>}
 
       {notice && <p className="owner-inline-notice" role="status">{notice}</p>}
       {actionError && <p className="owner-form-error" role="alert">{actionError}</p>}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { logout } from '../../../../api/authService.js'
 import { getOwnerProfile, updateOwnerProfile } from '../../../../api/ownerService.js'
+import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import OwnerLayout from '../OwnerLayout.jsx'
 import './OwnerProfile.css'
 
@@ -96,7 +97,7 @@ export default function OwnerProfile({ user }) {
   return (
     <OwnerLayout user={user} page="profile">
       <div className="owner-profile-page">
-        <div className="owner-page-heading"><h1>Hồ sơ cá nhân</h1></div>
+        <DashboardHeading title="Hồ sơ cá nhân" />
         <section className="owner-section owner-profile-panel owner-profile-account" aria-labelledby="owner-account-name">
           <header className="owner-profile-account-heading">
             <div className="owner-profile-identity">

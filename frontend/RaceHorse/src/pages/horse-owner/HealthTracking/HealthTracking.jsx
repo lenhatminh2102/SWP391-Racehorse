@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { horseHealthStatuses } from '../../../../api/horseService.js'
+import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
 import HorsePortrait from '../HorsePortrait.jsx'
@@ -25,18 +26,13 @@ export default function HealthTracking({ user, session }) {
   return (
     <OwnerLayout user={user} page="health" horseCount={loading || error ? undefined : horses.length}>
       <div className="owner-care-page">
-        <header className="owner-care-heading">
-          <div>
-            <h1>Sức khỏe đàn ngựa</h1>
-            <p>Tình trạng hiện tại, cân nặng và các lần khám được ghi trong hồ sơ thú y.</p>
-          </div>
-          {horse && <label className="owner-care-picker">
+        <DashboardHeading title="Sức khỏe đàn ngựa" description="Xem tình trạng hiện tại, cân nặng và lịch sử khám của từng ngựa."
+          controls={horse && <label className="owner-care-picker">
             Chọn ngựa
             <select name="horseId" value={horse.apiId} onChange={selectHorse}>
               {horses.map((item) => <option key={item.apiId} value={item.apiId}>{item.name} · {item.id}</option>)}
             </select>
-          </label>}
-        </header>
+          </label>} />
         {loading && <p className="owner-care-message" role="status">Đang tải thông tin sức khỏe…</p>}
         {!loading && error && <div className="owner-care-message"><p role="alert">{error}</p>
           <button className="owner-secondary-button" type="button" onClick={() => refresh().catch(() => {})}>Thử lại</button>

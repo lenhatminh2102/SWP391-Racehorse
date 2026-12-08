@@ -4,6 +4,7 @@ import { listOwnerHorses } from '../../../api/ownerService.js'
 import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listThresholdAlerts } from '../../../api/trainingService.js'
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
+import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import TrainingPlans from './TrainingPlans.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
 import './TrainingWorkspace.css'
@@ -198,7 +199,11 @@ export default function TrainingWorkspace({ user, token }) {
   const { tabs, title } = roleViews[role]
   const owner = role === 'HORSE_OWNER'
   const ownerHorses = useApiQuery(listOwnerHorses, token, { enabled: owner })
-  const [view, setView] = useState(() => owner && new URLSearchParams(window.location.search).get('view') === 'fitness' ? 'fitness' : tabs[0][0])
+  const [view, setView] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('view')
+    if (owner || role === 'VETERINARIAN') return tabs.find(([key]) => key === requested)?.[0] ?? tabs[0][0]
+    return tabs[0][0]
+  })
   const [sessionBackView, setSessionBackView] = useState(tabs[0][0])
   const [fitnessBackView, setFitnessBackView] = useState(tabs[0][0])
   const [sessionId, setSessionId] = useState(null)
@@ -263,17 +268,16 @@ export default function TrainingWorkspace({ user, token }) {
 
   return (
     <div className={owner ? 'training-workspace owner-training' : 'training-workspace'}>
-      <header className="training-heading">
-        <div>
-          <h1>{title}</h1>
-          {owner && <p>Giáo án, lịch tập và kết quả huấn luyện của từng ngựa.</p>}
-        </div>
-        {owner && horse && <label className="training-field">Chọn ngựa
-          <select name="horse" value={horse.apiId} onChange={chooseOwnerHorse}>
-            {ownerHorses.data.map((item) => <option key={item.apiId} value={item.apiId}>{item.name} · {item.id}</option>)}
-          </select>
-        </label>}
-      </header>
+      {owner || role === 'VETERINARIAN' ? (
+        <DashboardHeading title={title} description={owner
+          ? 'Giáo án, lịch tập và kết quả huấn luyện của từng ngựa.'
+          : 'Xem các buổi tập và xử lý cảnh báo sức khỏe phát sinh sau buổi tập.'}
+          controls={owner && horse && <label className="training-field">Chọn ngựa
+            <select name="horse" value={horse.apiId} onChange={chooseOwnerHorse}>
+              {ownerHorses.data.map((item) => <option key={item.apiId} value={item.apiId}>{item.name} · {item.id}</option>)}
+            </select>
+          </label>} />
+      ) : <header className="training-heading"><h1>{title}</h1></header>}
       {owner && <QueryNotice query={ownerHorses} text="Đang tải danh sách ngựa…" />}
       {owner && ownerHorses.data?.length > 0 && !horse && <section className="training-panel">
         <h2>Không tìm thấy ngựa trong danh sách của bạn</h2>
