@@ -54,6 +54,10 @@ export function getHorseMedicalHistory({ id, token, signal, page = 0, weightsOnl
   return apiRequest(`/api/horses/${id}/medical-history?page=${page}&size=10&weightsOnly=${weightsOnly}`, { token, signal })
 }
 
+export function getHorseRaceHistory({ id, token, signal }) {
+  return apiRequest(`/api/horses/${id}/race-history`, { token, signal })
+}
+
 export function saveManagedHorse({ id, token, body }) {
   const path = id == null ? '/api/horses' : `/api/horses/${id}`
   return apiRequest(path, { token, method: id == null ? 'POST' : 'PUT', body })

@@ -1,9 +1,9 @@
 import { calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
-import { getHorse } from './horseService.js'
-import { changeAdmission, getOwnerHorseAdmission } from './admissionService.js'
+import { getHorse, getHorseReview } from './horseService.js'
+import { changeAdmission } from './admissionService.js'
 import { getAccessToken } from './authService.js'
 import { apiRequest } from './httpClient.js'
-import { canEditOwnerHorse, toSaveHorseRequest } from './horseForm.js'
+import { canAmendOwnerHorse, toSaveHorseRequest } from './horseForm.js'
 
 export { toSaveHorseRequest } from './horseForm.js'
 
@@ -72,8 +72,7 @@ export function mapOwnerHorse(horse) {
   }
 }
 
-export async function listOwnerHorses() {
-  const token = getAccessToken()
+export async function listOwnerHorses({ token = getAccessToken(), signal, registrationStatus } = {}) {
   if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
 
   const all = []
@@ -81,7 +80,8 @@ export async function listOwnerHorses() {
   let totalPages = 1
   while (page < totalPages && page < 100) {
     const query = new URLSearchParams({ page: String(page), size: '50' })
-    const response = await apiRequest(`/api/horses?${query}`, { token })
+    if (registrationStatus) query.set('registrationStatus', registrationStatus)
+    const response = await apiRequest(`/api/horses?${query}`, { token, signal })
     const items = Array.isArray(response) ? response : response?.items || []
     all.push(...items)
     totalPages = Number.isFinite(response?.totalPages) ? response.totalPages : 1
@@ -123,9 +123,9 @@ export async function uploadOwnerHorsePhoto(id, file) {
   return apiRequest(`/api/horses/${id}/photo`, { method: 'PUT', token, body })
 }
 
-export async function getOwnerDraft(id, token, user) {
-  const [horse, admission] = await Promise.all([getHorse({ id, token }), getOwnerHorseAdmission({ id, token })])
-  if (!canEditOwnerHorse(horse, user, admission)) throw new Error('Chỉ có thể thay đổi hồ sơ đang ở trạng thái Bản nháp.')
+export async function getEditableOwnerHorse(id, token, user) {
+  const [horse, admission] = await Promise.all([getHorse({ id, token }), getHorseReview({ id, token })])
+  if (!canAmendOwnerHorse(horse, user, admission)) throw new Error('Chỉ có thể sửa hồ sơ bản nháp, bị trả lại hoặc bị từ chối.')
   return { horse, admission }
 }
 

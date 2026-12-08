@@ -1,4 +1,6 @@
 import { previousRaceLimit } from '../../../../api/horseForm.js'
+import { getHorseRaceHistory } from '../../../../api/horseService.js'
+import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../horseDates.js'
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' })
@@ -62,27 +64,37 @@ export function PreviousRacesFields({ races, onChange, disabled }) {
   )
 }
 
-export function PreviousRacesHistory({ races }) {
+export function HorseRaceHistory({ id, token }) {
+  const history = useApiQuery(getHorseRaceHistory, token, { id })
+  const races = history.data?.races ?? []
   return (
     <section className="owner-previous-races" aria-labelledby="owner-races-history-title">
-      <h3 id="owner-races-history-title">Thành tích thi đấu trước đây</h3>
-      {races?.length ? (
+      <h3 id="owner-races-history-title">Thành tích thi đấu</h3>
+      {history.loading && <p role="status">Đang tải thành tích thi đấu…</p>}
+      {history.error && <div role="alert">
+        <p>{history.error.message}</p>
+        <button type="button" className="owner-secondary-button" onClick={history.reload}>Thử lại</button>
+      </div>}
+      {races.length > 0 && (
         <ul className="owner-race-history">
-          {races.map((race) => {
+          {races.map((race, index) => {
             const details = [
+              race.source === 'CENTER' ? 'Thi đấu tại trung tâm' : 'Trước khi nhập chuồng',
               race.raceDate && dateFormat.format(new Date(`${race.raceDate}T00:00:00Z`)),
-              race.racecourse,
+              race.location,
               race.distanceM != null && `${numberFormat.format(race.distanceM)} m`,
-              race.finishPosition != null && `Hạng ${race.finishPosition}`,
+              race.notFinished ? 'Không hoàn thành' : race.finishPosition != null && `Hạng ${race.finishPosition}`,
+              race.finishTime && `Thời gian ${race.finishTime}`,
               race.prizeAmount != null && `Tiền thưởng ${moneyFormat.format(race.prizeAmount)}`,
             ].filter(Boolean)
-            return <li key={race.id}>
+            return <li key={race.entryId == null ? `previous-${index}` : `entry-${race.entryId}`}>
               <strong>{race.raceName}</strong>
-              {details.length > 0 && <p>{details.join(' · ')}</p>}
+              <p>{details.join(' · ')}</p>
             </li>
           })}
         </ul>
-      ) : <p>Chưa khai báo thành tích thi đấu.</p>}
+      )}
+      {history.data && races.length === 0 && <p>Chưa ghi nhận thành tích thi đấu.</p>}
     </section>
   )
 }

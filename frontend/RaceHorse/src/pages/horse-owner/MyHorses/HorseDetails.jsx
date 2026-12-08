@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { changeAdmission, getAdmission, getOwnerHorseAdmission } from '../../../../api/admissionService.js'
-import { canEditOwnerHorse } from '../../../../api/horseForm.js'
+import { getAdmission } from '../../../../api/admissionService.js'
+import { canDeleteOwnerHorse, canAmendOwnerHorse } from '../../../../api/horseForm.js'
 import {
-  getHorse, horseBreeds, horseHealthStatuses, horseLifeStatuses,
+  getHorse, getHorseReview, horseBreeds, horseHealthStatuses, horseLifeStatuses,
   horseSexes,
 } from '../../../../api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import HorsePortrait from '../HorsePortrait.jsx'
 import { HealthBadge, RegistrationBadge } from '../OwnerLayout.jsx'
-import { mapOwnerHorse } from '../../../../api/ownerService.js'
 import DraftDelete from './DraftDelete.jsx'
 import { HorseRegistration } from './HorseRegistration.jsx'
 import { HorseMedicalHistory, HorseDocumentLink } from './HorseRecords.jsx'
-import { PreviousRacesHistory } from './PreviousRaces.jsx'
+import { HorseRaceHistory } from './PreviousRaces.jsx'
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' })
 const numberFormat = new Intl.NumberFormat('vi-VN')
 const healthTones = { ELIGIBLE: 'ready', MONITORING: 'watch', INJURED: 'danger', QUARANTINE: 'danger' }
 const admissionTones = { ADMITTED: 'ready', SCHEDULED: 'watch', WAITING_STALL: 'watch', RETURNED: 'watch', REJECTED: 'danger', CANCELLED: 'danger' }
-const cancellable = ['DRAFT', 'SUBMITTED', 'RETURNED', 'WAITING_STALL', 'SCHEDULED']
 
 function dateLabel(value) {
   if (!value) return null
@@ -52,7 +50,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
     window.scrollTo(0, 0)
   }, [id])
   const detail = useApiQuery(getHorse, token, { id })
-  const review = useApiQuery(admissionId == null ? getOwnerHorseAdmission : getAdmissionById, token, {
+  const review = useApiQuery(admissionId == null ? getHorseReview : getAdmissionById, token, {
     id: admissionId ?? id,
   })
   const horse = detail.data
@@ -60,27 +58,15 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
     if (horse && documentsOpen && focusSubmission) documentsHeading.current?.focus()
   }, [horse, documentsOpen, focusSubmission])
   const dossier = review.data
-  const editable = admissionId == null && !review.loading && !review.error && canEditOwnerHorse(horse, user, dossier)
-  const [confirmCancel, setConfirmCancel] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [feedback, setFeedback] = useState(null)
-  async function updateAdmission(action, body) {
-    if (!dossier || pending) return
-    setPending(true)
-    setFeedback(null)
-    try {
-      await changeAdmission({ token, id: dossier.id, action, body })
-      setConfirmCancel(false)
-      setFeedback({ message: action === 'cancel' ? 'Đã huỷ hồ sơ nhập chuồng.' : 'Đã xác nhận tiếp tục chờ.' })
-      detail.reload()
-      review.reload()
-      onUpdated()
-    } catch (error) {
-      setFeedback({ error: error.message })
-    } finally {
-      setPending(false)
-    }
+  const editable = admissionId == null && !review.loading && !review.error && canAmendOwnerHorse(horse, user, dossier)
+  const resubmitting = horse?.registrationStatus === 'REJECTED' && dossier?.status !== 'RETURNED'
+  const [submitted, setSubmitted] = useState(false)
+
+  function refreshHorse() {
+    detail.reload()
+    onUpdated()
   }
+
   function parentLabel(parentId, relationship) {
     if (relationship?.name) return [relationship.name, relationship.code].filter(Boolean).join(' · ')
     if (parentId == null) return null
@@ -96,7 +82,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
   const stall = horse?.stallCode ? [horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ')
     : horse?.stallId == null ? 'Chưa xếp chuồng' : `Ô chuồng #${horse.stallId}`
   const exam = dossier?.exam
-  const outcome = exam?.approvedForAdmission == null ? 'Chờ kết luận'
+  const outcome = !exam ? 'Chưa có kết quả khám' : exam.approvedForAdmission == null ? 'Chờ kết luận'
     : exam.approvedForAdmission ? 'Đủ điều kiện nhập chuồng' : 'Chưa đủ điều kiện nhập chuồng'
   const admissionFields = dossier && [
     ['Trạng thái', <HealthBadge tone={admissionTones[dossier.status] || 'pending'}>{dossier.statusLabel || 'Chưa cập nhật'}</HealthBadge>],
@@ -131,8 +117,10 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
             {editable && (
               <button type="button" className="owner-secondary-button" disabled={editPending} onClick={() => onEdit(id)}>Chỉnh sửa</button>
             )}
-            {editable && <DraftDelete id={id} name={horse.name} token={token} user={user} onDeleted={onDeleted} />}
-            {editable && !documentsOpen && <button type="button" className="owner-primary-button" onClick={onOpenSubmission}>Nộp hồ sơ</button>}
+            {editable && canDeleteOwnerHorse(horse, user, dossier) && <DraftDelete id={id} name={horse.name} token={token} user={user} onDeleted={onDeleted} />}
+            {admissionId != null && canAmendOwnerHorse(horse, user, dossier) &&
+              <a className="owner-primary-button" href={`/owner/horses?horseId=${id}`}>Mở hồ sơ để bổ sung</a>}
+            {editable && !documentsOpen && <button type="button" className="owner-primary-button" onClick={onOpenSubmission}>{resubmitting ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>}
             <button type="button" className="owner-secondary-button" aria-expanded={documentsOpen} onClick={onToggleDocuments}>Giấy tờ hồ sơ</button>
           </div>
         </div>
@@ -148,14 +136,12 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
       </header>
       {documentsOpen && horse && <section className="owner-detail-card" aria-labelledby="owner-detail-documents">
         <h2 id="owner-detail-documents" ref={documentsHeading} tabIndex={-1}>Giấy tờ hồ sơ</h2>
-        {admissionId == null ? <HorseRegistration horse={mapOwnerHorse(horse)} token={token} maxFileBytes={maxFileBytes}
+        {admissionId == null ? <HorseRegistration horse={horse} admission={review} token={token} maxFileBytes={maxFileBytes}
           horseEditable={editable}
-          onStatusRefresh={() => { detail.reload(); review.reload(); onUpdated() }}
+          onStatusRefresh={refreshHorse}
           onSubmitted={() => {
-            setFeedback({ message: 'Đã nộp hồ sơ nhập chuồng.' })
-            detail.reload()
-            review.reload()
-            onUpdated()
+            setSubmitted(true)
+            refreshHorse()
           }} /> : review.loading ? <p role="status">Đang tải giấy tờ…</p> : review.error
             ? <p role="alert">{review.error.message}</p>
             : dossier?.documents?.length ? <ul className="owner-document-list">{dossier.documents.map((file) => (
@@ -176,24 +162,8 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
           {review.error && <div role="alert"><p>{review.error.message}</p><button type="button" className="owner-secondary-button" onClick={review.reload}>Thử lại</button></div>}
           {!review.loading && !review.error && !dossier && <p>{horse?.registrationStatus === 'SUBMITTED'
             ? 'Đã nộp hồ sơ ngựa. Chờ câu lạc bộ mở hồ sơ nhập chuồng.' : 'Chưa có hồ sơ nhập chuồng.'}</p>}
-          {dossier && <>
-            <DetailFacts fields={admissionFields} />
-            {(dossier.queue?.confirmRequestedAt || (!confirmCancel && cancellable.includes(dossier.status))) && (
-              <div className="owner-horse-controls owner-detail-actions">
-                {dossier.queue?.confirmRequestedAt && <button type="button" className="owner-secondary-button" disabled={pending} onClick={() => updateAdmission('stay-in-queue')}>Xác nhận tiếp tục chờ</button>}
-                {!confirmCancel && cancellable.includes(dossier.status) && <button type="button" className="owner-secondary-button owner-delete-button" disabled={pending} onClick={() => { setFeedback(null); setConfirmCancel(true) }}>Huỷ hồ sơ nhập chuồng</button>}
-              </div>
-            )}
-            {confirmCancel && <form className="owner-delete-confirm owner-detail-cancel" onSubmit={(event) => { event.preventDefault(); updateAdmission('cancel', { reason: new FormData(event.currentTarget).get('reason').trim() || null }) }}>
-              <label className="owner-form-field">Lý do huỷ (không bắt buộc)<textarea name="reason" maxLength={500} /></label>
-              <div className="owner-horse-controls">
-                <button type="submit" className="owner-primary-button owner-delete-button" disabled={pending}>Xác nhận huỷ</button>
-                <button type="button" className="owner-secondary-button" disabled={pending} onClick={() => setConfirmCancel(false)}>Giữ hồ sơ</button>
-              </div>
-            </form>}
-          </>}
-          {feedback?.message && <p className="owner-detail-feedback" role="status">{feedback.message}</p>}
-          {feedback?.error && <p className="owner-detail-feedback owner-detail-feedback-error" role="alert">{feedback.error}</p>}
+          {dossier && <DetailFacts fields={admissionFields} />}
+          {submitted && <p className="owner-detail-feedback" role="status">Đã nộp hồ sơ nhập chuồng.</p>}
         </section>
         {horse && <>
           <section className="owner-detail-card" aria-labelledby="owner-detail-pedigree">
@@ -214,9 +184,9 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
           </section>
         </>}
       </div>
-      {(dossier || horse) && <div className="owner-detail-columns owner-detail-histories">
-        {horse && <div className="owner-detail-card"><HorseMedicalHistory id={id} token={token} buttonClass="owner-secondary-button" /></div>}
-        {dossier && <div className="owner-detail-card"><PreviousRacesHistory races={dossier.previousRaces} /></div>}
+      {horse && <div className="owner-detail-columns owner-detail-histories">
+        <div className="owner-detail-card"><HorseMedicalHistory id={id} token={token} buttonClass="owner-secondary-button" /></div>
+        <div className="owner-detail-card"><HorseRaceHistory id={id} token={token} /></div>
       </div>}
     </section>
   )

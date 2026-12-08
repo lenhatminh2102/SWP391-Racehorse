@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getAccessToken } from '../../../api/authService.js'
+import { getOwnerRegistrationStatus } from '../../../api/horseForm.js'
 import { horseRegistrationStatuses } from '../../../api/horseService.js'
 import DashboardShell from '../../layouts/DashboardShell.jsx'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
@@ -21,10 +22,11 @@ export function HealthBadge({ tone, children }) {
 const registrationTone = { APPROVED: 'ready', SUBMITTED: 'watch', REJECTED: 'danger', DRAFT: 'pending' }
 
 export function RegistrationBadge({ status, admission }) {
-  const label = status === 'SUBMITTED'
+  const registrationStatus = getOwnerRegistrationStatus(status, admission)
+  const label = registrationStatus === 'SUBMITTED'
     ? (admission?.status !== 'SUBMITTED' && admission?.statusLabel) || 'Đang chờ duyệt'
-    : horseRegistrationStatuses[status] || 'Chưa cập nhật'
-  return <HealthBadge tone={registrationTone[status] || 'pending'}>{label}</HealthBadge>
+    : horseRegistrationStatuses[registrationStatus] || 'Chưa cập nhật'
+  return <HealthBadge tone={registrationTone[registrationStatus] || 'pending'}>{label}</HealthBadge>
 }
 
 function OwnerAccount({ user, page }) {

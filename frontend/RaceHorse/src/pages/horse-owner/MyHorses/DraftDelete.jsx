@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { canDeleteOwnerHorse } from '../../../../api/horseForm.js'
 import { deleteHorse } from '../../../../api/horseService.js'
-import { getOwnerDraft } from '../../../../api/ownerService.js'
+import { getEditableOwnerHorse } from '../../../../api/ownerService.js'
 
 export default function DraftDelete({ id, name, token, user, onDeleted }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -11,7 +12,8 @@ export default function DraftDelete({ id, name, token, user, onDeleted }) {
     setPending(true)
     setDeleteError('')
     try {
-      await getOwnerDraft(id, token, user)
+      const { horse, admission } = await getEditableOwnerHorse(id, token, user)
+      if (!canDeleteOwnerHorse(horse, user, admission)) throw new Error('Chỉ có thể xóa bản nháp hoặc hồ sơ bị từ chối.')
       await deleteHorse({ id, token })
       onDeleted(name)
     } catch (error) {

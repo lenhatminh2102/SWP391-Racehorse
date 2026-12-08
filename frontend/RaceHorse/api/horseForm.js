@@ -1,9 +1,28 @@
 import { calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
 
-export function canEditOwnerHorse(horse, user, admission) {
+export function getOwnerRegistrationStatus(registrationStatus, admission) {
+  return admission?.status === 'REJECTED' ? 'REJECTED' : registrationStatus
+}
+
+function ownsUnadmittedHorse(horse, user) {
   return user?.role === 'HORSE_OWNER' && horse?.ownerId != null && horse.ownerId === user.id
-    && horse.registrationStatus === 'DRAFT' && (admission == null || admission.status === 'DRAFT')
     && horse.lifeStatus !== 'ACTIVE' && horse.stallId == null
+}
+
+export function canEditOwnerHorse(horse, user, admission) {
+  return ownsUnadmittedHorse(horse, user)
+    && horse.registrationStatus === 'DRAFT' && (admission == null || admission.status === 'DRAFT')
+}
+
+export function canAmendOwnerHorse(horse, user, admission) {
+  if (canEditOwnerHorse(horse, user, admission)) return true
+  return ownsUnadmittedHorse(horse, user)
+    && (admission?.status === 'RETURNED'
+      || (horse.registrationStatus === 'REJECTED' && (admission == null || admission.status === 'REJECTED')))
+}
+
+export function canDeleteOwnerHorse(horse, user, admission) {
+  return canAmendOwnerHorse(horse, user, admission) && admission?.status !== 'RETURNED'
 }
 
 export function horseToForm(horse = {}) {
@@ -43,6 +62,10 @@ export function toSaveHorseRequest(form) {
   if (microchipId && !/^\d{15}$/.test(microchipId)) throw new Error('Mã microchip phải gồm đúng 15 chữ số.')
   const registrationNo = form.registrationNo?.trim() || null
   if (registrationNo && registrationNo.length > 30) throw new Error('Số đăng ký tối đa 30 ký tự.')
+  const color = form.color?.trim() || ''
+  if (color.length > 50) throw new Error('Màu lông tối đa 50 ký tự.')
+  const declaredMedicalHistory = form.medicalHistory?.trim() || ''
+  if (declaredMedicalHistory.length > 1000) throw new Error('Tiền sử sức khỏe tối đa 1.000 ký tự.')
   const sireId = parentId(form.sireId, 'Ngựa bố', form.id)
   const damId = parentId(form.damId, 'Ngựa mẹ', form.id)
   if (sireId !== null && sireId === damId) throw new Error('Ngựa bố và ngựa mẹ phải khác nhau.')
@@ -56,14 +79,14 @@ export function toSaveHorseRequest(form) {
     breed: form.breed || null,
     birthDate: form.dateOfBirth || null,
     sex: form.gender,
-    color: form.color?.trim() || '',
+    color,
     microchipId,
     registrationNo,
     sireId,
     damId,
     external: form.external === true,
     weightKg,
-    declaredMedicalHistory: form.medicalHistory?.trim() || '',
+    declaredMedicalHistory,
   }
 }
 

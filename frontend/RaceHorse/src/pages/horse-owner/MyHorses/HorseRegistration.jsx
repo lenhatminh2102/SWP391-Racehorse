@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { deleteAdmissionDocument, getOwnerHorseAdmission, uploadAdmissionDocument } from '../../../../api/admissionService.js'
+import { deleteAdmissionDocument, uploadAdmissionDocument } from '../../../../api/admissionService.js'
 import {
   deleteHorseDocument, horseDocumentTypes, listHorseDocuments, saveHorseDocument,
 } from '../../../../api/horseService.js'
@@ -11,14 +11,13 @@ function documentKey(document) {
   return document.source === 'ADMISSION' ? `admission:${document.admissionId}:${document.id}` : `horse:${document.id}`
 }
 
-export function HorseRegistration({ horse, token, horseEditable, onSubmitted, onStatusRefresh, maxFileBytes }) {
+export function HorseRegistration({ horse, admission, token, horseEditable, onSubmitted, onStatusRefresh, maxFileBytes }) {
   const [replacementId, setReplacementId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const fileInput = useRef(null)
-  const id = horse.apiId
-  const admission = useApiQuery(getOwnerHorseAdmission, token, { id })
+  const { id } = horse
   const horseDocuments = useApiQuery(listHorseDocuments, token, { id })
   const dossier = admission.data
   const documents = [
@@ -28,17 +27,17 @@ export function HorseRegistration({ horse, token, horseEditable, onSubmitted, on
   const loading = admission.loading || horseDocuments.loading
   const loadError = admission.error || horseDocuments.error
   const ready = !loading && !loadError
-  const canChange = ready && horseEditable && (!dossier || dossier.status === 'DRAFT')
-  const canChangeAdmission = canChange && dossier?.status === 'DRAFT'
   const rejected = dossier?.status === 'REJECTED'
+  const canChange = ready && horseEditable
+  const canChangeAdmission = canChange && dossier != null && !rejected
   const editableDocuments = documents.filter((item) => item.source === 'ADMISSION'
     ? canChangeAdmission && item.admissionId === dossier.id
     : canChange)
   const replacement = editableDocuments.find((item) => documentKey(item) === replacementId)
   const admissionUpload = replacement ? replacement.source === 'ADMISSION' : canChangeAdmission
   const canDelete = (item) => editableDocuments.includes(item)
-  const submissionBlocker = !horse.photo?.trim() ? 'Thêm ảnh đại diện trong mục Chỉnh sửa trước khi nộp.'
-    : !documents.some((item) => item.source !== 'ADMISSION' || item.admissionId === dossier?.id)
+  const submissionBlocker = !horse.photoUrl?.trim() ? 'Thêm ảnh đại diện trong mục Chỉnh sửa trước khi nộp.'
+    : editableDocuments.length === 0
       ? 'Thêm ít nhất một giấy tờ trước khi nộp.' : ''
   const documentGroups = rejected ? [
     { title: 'Giấy tờ đã bổ sung', items: documents.filter((item) => item.source !== 'ADMISSION') },
@@ -131,7 +130,7 @@ export function HorseRegistration({ horse, token, horseEditable, onSubmitted, on
     setError('')
     setNotice('')
     try {
-      await submitOwnerHorse(id, dossier?.id)
+      await submitOwnerHorse(id, canChangeAdmission ? dossier.id : undefined)
       reloadDocuments()
       onSubmitted()
     } catch (error) {
@@ -210,7 +209,7 @@ export function HorseRegistration({ horse, token, horseEditable, onSubmitted, on
           {canChange && (
             <>
               {submissionBlocker && <p>{submissionBlocker}</p>}
-              <button type="button" className="owner-primary-button" onClick={handleSubmit} disabled={busy || Boolean(submissionBlocker)}>Nộp hồ sơ</button>
+              <button type="button" className="owner-primary-button" onClick={handleSubmit} disabled={busy || Boolean(submissionBlocker)}>{rejected || horse.registrationStatus === 'REJECTED' ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>
             </>
           )}
         </>
