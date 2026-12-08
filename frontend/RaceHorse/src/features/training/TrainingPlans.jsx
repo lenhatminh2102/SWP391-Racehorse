@@ -1,0 +1,341 @@
+import { useCallback, useRef, useState } from 'react'
+import {
+  closeTrainingPlan,
+  createTrainingPlan,
+  getTrainingPlan,
+  listTrainingPlans,
+  listTrainingTemplates,
+  listUncoveredHorses,
+} from '../../../api/trainingService.js'
+import { useApiQuery } from '../../hooks/useApiQuery.js'
+import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import './TrainingPlans.css'
+
+const phases = {
+  BASE: 'Nền tảng',
+  BUILD: 'Tăng tải',
+  PEAK: 'Đỉnh cao',
+  TAPER: 'Giảm tải',
+  RECOVERY: 'Hồi phục',
+}
+
+const planStatuses = { ACTIVE: 'Đang áp dụng', CLOSED: 'Đã đóng' }
+const sessionStatuses = { PLANNED: 'Đã lên lịch', DONE: 'Hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Vắng tập' }
+
+function dateLabel(value) {
+  return value ? value.slice(0, 10).split('-').reverse().join('/') : '—'
+}
+
+function QueryMessage({ query, loading }) {
+  if (query.loading) return <p className="training-plans-empty" role="status">{loading}</p>
+  if (!query.error) return null
+  return (
+    <div className="training-error" role="alert">
+      <p>{query.error.message}</p>
+      <button type="button" className="training-button" onClick={query.reload}>Thử lại</button>
+    </div>
+  )
+}
+
+function PlanStatus({ plan }) {
+  return <span className="training-plans-status" data-active={plan.status === 'ACTIVE'}>{plan.statusName || planStatuses[plan.status] || plan.status}</span>
+}
+
+function CreatePlan({ token, onCancel, onSaved }) {
+  const templates = useApiQuery(listTrainingTemplates, token)
+  const horses = useApiQuery(listUncoveredHorses, token)
+  const [horseChoice, setHorseChoice] = useState('')
+  const [templateId, setTemplateId] = useState('')
+  const [startDate, setStartDate] = useState(getOwnerToday)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const posting = useRef(false)
+  const template = templates.data?.find((item) => String(item.id) === templateId)
+
+  async function submit(event) {
+    event.preventDefault()
+    if (posting.current) return
+    const fields = new FormData(event.currentTarget)
+    const horseId = Number(horseChoice === 'manual' ? fields.get('manualHorseId') : horseChoice)
+    const endDate = fields.get('endDate')
+    if (!Number.isSafeInteger(horseId) || horseId < 1 || !template || !startDate || !endDate || endDate < startDate) {
+      setError('Chọn ngựa, mẫu giáo án và ngày kết thúc bằng hoặc sau ngày bắt đầu.')
+      return
+    }
+    posting.current = true
+    setPending(true)
+    setError('')
+    try {
+      const result = await createTrainingPlan({
+        token,
+        body: { horseId, templateId: template.id, startDate, endDate, goal: fields.get('goal').trim() },
+      })
+      onSaved(result)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      posting.current = false
+      setPending(false)
+    }
+  }
+
+  return (
+    <section className="training-panel training-plans-surface" aria-labelledby="create-plan-title">
+      <header className="training-plans-heading">
+        <div><h2 id="create-plan-title">Tạo giáo án</h2><p>Chọn ngựa phụ trách và mẫu phù hợp với giai đoạn tập.</p></div>
+        <button type="button" className="training-button" onClick={onCancel} disabled={pending}>Quay lại danh sách</button>
+      </header>
+      <QueryMessage query={horses} loading="Đang tải ngựa chưa có giáo án…" />
+      <QueryMessage query={templates} loading="Đang tải giáo án mẫu…" />
+      <form className="training-plans-form" onSubmit={submit}>
+        <fieldset disabled={pending}>
+          <label className="training-field">
+            Ngựa phụ trách
+            <select required value={horseChoice} onChange={(event) => setHorseChoice(event.target.value)}>
+              <option value="">Chọn ngựa</option>
+              {(horses.data || []).map((horse) => <option key={horse.horseId} value={horse.horseId}>{horse.horseName} ({horse.horseCode})</option>)}
+              <option value="manual">Nhập ID ngựa</option>
+            </select>
+          </label>
+          {horseChoice === 'manual' && (
+            <label className="training-field">ID ngựa <input name="manualHorseId" type="number" required min="1" step="1" /></label>
+          )}
+          <label className="training-field">
+            Mẫu giáo án
+            <select required value={templateId} onChange={(event) => setTemplateId(event.target.value)} disabled={!templates.data?.length}>
+              <option value="">Chọn mẫu</option>
+              {(templates.data || []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <label className="training-field">
+            Ngày bắt đầu
+            <input name="startDate" type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+          </label>
+          <label className="training-field">Ngày kết thúc <input name="endDate" type="date" required min={startDate || undefined} /></label>
+          <label className="training-field training-plans-wide">Mục tiêu <textarea name="goal" rows="3" maxLength="500" /></label>
+        </fieldset>
+        {template && (
+          <aside className="training-plans-template" aria-label="Thông tin mẫu">
+            <h3>{template.phaseName || phases[template.phase]}</h3>
+            <dl>
+              {template.minAgeYears != null && <div><dt>Tuổi tối thiểu</dt><dd>{template.minAgeYears} tuổi</dd></div>}
+              {template.sessionsPerWeek != null && <div><dt>Tần suất</dt><dd>{template.sessionsPerWeek} buổi/tuần</dd></div>}
+              {template.minDistanceM != null && template.maxDistanceM != null && <div><dt>Cự ly</dt><dd>{template.minDistanceM}–{template.maxDistanceM} m</dd></div>}
+              {template.lightPct != null && <div><dt>Cường độ nhẹ / vừa / nặng</dt><dd>{template.lightPct}% / {template.mediumPct}% / {template.heavyPct}%</dd></div>}
+            </dl>
+          </aside>
+        )}
+        {templates.data?.length === 0 && <p className="training-plans-empty">Hiện chưa có mẫu giáo án.</p>}
+        {error && <p className="training-error" role="alert">{error}</p>}
+        <div className="training-plans-actions">
+          <button className="training-button training-button-primary" type="submit" disabled={pending || !templates.data?.length}>{pending ? 'Đang tạo…' : 'Lưu giáo án'}</button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+function PlanSessions({ title, sessions, empty, onSession }) {
+  return (
+    <section className="training-plans-sessions">
+      <h3>{title}</h3>
+      {sessions.length === 0 ? <p className="training-plans-empty">{empty}</p> : (
+        <ul className="training-plans-rows">
+          {sessions.map((session) => (
+            <li key={session.id}>
+              <div>
+                <strong>{dateLabel(session.sessionDate)}{typeof session.startTime === 'string' && <time> · {session.startTime.slice(0, 5)}</time>}</strong>
+                <small>{session.distanceM != null && `${session.distanceM} m`}{session.surfaceName && ` · ${session.surfaceName}`}{session.intensityName && ` · ${session.intensityName}`}</small>
+              </div>
+              <span className="training-plans-status" data-active={session.status === 'DONE'}>{session.statusName || sessionStatuses[session.status] || session.status}</span>
+              {onSession && <button type="button" className="training-button" onClick={() => onSession(session.id)} aria-label={`Xem buổi tập ngày ${dateLabel(session.sessionDate)}`}>Xem buổi tập</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, onClosed, onHorse }) {
+  const [confirmClose, setConfirmClose] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const posting = useRef(false)
+  const detail = useApiQuery(getTrainingPlan, token, { id })
+  const plan = detail.data
+  const responsible = role === 'HEAD_TRAINER' && (userId == null || String(plan?.trainerId) === String(userId))
+  const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
+
+  async function close() {
+    if (posting.current) return
+    posting.current = true
+    setPending(true)
+    setError('')
+    try {
+      await closeTrainingPlan({ token, id })
+      setConfirmClose(false)
+      detail.reload()
+      onClosed()
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      posting.current = false
+      setPending(false)
+    }
+  }
+
+  const today = getOwnerToday()
+  const upcoming = plan?.sessions?.filter((session) => session.status === 'PLANNED' && session.sessionDate >= today) ?? []
+  const history = plan?.sessions?.filter((session) => session.status !== 'PLANNED' || session.sessionDate < today) ?? []
+
+  return (
+    <section className="training-panel training-plans-surface" aria-labelledby="plan-detail-title">
+      <header className="training-plans-heading">
+        <div>
+          <h2 id="plan-detail-title">{plan?.horseName || 'Chi tiết giáo án'}</h2>
+          {plan && <p>{plan.templateName} · {plan.phaseName || phases[plan.phase]}</p>}
+        </div>
+        <button type="button" className="training-button" onClick={onBack} disabled={pending}>Quay lại danh sách</button>
+      </header>
+      <QueryMessage query={detail} loading="Đang tải chi tiết giáo án…" />
+      {plan && (
+        <>
+          <div className="training-plans-summary">
+            <dl>
+              <div><dt>Thời gian</dt><dd>{dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}</dd></div>
+              <div><dt>HLV phụ trách</dt><dd>{plan.trainerName || '—'}</dd></div>
+              <div><dt>Trạng thái</dt><dd><PlanStatus plan={plan} /></dd></div>
+              {plan.goal && <div className="training-plans-wide"><dt>Mục tiêu</dt><dd>{plan.goal}</dd></div>}
+            </dl>
+            <div className="training-plans-actions">
+              {responsible && plan.status === 'ACTIVE' && onAddSession && <button type="button" className="training-button training-button-primary" onClick={() => onAddSession(plan)} disabled={pending}>Thêm buổi tập</button>}
+              {onHorse && <button type="button" className="training-button" onClick={() => onHorse(plan.horseId)} disabled={pending}>Xem thể trạng</button>}
+              {canClose && !confirmClose && <button type="button" className="training-button" onClick={() => setConfirmClose(true)}>Đóng giáo án</button>}
+            </div>
+          </div>
+          {canClose && confirmClose && (
+            <div className="training-plans-confirm" role="group" aria-label="Xác nhận đóng giáo án">
+              <p>Các buổi chưa tập từ ngày mai sẽ bị hủy.</p>
+              <div className="training-plans-actions">
+                <button type="button" className="training-button training-button-primary" onClick={close} disabled={pending}>{pending ? 'Đang đóng…' : 'Xác nhận đóng'}</button>
+                <button type="button" className="training-button" onClick={() => { setConfirmClose(false); setError('') }} disabled={pending}>Giữ giáo án</button>
+              </div>
+            </div>
+          )}
+          {error && <p className="training-error" role="alert">{error}</p>}
+          <PlanSessions title="Lịch sắp tới" sessions={upcoming} empty="Chưa có buổi tập sắp tới." onSession={onSession} />
+          <PlanSessions title="Lịch sử buổi tập" sessions={history} empty="Chưa có buổi tập trong lịch sử." onSession={onSession} />
+        </>
+      )}
+    </section>
+  )
+}
+
+export default function TrainingPlans({ token, role, userId, ownerHorse, selectedPlanId, onPlanChange, onSession, onAddSession, onHorse, refreshKey = 0 }) {
+  const owner = role === 'HORSE_OWNER'
+  const trainer = role === 'HEAD_TRAINER'
+  const [status, setStatus] = useState('')
+  const [phase, setPhase] = useState('')
+  const [page, setPage] = useState(0)
+  const [localPlanId, setLocalPlanId] = useState(null)
+  const [creating, setCreating] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [notes, setNotes] = useState([])
+  const planId = selectedPlanId === undefined ? localPlanId : selectedPlanId
+  const setPlanId = onPlanChange || setLocalPlanId
+  const horseId = ownerHorse?.apiId
+  const request = useCallback(
+    (options) => listTrainingPlans({ ...options, horseId, phase, status }),
+    [horseId, phase, status],
+  )
+  const plans = useApiQuery(request, token, { enabled: Boolean(!creating && !planId && (!owner || horseId)), page, size: 12 })
+
+  function back() {
+    setPlanId(null)
+    setCreating(false)
+    setNotice('')
+    setNotes([])
+  }
+
+  function created(plan) {
+    setCreating(false)
+    setPlanId(plan.id)
+    setNotice('Đã tạo giáo án.')
+    setNotes(plan.notes || [])
+    plans.reload()
+  }
+
+  return (
+    <div className="training-plans">
+      {notice && <div className="training-notice" role="status"><p>{notice}</p>{notes.map((note) => <p key={note}>{note}</p>)}</div>}
+      {creating ? <CreatePlan token={token} onCancel={back} onSaved={created} /> : planId != null ? (
+        <PlanDetail
+          key={`${planId}:${refreshKey}`}
+          id={planId}
+          token={token}
+          role={role}
+          userId={userId}
+          onBack={back}
+          onSession={onSession}
+          onAddSession={onAddSession}
+          onHorse={onHorse}
+          onClosed={() => { setNotice('Đã đóng giáo án.'); setNotes([]); plans.reload() }}
+        />
+      ) : (
+        <section className="training-panel training-plans-surface" aria-labelledby="training-plans-title">
+          <header className="training-plans-heading">
+            <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Giáo án huấn luyện'}</h2>{!owner && <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}</div>
+            {trainer && <button type="button" className="training-button training-button-primary" onClick={() => setCreating(true)}>Tạo giáo án</button>}
+          </header>
+          <div className="training-plans-filters">
+            {(!owner || horseId) && (
+              <>
+                <label className="training-field">
+                  Giai đoạn
+                  <select value={phase} onChange={(event) => { setPhase(event.target.value); setPage(0) }}>
+                    <option value="">Tất cả giai đoạn</option>
+                    {Object.entries(phases).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="training-field">
+                  Trạng thái giáo án
+                  <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
+                    <option value="">Tất cả trạng thái</option>
+                    {Object.entries(planStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+              </>
+            )}
+          </div>
+          <QueryMessage query={plans} loading="Đang tải giáo án…" />
+          {plans.data?.items?.length === 0 && <div className="training-plans-empty">
+            <p>{!phase && !status && owner ? 'Ngựa chưa có giáo án huấn luyện.' : 'Không có giáo án phù hợp.'}</p>
+            {(phase || status) && <button type="button" className="training-button" onClick={() => { setPhase(''); setStatus(''); setPage(0) }}>Xóa bộ lọc</button>}
+          </div>}
+          {plans.data?.items?.length > 0 && (
+            <ul className="training-plans-rows">
+              {plans.data.items.map((plan) => (
+                <li key={plan.id}>
+                  <div><strong>{owner && plan.templateName ? plan.templateName : plan.horseName}</strong>
+                    <small>{owner ? plan.phaseName || phases[plan.phase] : [plan.horseCode, plan.templateName].filter(Boolean).join(' · ')}</small>
+                  </div>
+                  <span>{dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}</span>
+                  <PlanStatus plan={plan} />
+                  <button type="button" className="training-button" onClick={() => setPlanId(plan.id)} aria-label={`Xem giáo án ${plan.horseName}`}>Xem giáo án</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {plans.data?.totalPages > 1 && (
+            <nav className="training-plans-pagination" aria-label="Phân trang giáo án">
+              <button type="button" className="training-button" disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</button>
+              <span>Trang {page + 1} / {plans.data.totalPages}</span>
+              <button type="button" className="training-button" disabled={page + 1 >= plans.data.totalPages} onClick={() => setPage(page + 1)}>Trang sau</button>
+            </nav>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}

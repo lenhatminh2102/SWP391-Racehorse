@@ -51,7 +51,7 @@ export function mapOwnerHorse(horse) {
     weight: horse.weightKg === null || horse.weightKg === undefined ? null : Number(horse.weightKg),
     status: horse.registrationStatus === 'APPROVED' ? (health?.status || registration.status) : registration.status,
     tone: horse.registrationStatus === 'APPROVED' ? (health?.tone || registration.tone) : registration.tone,
-    registrationStatus: horse.registrationStatus || 'APPROVED',
+    registrationStatus: horse.registrationStatus ?? null,
     healthStatus: horse.healthStatus || null,
     reviewReason: horse.reviewReason || '',
     microchipId: horse.microchipId ?? null,

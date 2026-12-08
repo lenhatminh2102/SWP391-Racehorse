@@ -6,20 +6,17 @@ import Home from './pages/Home/Home.jsx'
 import Login from './pages/auth/Login/Login.jsx'
 import Register from './pages/auth/Register/Register.jsx'
 import AuthPage from './pages/auth/AuthPage.jsx'
-import OwnerDashboard from './pages/horse-owner/Dashboard/Dashboard.jsx'
 import MyHorses from './pages/horse-owner/MyHorses/MyHorses.jsx'
 import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
+import TrainingWorkspace from './features/training/TrainingWorkspace.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
-import { getAdmissionRoute, getLoginDestination, medicalPaths } from './routes/workspaceRoutes.js'
+import { getAdmissionRoute, getLoginDestination, getTrainingRole, medicalPaths } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
 
 const ownerPages = {
-  '/owner': OwnerDashboard,
-  '/owner/dashboard': OwnerDashboard,
-  '/dashboard': OwnerDashboard,
   '/owner/horses': MyHorses,
   '/owner/health': HealthTracking,
 }
@@ -164,6 +161,16 @@ export default function App() {
       : <AdmissionHorseRoute key={path} id={admissionRoute.id} user={user} session={session} />
   }
 
+  const trainingRole = getTrainingRole(path)
+  if (trainingRole === 'HORSE_OWNER') {
+    if (!user) {
+      const query = new URLSearchParams({ next: path + window.location.search })
+      return <Redirect to={`/login?${query}`} />
+    }
+    if (user.role !== trainingRole) return <Redirect to={getLoginDestination(user.role) || '/'} />
+    return <OwnerLayout user={user} page="training"><TrainingWorkspace user={user} token={token} /></OwnerLayout>
+  }
+
   if (path === medicalPaths.dashboard || path.startsWith(`${medicalPaths.dashboard}/`)) {
     if (!user) {
       const query = new URLSearchParams({ next: path + window.location.search })
@@ -185,13 +192,13 @@ export default function App() {
   }
 
   const OwnerPage = ownerPages[path]
-  if (OwnerPage || path.startsWith('/owner/')) {
+  if (OwnerPage || path === '/owner' || path === '/dashboard' || path.startsWith('/owner/')) {
     if (!user) {
       const query = new URLSearchParams({ next: path + window.location.search })
       return <Redirect to={`/login?${query}`} />
     }
     if (user.role !== 'HORSE_OWNER') return <Redirect to="/" />
-    return OwnerPage ? <OwnerPage user={user} session={session} /> : <Redirect to="/owner/dashboard" />
+    return OwnerPage ? <OwnerPage user={user} session={session} /> : <Redirect to={`/owner/horses${window.location.search}`} />
   }
 
   return user ? <Home user={user} /> : <Redirect to="/login" />

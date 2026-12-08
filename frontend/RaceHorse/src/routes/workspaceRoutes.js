@@ -8,8 +8,16 @@ export const medicalPaths = {
 
 const workspacePaths = {
   CLUB_MANAGER: '/manager/dashboard',
-  HORSE_OWNER: '/owner/dashboard',
+  HORSE_OWNER: '/owner/horses',
   VETERINARIAN: medicalPaths.dashboard,
+}
+
+const trainingRoles = new Map([
+  ['/owner/training', 'HORSE_OWNER'],
+])
+
+export function getTrainingRole(path) {
+  return trainingRoles.get(path) ?? null
 }
 
 const medicalPages = new Map(Object.entries(medicalPaths).map(([page, path]) => [path, page]))
@@ -47,6 +55,7 @@ export function getLoginDestination(role, requested) {
   if (requested) {
     const path = requested.split('?')[0].replace(/\/$/, '')
     if (role && getAdmissionRoute(path)?.role === role) return requested
+    if (role && getTrainingRole(path) === role) return requested
     if (role === 'VETERINARIAN' && (getMedicalPage(path) || getMedicalHorseId(path))) return requested
     if (role === 'HORSE_OWNER' && /^\/owner(?:\/(dashboard|horses|health))?$/.test(path)) return requested
     if (role === 'CLUB_MANAGER' && /^\/manager(?:\/(dashboard|horses|staff|inventory|training|finance|audit|access))?$/.test(path)) return requested

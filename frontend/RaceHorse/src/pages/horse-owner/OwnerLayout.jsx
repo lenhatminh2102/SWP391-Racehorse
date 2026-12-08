@@ -1,26 +1,17 @@
-import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
-import { useState } from 'react'
-import { getAccessToken, logout as logoutUser } from '../../../api/authService.js'
-import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { getAccessToken, logout } from '../../../api/authService.js'
 import { horseRegistrationStatuses } from '../../../api/horseService.js'
-import './Dashboard/Dashboard.css'
+import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
+import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
+import './OwnerControls.css'
+import './OwnerLayout.css'
 
 const navigation = [
-  { href: '/owner/dashboard', label: 'Tổng quan', icon: 'grid', key: 'dashboard' },
-  { href: '/owner/horses', label: 'Ngựa của tôi', icon: 'horse', key: 'horses' },
-  { href: '/owner/health', label: 'Sức khỏe', icon: 'heart', key: 'health' },
+  { key: 'home', href: '/', label: 'Trang chủ' },
+  { key: 'horses', href: '/owner/horses', label: 'Ngựa của tôi' },
+  { key: 'health', href: '/owner/health', label: 'Sức khỏe' },
+  { key: 'training', href: '/owner/training', label: 'Huấn luyện' },
 ]
-
-function Icon({ name }) {
-  const paths = {
-    grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
-    heart: <path d="M20.8 8.8c0 5.1-8.8 10-8.8 10s-8.8-4.9-8.8-10A4.8 4.8 0 0 1 12 6.3a4.8 4.8 0 0 1 8.8 2.5Z" />,
-    horse: <><path d="M4 18c2-1 3-3 3-6l-1-3 3-3 4 1 2 3 4 1-1 3-4 1-2 4H9" /><path d="M8 9 5 7l1-3 4 2M14 8l2-3 3 1-1 4M10 11h.01" /></>,
-    logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 012 2v14a2 2 0 01-2 2h-6" /></>,
-  }
-
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
-}
 
 export function HealthBadge({ tone, children }) {
   return <span className={`owner-health-badge owner-health-badge-${tone}`}><span />{children}</span>
@@ -32,53 +23,88 @@ export function RegistrationBadge({ status }) {
   return <HealthBadge tone={registrationTone[status] || 'pending'}>{horseRegistrationStatuses[status] || 'Chưa cập nhật'}</HealthBadge>
 }
 
-export default function OwnerLayout({ user, page, children, horseCount }) {
+function OwnerHeader({ user, page }) {
+  const [menu, setMenu] = useState(null)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [token] = useState(getAccessToken)
+  const actions = useRef(null)
+  const parts = (user.fullName || 'Chủ ngựa').trim().split(/\s+/)
+  const initials = (parts.length > 1 ? parts[0][0] + parts.at(-1)[0] : parts[0].slice(0, 1)).toLocaleUpperCase('vi')
+
+  useEffect(() => {
+    if (!menu) return
+    const current = actions.current
+    const trigger = current.querySelector('[aria-expanded="true"]')
+    function outside(event) {
+      if (!current.contains(event.target)) setMenu(null)
+    }
+    function escape(event) {
+      if (event.key === 'Escape') {
+        setMenu(null)
+        trigger?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [menu])
 
   async function handleLogout() {
     setIsLoggingOut(true)
     try {
-      await logoutUser()
+      await logout()
     } finally {
       window.location.replace('/')
     }
   }
 
   return (
-    <div className="owner-dashboard">
-      <aside className="owner-sidebar">
-        <a className="owner-brand" href="/" aria-label="HorseMaster - trang chủ">
-          <img className="owner-brand-mark" src={horseMasterLogo} alt="" />
-          <span>HorseMaster</span>
+    <header className="owner-site-header">
+      <div className="owner-masthead">
+        <a href="/" className="owner-wordmark" aria-label="HorseMaster, trang chủ">
+          <img src={horseMasterLogo} width="38" height="38" alt="" />
+          <span translate="no">HorseMaster</span>
         </a>
-        <p className="owner-sidebar-label">KHÔNG GIAN CỦA BẠN</p>
-        <nav className="owner-side-nav" aria-label="Điều hướng chủ ngựa">
+        <nav className="owner-site-nav" aria-label="Điều hướng chủ ngựa">
           {navigation.map((item) => (
-            <a className={page === item.key ? 'is-active' : ''} href={item.href} key={item.key} aria-current={page === item.key ? 'page' : undefined}>
-              <Icon name={item.icon} />{item.label}
-              {item.key === 'horses' && horseCount != null && <span className="owner-nav-count">{String(horseCount).padStart(2, '0')}</span>}
-            </a>
+            <a key={item.key} href={item.href} aria-current={page === item.key ? 'page' : undefined}>{item.label}</a>
           ))}
         </nav>
-      </aside>
-
-      <main className="owner-main">
-        <header className="owner-topbar">
-          <div className="owner-breadcrumb"><a href="/owner/dashboard">HorseMaster</a><span>/</span>Khu vực chủ ngựa</div>
-          <div className="owner-profile-menu">
-            {token && <AdmissionNotifications token={token} role={user.role} />}
-            <div className="owner-avatar" aria-hidden="true">{(user?.fullName || 'CN').trim().slice(0, 1).toUpperCase()}</div>
-            <div className="owner-profile-text"><strong>{user?.fullName || 'Chủ sở hữu'}</strong><span>Chủ sở hữu Ngựa</span></div>
-            <button className="owner-logout" type="button" onClick={handleLogout} disabled={isLoggingOut} aria-label="Đăng xuất" title="Đăng xuất"><Icon name="logout" /></button>
-          </div>
-        </header>
-
-        <div className="owner-content">
-          {children}
-          <footer className="owner-footer"><span>HorseMaster · Thông tin dành riêng cho chủ sở hữu</span></footer>
+        <div ref={actions} className="owner-account-actions">
+          {token && <AdmissionNotifications token={token} role={user.role} open={menu === 'notifications'} toggle={() => setMenu(menu === 'notifications' ? null : 'notifications')} />}
+          <button className="owner-account-trigger" type="button" aria-expanded={menu === 'account'} aria-label={`Tài khoản của ${user.fullName || 'chủ ngựa'}`} onClick={() => setMenu(menu === 'account' ? null : 'account')}>
+            <span className="owner-monogram" aria-hidden="true">{initials}</span>
+            <span className="owner-account-name">{user.fullName || 'Chủ ngựa'}</span>
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" /></svg>
+          </button>
+          {menu === 'account' && <div className="owner-account-popover">
+            <a href="/owner/horses?profile=1">Hồ sơ chủ ngựa</a>
+            <button type="button" disabled={isLoggingOut} onClick={handleLogout}>{isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
+          </div>}
         </div>
-      </main>
+      </div>
+    </header>
+  )
+}
+
+export default function OwnerLayout({ user, page, children }) {
+  const title = navigation.find((item) => item.key === page)?.label || 'Ngựa của tôi'
+  useEffect(() => { document.title = `${title} | HorseMaster` }, [title])
+
+  return (
+    <div className="owner-dashboard owner-site">
+      <a className="owner-skip-link" href="#owner-main">Đến nội dung chính</a>
+      <OwnerHeader user={user} page={page} />
+      <main id="owner-main" className="owner-site-content" tabIndex={-1}>{children}</main>
+      <footer className="owner-site-footer">
+        <span translate="no">HorseMaster</span>
+        <a href="/">Về trang chủ</a>
+      </footer>
     </div>
   )
 }

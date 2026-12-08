@@ -1,0 +1,325 @@
+import { useCallback, useRef, useState } from 'react'
+import { logout } from '../../../api/authService.js'
+import { listOwnerHorses } from '../../../api/ownerService.js'
+import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listThresholdAlerts } from '../../../api/trainingService.js'
+import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
+import { useApiQuery } from '../../hooks/useApiQuery.js'
+import TrainingPlans from './TrainingPlans.jsx'
+import TrainingSchedule from './TrainingSchedule.jsx'
+import './TrainingWorkspace.css'
+import './OwnerTraining.css'
+
+const overview = ['overview', 'Tổng quan']
+const plans = ['plans', 'Giáo án']
+const schedule = ['schedule', 'Lịch buổi tập']
+const alerts = ['alerts', 'Cảnh báo']
+
+const roleViews = {
+  HEAD_TRAINER: { title: 'Huấn luyện', tabs: [overview, plans, schedule, alerts] },
+  CLUB_MANAGER: { title: 'Theo dõi huấn luyện', tabs: [overview, plans, schedule, alerts] },
+  VETERINARIAN: { title: 'Theo dõi sau buổi tập', tabs: [schedule, alerts, overview] },
+  GROOM: { title: 'Buổi tập được giao', tabs: [schedule] },
+  HORSE_OWNER: { title: 'Tiến độ huấn luyện', tabs: [plans, ['fitness', 'Thể trạng']] },
+}
+
+const number = new Intl.NumberFormat('vi-VN')
+const statuses = { PLANNED: 'Đã lên lịch', DONE: 'Hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Vắng mặt' }
+
+function localDate(value) {
+  return typeof value === 'string' ? value.split('-').reverse().join('/') : '—'
+}
+
+function QueryNotice({ query, text }) {
+  if (query.loading) return <p className="training-placeholder" role="status">{text}</p>
+  if (!query.error) return null
+  return (
+    <div className="training-error" role="alert">
+      <p>{query.error.message}</p>
+      <button className="training-button" type="button" onClick={query.reload}>Thử lại</button>
+    </div>
+  )
+}
+
+function TrainingOverview({ token, onSession, onHorse, onAlerts }) {
+  const dashboard = useApiQuery(getTrainingDashboard, token)
+  const data = dashboard.data
+
+  return (
+    <>
+      <QueryNotice query={dashboard} text="Đang tải tổng quan huấn luyện…" />
+      {data && <>
+        <section className="training-summary" aria-label="Tổng hợp trong ngày">
+          <article><span>Ngày theo dõi</span><strong>{localDate(data.date)}</strong></article>
+          <article><span>Buổi tập hôm nay</span><strong>{data.todaySessions?.length ?? 0}</strong></article>
+          <article><span>Cảnh báo chưa xử lý</span><strong>{data.openAlertCount ?? 0}</strong><button type="button" onClick={onAlerts}>Xem cảnh báo</button></article>
+          <article><span>Ngựa bị hạn chế tập</span><strong>{data.restrictedHorses?.length ?? 0}</strong></article>
+        </section>
+        <div className="training-overview-grid">
+          <section className="training-panel">
+            <h2>Lịch hôm nay</h2>
+            {!data.todaySessions?.length && <p className="training-placeholder">Chưa có buổi tập trong ngày.</p>}
+            <ul className="training-list">{data.todaySessions?.map((item) => (
+              <li key={item.id}>
+                <div><strong>{item.horseName}</strong><small>{[typeof item.startTime === 'string' && item.startTime.slice(0, 5), item.groomName].filter(Boolean).join(' · ')}</small></div>
+                <div className="training-row-actions">
+                  <small>{item.statusName || statuses[item.status]}</small>
+                  <button className="training-button" type="button" onClick={() => onSession(item.id)}>Xem buổi tập</button>
+                </div>
+              </li>
+            ))}</ul>
+          </section>
+          <section className="training-panel">
+            <h2>Ngựa bị hạn chế tập</h2>
+            {!data.restrictedHorses?.length && <p className="training-placeholder">Không có ngựa bị hạn chế tập.</p>}
+            <ul className="training-list">{data.restrictedHorses?.map((horse) => (
+              <li key={horse.id}>
+                <div><strong>{horse.name}</strong><small>{horse.trainingLocked ? 'Đang khóa huấn luyện' : horse.healthStatusName}</small></div>
+                <button className="training-button" type="button" onClick={() => onHorse(horse.id)}>Thể trạng</button>
+              </li>
+            ))}</ul>
+          </section>
+        </div>
+      </>}
+    </>
+  )
+}
+
+function TrainingAlerts({ token, role, onSession }) {
+  const [filter, setFilter] = useState('open')
+  const [page, setPage] = useState(0)
+  const [pending, setPending] = useState(null)
+  const [feedback, setFeedback] = useState(null)
+  const processing = useRef(false)
+  const request = useCallback(({ search, ...options }) => listThresholdAlerts({
+    ...options, handled: search === 'all' ? undefined : search === 'handled',
+  }), [])
+  const query = useApiQuery(request, token, { search: filter, page, size: 15 })
+  const canHandle = ['HEAD_TRAINER', 'VETERINARIAN'].includes(role)
+
+  async function handleAlert(id) {
+    if (processing.current) return
+    processing.current = true
+    setPending(id)
+    setFeedback(null)
+    try {
+      await handleThresholdAlert({ token, id })
+      if (page && query.data?.items?.length === 1 && filter === 'open') setPage(page - 1)
+      else query.reload()
+      setFeedback({ message: 'Đã đánh dấu cảnh báo là đã xử lý.' })
+    } catch (error) {
+      setFeedback({ error: error.message })
+    } finally {
+      processing.current = false
+      setPending(null)
+    }
+  }
+
+  return (
+    <section className="training-panel">
+      <div className="training-panel-heading">
+        <h2>Cảnh báo vượt ngưỡng</h2>
+        <label className="training-field">Trạng thái cảnh báo
+          <select value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0) }}>
+            <option value="open">Chưa xử lý</option><option value="handled">Đã xử lý</option><option value="all">Tất cả</option>
+          </select>
+        </label>
+      </div>
+      {feedback?.message && <p className="training-notice" role="status">{feedback.message}</p>}
+      {feedback?.error && <p className="training-error" role="alert">{feedback.error}</p>}
+      <QueryNotice query={query} text="Đang tải cảnh báo…" />
+      {query.data?.items.length === 0 && <p className="training-placeholder">Không có cảnh báo phù hợp.</p>}
+      <ul className="training-list">{query.data?.items.map((item) => (
+        <li key={item.id}>
+          <div>
+            <strong>{item.horseName} · {item.metricName || (item.metric === 'HEART_RATE' ? 'Nhịp tim' : 'Nhiệt độ')}</strong>
+            <small>{number.format(item.value)} {item.unit} · Ngưỡng {number.format(item.threshold)} {item.unit}</small>
+            <small>{item.handled ? ['Đã xử lý', item.handledByName].filter(Boolean).join(' · ') : 'Chưa xử lý'}</small>
+          </div>
+          <div className="training-row-actions">
+            <button className="training-button" type="button" onClick={() => onSession(item.sessionId)}>Xem buổi tập</button>
+            {canHandle && !item.handled && <button className="training-button training-button-primary" type="button" disabled={pending !== null} onClick={() => handleAlert(item.id)}>{pending === item.id ? 'Đang lưu…' : 'Đánh dấu đã xử lý'}</button>}
+          </div>
+        </li>
+      ))}</ul>
+      {query.data?.totalPages > 1 && <nav className="training-row-actions" aria-label="Phân trang cảnh báo">
+        <button type="button" className="training-button" onClick={() => setPage(page - 1)} disabled={page === 0}>Trước</button>
+        <span>Trang {page + 1} / {query.data.totalPages}</span>
+        <button type="button" className="training-button" onClick={() => setPage(page + 1)} disabled={page + 1 >= query.data.totalPages}>Sau</button>
+      </nav>}
+    </section>
+  )
+}
+
+function FitnessView({ token, horseId, onSession, onBack }) {
+  const fitness = useApiQuery(getHorseFitness, token, { id: horseId, enabled: Boolean(horseId) })
+  const data = fitness.data
+  const recent = data?.recentSessions ?? []
+  const distances = recent.filter(({ distanceM }) => distanceM != null).toReversed()
+  const maxDistance = Math.max(1, ...distances.map(({ distanceM }) => distanceM))
+
+  return (
+    <section className="training-panel">
+      <div className="training-panel-heading">
+        <h2>{data ? `Thể trạng · ${data.horseName}` : 'Thể trạng và tiến độ'}</h2>
+        {onBack && <button className="training-button" type="button" onClick={onBack}>Quay lại</button>}
+      </div>
+      <QueryNotice query={fitness} text="Đang tải thể trạng…" />
+      {data && <>
+        <p className="training-fitness-summary">
+          <strong>{data.healthStatusName || 'Chưa cập nhật sức khỏe'}</strong>
+          {data.trainingLocked && <span>Đang khóa huấn luyện</span>}
+          <span>{data.openAlertCount ?? 0} cảnh báo chưa xử lý</span>
+        </p>
+        {distances.length > 0 && <section className="training-distance" aria-label="Cự ly các buổi tập gần đây">
+          <h3>Cự ly các buổi gần đây</h3>
+          <ul>{distances.map(({ sessionId, sessionDate, distanceM }) => (
+            <li key={sessionId}><span>{localDate(sessionDate)}</span><meter min="0" max={maxDistance} value={distanceM} aria-label={`Cự ly ngày ${localDate(sessionDate)}`} /><strong>{number.format(distanceM)} m</strong></li>
+          ))}</ul>
+        </section>}
+        {!recent.length && <p className="training-placeholder">Chưa có kết quả buổi tập.</p>}
+        {recent.length > 0 && <h3>Kết quả từng buổi tập</h3>}
+        <ul className="training-list">{recent.map((item) => (
+          <li key={item.sessionId}>
+            <div>
+              <strong>{localDate(item.sessionDate)}{item.intensityName && ` · ${item.intensityName}`}</strong>
+              <small>{[item.rating != null && `Đánh giá ${item.rating}/5`, item.heartRateBpm != null && `${item.heartRateBpm} bpm`, item.temperatureC != null && `${number.format(item.temperatureC)} °C`].filter(Boolean).join(' · ')}</small>
+              {item.trainerComment && <p>{item.trainerComment}</p>}
+            </div>
+            <button type="button" className="training-button" onClick={() => onSession(item.sessionId)}>Xem buổi tập</button>
+          </li>
+        ))}</ul>
+      </>}
+    </section>
+  )
+}
+
+export default function TrainingWorkspace({ user, token }) {
+  const { role, id: userId } = user
+  const { tabs, title } = roleViews[role]
+  const owner = role === 'HORSE_OWNER'
+  const ownerHorses = useApiQuery(listOwnerHorses, token, { enabled: owner })
+  const [view, setView] = useState(() => owner && new URLSearchParams(window.location.search).get('view') === 'fitness' ? 'fitness' : tabs[0][0])
+  const [sessionBackView, setSessionBackView] = useState(tabs[0][0])
+  const [fitnessBackView, setFitnessBackView] = useState(tabs[0][0])
+  const [sessionId, setSessionId] = useState(null)
+  const [horseId, setHorseId] = useState(() => owner ? new URLSearchParams(window.location.search).get('horse') : null)
+  const horse = horseId == null ? ownerHorses.data?.[0] : ownerHorses.data?.find((item) => String(item.apiId) === String(horseId))
+  const displayedHorseId = owner ? horse?.apiId : horseId
+  const [selectedPlanId, setSelectedPlanId] = useState(null)
+  const [planToSchedule, setPlanToSchedule] = useState(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  function ownerLink(nextView, id = displayedHorseId) {
+    const params = new URLSearchParams({ view: nextView })
+    if (id != null) params.set('horse', String(id))
+    return '/owner/training?' + params
+  }
+
+  function chooseOwnerHorse(event) {
+    const id = event.target.value
+    setSelectedPlanId(null)
+    setHorseId(id)
+    navigate(activeTab)
+    window.history.replaceState(window.history.state, '', ownerLink(activeTab, id))
+  }
+
+  function navigate(next) {
+    setSessionId(null)
+    setPlanToSchedule(null)
+    setView(next)
+  }
+
+  function openSession(id) {
+    setSessionBackView(view)
+    setSessionId(id)
+    setPlanToSchedule(null)
+    setView('session')
+  }
+
+  function openFitness(id) {
+    const source = view === 'session' ? sessionBackView : view
+    if (source !== 'fitness') setFitnessBackView(source)
+    setHorseId(id)
+    setView('fitness')
+    if (owner) window.history.replaceState(window.history.state, '', ownerLink('fitness', id))
+  }
+
+  function startScheduling(plan) {
+    setPlanToSchedule(plan)
+    setSessionBackView('plans')
+    setView('session')
+  }
+
+  function saved(result, { created } = {}) {
+    setRefreshKey((value) => value + 1)
+    if (created) {
+      setPlanToSchedule(null)
+      setSessionId(result.id)
+    }
+  }
+
+  const section = view === 'session' ? sessionBackView : view
+  const activeTab = section === 'fitness' && role !== 'HORSE_OWNER' ? fitnessBackView : section
+
+  return (
+    <div className={owner ? 'training-workspace owner-training' : 'training-workspace'}>
+      <header className="training-heading">
+        <div>
+          <h1>{title}</h1>
+          {owner && <p>Giáo án, lịch tập và kết quả huấn luyện của từng ngựa.</p>}
+        </div>
+        {owner && horse && <label className="training-field">Chọn ngựa
+          <select name="horse" value={horse.apiId} onChange={chooseOwnerHorse}>
+            {ownerHorses.data.map((item) => <option key={item.apiId} value={item.apiId}>{item.name} · {item.id}</option>)}
+          </select>
+        </label>}
+      </header>
+      {owner && <QueryNotice query={ownerHorses} text="Đang tải danh sách ngựa…" />}
+      {owner && ownerHorses.data?.length > 0 && !horse && <section className="training-panel">
+        <h2>Không tìm thấy ngựa trong danh sách của bạn</h2>
+        <a className="owner-training-link" href="/owner/training">Chọn lại ngựa</a>
+      </section>}
+      {owner && ownerHorses.data?.length === 0 && <section className="training-panel">
+        <h2>Chưa có hồ sơ ngựa</h2>
+        <p>Thêm hồ sơ ngựa để theo dõi giáo án của câu lạc bộ.</p>
+        <a className="owner-training-link" href="/owner/horses">Mở danh sách ngựa →</a>
+      </section>}
+      {tabs.length > 1 && (!owner || horse) && <nav className="training-nav" aria-label="Điều hướng huấn luyện">
+        {tabs.map(([key, label]) => owner
+          ? <a key={key} href={ownerLink(key)} aria-current={key === activeTab ? 'page' : undefined}>{label}</a>
+          : <button type="button" key={key} aria-current={key === activeTab ? 'page' : undefined} onClick={() => navigate(key)}>{label}</button>)}
+      </nav>}
+      {view === 'overview' && <TrainingOverview token={token} onSession={openSession} onHorse={openFitness} onAlerts={() => navigate('alerts')} />}
+      {view === 'plans' && (!owner || horse) && <TrainingPlans key={owner ? horse.apiId : 'club'} ownerHorse={horse} token={token} role={role} userId={userId} onSession={openSession} onHorse={openFitness} onAddSession={startScheduling} refreshKey={refreshKey} selectedPlanId={selectedPlanId} onPlanChange={setSelectedPlanId} />}
+      {(view === 'schedule' || view === 'session') && <TrainingSchedule token={token} role={role} userId={userId} sessionId={view === 'session' ? sessionId : null} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={role === 'HORSE_OWNER' || role === 'CLUB_MANAGER'} />}
+      {view === 'alerts' && <TrainingAlerts token={token} role={role} onSession={openSession} />}
+      {view === 'fitness' && (!owner || horse) && <FitnessView token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
+    </div>
+  )
+}
+
+export function StaffTrainingLayout({ user, children }) {
+  const [signingOut, setSigningOut] = useState(false)
+
+  async function signOut() {
+    setSigningOut(true)
+    try {
+      await logout()
+    } finally {
+      window.location.replace('/')
+    }
+  }
+
+  return (
+    <div className="training-shell">
+      <header className="training-topbar">
+        <a href="/" className="training-brand"><img src={horseMasterLogo} alt="" />HorseMaster</a>
+        <div className="training-account">
+          <div><strong>{user.fullName}</strong><small>{user.role === 'HEAD_TRAINER' ? 'Huấn luyện viên trưởng' : 'Nhân viên chăm sóc'}</small></div>
+          <button type="button" className="training-button" onClick={signOut} disabled={signingOut}>Đăng xuất</button>
+        </div>
+      </header>
+      <main className="training-main">{children}</main>
+    </div>
+  )
+}

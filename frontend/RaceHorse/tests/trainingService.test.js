@@ -1,0 +1,90 @@
+import test, { after, before } from 'node:test'
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+
+const baseUrl = 'http://training.example.test'
+let server
+let training
+
+before(async () => {
+  // Load the same API client as the browser, with Vite supplying import.meta.env.
+  server = await createServer({
+    configFile: false,
+    root: fileURLToPath(new URL('../', import.meta.url)),
+    define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify(baseUrl) },
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, watch: null, ws: false },
+  })
+  training = await server.ssrLoadModule('/api/trainingService.js')
+})
+
+after(async () => {
+  await server?.close()
+})
+
+const planBody = {
+  horseId: 11, templateId: 2, startDate: '2026-12-07', endDate: '2026-12-21', goal: 'Tăng sức bền',
+}
+const sessionBody = {
+  sessionDate: '2026-12-07', startTime: '07:30', distanceM: 600,
+  intensity: 'LIGHT', surface: 'TURF', volume: 'Hai lượt', groomId: 33,
+}
+const groomBody = { groomId: 33 }
+const evaluation = { rating: 4, comment: 'Đạt mục tiêu', videoUrls: ['https://example.test/review'] }
+const cancellation = { reason: 'Sân chưa sẵn sàng' }
+const vitals = { heartRateBpm: 80, temperatureC: 38.5, respiratoryRate: 24, speedKmh: 25, weightKg: 480 }
+
+const cases = [
+  ['listTrainingPlans', 'GET', '/api/training-plans?horseId=11&trainerId=3&phase=BASE&status=ACTIVE&page=0&size=20',
+    { horseId: 11, trainerId: 3, phase: 'BASE', status: 'ACTIVE', page: 0, size: 20 }],
+  ['listTrainingPlans', 'GET', '/api/training-plans', { horseId: null, status: '' }],
+  ['getTrainingPlan', 'GET', '/api/training-plans/12', { id: 12 }],
+  ['createTrainingPlan', 'POST', '/api/training-plans', { body: planBody }, planBody],
+  ['closeTrainingPlan', 'PUT', '/api/training-plans/12/close', { id: 12 }],
+  ['listTrainingTemplates', 'GET', '/api/training-templates', {}],
+  ['listUncoveredHorses', 'GET', '/api/training-plans/uncovered-horses', {}],
+  ['listTrainingSessions', 'GET', '/api/training-sessions?date=2026-12-07', { date: '2026-12-07' }],
+  ['getTrainingSession', 'GET', '/api/training-sessions/15', { id: 15 }],
+  ['createTrainingSession', 'POST', '/api/training-plans/12/sessions', { planId: 12, body: sessionBody }, sessionBody],
+  ['updateTrainingSession', 'PUT', '/api/training-sessions/15', { id: 15, body: sessionBody }, sessionBody],
+  ['assignTrainingGroom', 'PUT', '/api/training-sessions/15/groom', { id: 15, body: groomBody }, groomBody],
+  ['completeTrainingSession', 'POST', '/api/training-sessions/15/complete', { id: 15 }],
+  ['evaluateTrainingSession', 'POST', '/api/training-sessions/15/evaluate', { id: 15, body: evaluation }, evaluation],
+  ['cancelTrainingSession', 'POST', '/api/training-sessions/15/cancel', { id: 15, body: cancellation }, cancellation],
+  ['recordTrainingVitals', 'POST', '/api/training-sessions/15/vital-signs', { sessionId: 15, body: vitals }, vitals],
+  ['listThresholdAlerts', 'GET', '/api/threshold-alerts?horseId=11&handled=false&page=0&size=20',
+    { horseId: 11, handled: false, page: 0, size: 20 }],
+  ['handleThresholdAlert', 'PUT', '/api/threshold-alerts/16/handle', { id: 16 }],
+  ['getTrainingDashboard', 'GET', '/api/training/dashboard', {}],
+  ['getHorseFitness', 'GET', '/api/horses/11/fitness', { id: 11 }],
+]
+
+for (const [name, method, path, options, body] of cases) {
+  test(`${name} sends ${method} ${path}`, async (t) => {
+    const result = { warnings: ['Đã điều chỉnh tải tập.'] }
+    const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(result))
+    const signal = new AbortController().signal
+
+    assert.deepEqual(await training[name]({ ...options, token: 'test-token', signal }), result)
+    assert.equal(fetch.mock.callCount(), 1)
+    const [url, request] = fetch.mock.calls[0].arguments
+    assert.equal(url, baseUrl + path)
+    assert.equal(request.method ?? 'GET', method)
+    assert.equal(request.signal, signal)
+    assert.equal(request.headers.get('authorization'), 'Bearer test-token')
+    assert.equal(request.headers.get('content-type'), body === undefined ? null : 'application/json')
+    assert.equal(request.body, body === undefined ? undefined : JSON.stringify(body))
+  })
+}
+
+test('a rejected write preserves the backend message and status without retrying', async (t) => {
+  const message = 'Ngựa đang khóa huấn luyện.'
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ message }, { status: 409 }))
+
+  await assert.rejects(training.createTrainingPlan({ token: 'test-token', body: planBody }), {
+    status: 409,
+    message,
+  })
+  assert.equal(fetch.mock.callCount(), 1)
+})

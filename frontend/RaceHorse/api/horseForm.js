@@ -1,5 +1,10 @@
 import { calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
 
+export function canEditOwnerHorse(horse, user) {
+  return user?.role === 'HORSE_OWNER' && horse?.ownerId != null && horse.ownerId === user.id
+    && (horse.registrationStatus === 'DRAFT' || horse.registrationStatus === 'REJECTED')
+}
+
 export function horseToForm(horse = {}) {
   return {
     id: horse.id,

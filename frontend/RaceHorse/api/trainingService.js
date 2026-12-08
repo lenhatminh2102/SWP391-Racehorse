@@ -1,0 +1,89 @@
+import { apiRequest } from './apiClient.js'
+
+const plansPath = '/api/training-plans'
+const sessionsPath = '/api/training-sessions'
+const alertsPath = '/api/threshold-alerts'
+
+function readList(path, filters, options) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value != null && value !== '') query.set(key, value)
+  }
+  return apiRequest(query.size ? `${path}?${query}` : path, options)
+}
+
+export function listTrainingPlans({ token, signal, horseId, trainerId, phase, status, page, size }) {
+  return readList(plansPath, { horseId, trainerId, phase, status, page, size }, { token, signal })
+}
+
+export function getTrainingPlan({ id, token, signal }) {
+  return apiRequest(`${plansPath}/${encodeURIComponent(id)}`, { token, signal })
+}
+
+export function createTrainingPlan({ token, signal, body }) {
+  return apiRequest(plansPath, { method: 'POST', token, signal, body })
+}
+
+export function closeTrainingPlan({ id, token, signal }) {
+  return apiRequest(`${plansPath}/${encodeURIComponent(id)}/close`, { method: 'PUT', token, signal })
+}
+
+export function listTrainingTemplates({ token, signal }) {
+  return apiRequest('/api/training-templates', { token, signal })
+}
+
+export function listUncoveredHorses({ token, signal }) {
+  return apiRequest(`${plansPath}/uncovered-horses`, { token, signal })
+}
+
+export function listTrainingSessions({ token, signal, date }) {
+  return readList(sessionsPath, { date }, { token, signal })
+}
+
+export function getTrainingSession({ id, token, signal }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { token, signal })
+}
+
+export function createTrainingSession({ planId, token, signal, body }) {
+  return apiRequest(`${plansPath}/${encodeURIComponent(planId)}/sessions`, { method: 'POST', token, signal, body })
+}
+
+export function updateTrainingSession({ id, token, signal, body }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { method: 'PUT', token, signal, body })
+}
+
+export function assignTrainingGroom({ id, token, signal, body }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/groom`, { method: 'PUT', token, signal, body })
+}
+
+export function completeTrainingSession({ id, token, signal }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/complete`, { method: 'POST', token, signal })
+}
+
+export function evaluateTrainingSession({ id, token, signal, body }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/evaluate`, { method: 'POST', token, signal, body })
+}
+
+export function cancelTrainingSession({ id, token, signal, body }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/cancel`, { method: 'POST', token, signal, body })
+}
+
+export function recordTrainingVitals({ sessionId, token, signal, body }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(sessionId)}/vital-signs`, { method: 'POST', token, signal, body })
+}
+
+export function listThresholdAlerts({ token, signal, horseId, handled, page, size }) {
+  return readList(alertsPath, { horseId, handled, page, size }, { token, signal })
+}
+
+export function handleThresholdAlert({ id, token, signal }) {
+  return apiRequest(`${alertsPath}/${encodeURIComponent(id)}/handle`, { method: 'PUT', token, signal })
+}
+
+export function getTrainingDashboard({ token, signal }) {
+  return apiRequest('/api/training/dashboard', { token, signal })
+}
+
+export function getHorseFitness({ id, token, signal }) {
+  return apiRequest(`/api/horses/${encodeURIComponent(id)}/fitness`, { token, signal })
+}

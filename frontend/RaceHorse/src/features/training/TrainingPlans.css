@@ -1,0 +1,195 @@
+.training-plans {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.training-plans-surface {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+}
+
+.training-plans-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.training-plans-heading h2,
+.training-plans h3 {
+  margin: 0;
+}
+
+.training-plans-heading p {
+  margin: 6px 0 0;
+  color: #6f6358;
+}
+
+.training-plans-filters,
+.training-plans-actions,
+.training-plans-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.training-plans-filters:empty {
+  display: none;
+}
+
+.training-plans-filters .training-field {
+  min-width: min(180px, 100%);
+}
+
+.training-plans-form,
+.training-plans-sessions {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.training-plans-form fieldset,
+.training-plans dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  min-width: 0;
+}
+
+.training-plans-form fieldset {
+  padding: 0;
+  border: 0;
+}
+
+.training-plans-wide {
+  grid-column: 1 / -1;
+}
+
+.training-plans .training-field :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+
+.training-plans .training-field textarea {
+  resize: vertical;
+}
+
+.training-plans .training-error p,
+.training-plans .training-notice p,
+.training-plans-confirm p {
+  margin: 0;
+}
+
+.training-plans :is(.training-error, .training-notice) p + p,
+.training-plans .training-error button {
+  margin-top: 8px;
+}
+
+.training-plans-template,
+.training-plans-confirm,
+.training-plans-summary {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #e8e0d8;
+  border-radius: 10px;
+  background: #f7f4ee;
+}
+
+.training-plans-confirm {
+  border-color: #a56b43;
+  background: #fbf1e4;
+}
+
+.training-plans dt,
+.training-plans-rows small,
+.training-plans-empty {
+  color: #6f6358;
+}
+
+.training-plans dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.training-plans-status {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: #65594e;
+  background: #f0ece6;
+  font-size: .85em;
+  font-weight: 650;
+}
+
+.training-plans-status[data-active="true"] {
+  color: #285842;
+  background: #e7f2e9;
+}
+
+.training-plans-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #e8e0d8;
+}
+
+.training-plans-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr) minmax(0, .55fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid #e8e0d8;
+}
+
+.training-plans-sessions .training-plans-rows li {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .5fr) auto;
+}
+
+.training-plans-rows :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.training-plans-empty {
+  margin: 0;
+  padding: 12px 0;
+}
+
+.training-plans-pagination {
+  justify-content: end;
+}
+
+@media (max-width: 640px) {
+  .training-plans-form fieldset,
+  .training-plans dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .training-plans-rows li,
+  .training-plans-sessions .training-plans-rows li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .training-plans-rows li > div {
+    grid-column: 1 / -1;
+  }
+
+  .training-plans-rows li button {
+    justify-self: start;
+  }
+
+  .training-plans-filters .training-field {
+    flex: 1 1 180px;
+  }
+}

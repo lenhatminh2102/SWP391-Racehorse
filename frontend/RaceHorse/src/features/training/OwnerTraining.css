@@ -1,0 +1,43 @@
+.training-workspace.owner-training {
+  --training-ink: var(--owner-ink);
+  --training-muted: var(--owner-muted);
+  --training-line: var(--owner-rule);
+  --training-paper: var(--owner-card);
+  --training-brand: var(--owner-brown);
+  --training-green: var(--owner-focus);
+  gap: 1.5rem;
+}
+.owner-training :is(h1,h2,h3) { font: normal 1.5rem/1.16 Georgia, 'Times New Roman', serif; letter-spacing: -.035em; color: var(--training-brand); overflow-wrap: anywhere; }
+.owner-training .training-heading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
+.owner-training .training-heading h1 { font-size: clamp(2.65rem, 4.6vw, 4rem); }
+.owner-training .training-heading p { margin-top: .65rem; font-size: 1rem; color: var(--training-muted); }
+.owner-training .training-heading select { min-width: 12rem; }
+.owner-training .training-panel { border: 1px solid var(--training-line); border-radius: 4px; padding: clamp(1.25rem, 2.3vw, 2rem); gap: 1.4rem; }
+.owner-training .training-session-panel { padding: 0; gap: 0; }
+.owner-training .training-panel h2 { font-size: clamp(1.75rem, 2.7vw, 2.5rem); }
+.owner-training .training-nav { gap: 1.75rem; }
+.owner-training .training-nav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--training-muted);
+  border-bottom: 3px solid transparent;
+  padding: .5rem .1rem;
+  font-weight: 650;
+}
+.owner-training .training-nav a[aria-current], .owner-training .training-nav a:hover { color: var(--training-brand); border-bottom-color: var(--training-brand); }
+.owner-training :focus-visible { outline: 2px solid var(--training-green); outline-offset: 3px; }
+.owner-training .training-field > select { min-height: 44px; border: 1px solid var(--owner-rule); border-radius: 4px; background: white; color: var(--training-brand); }
+.owner-training .training-button { border-color: var(--owner-rule); border-radius: 4px; min-height: 44px; }
+.owner-training .training-button:hover { background: var(--owner-paper); }
+.owner-training .training-plans-summary, .owner-training .training-distance { border: 0; border-radius: 3px; background: var(--owner-paper); padding: 1.25rem 1.4rem; }
+.owner-training .training-plans-summary dl { display: flex; flex-wrap: wrap; gap: 1rem 3rem; }
+.owner-training .training-plans-wide { width: 100%; }
+.owner-training .training-plans-heading p, .owner-training .training-plans-empty, .owner-training .training-plans :is(dt, small) { color: var(--training-muted); }
+.owner-training .training-plans-empty button { margin-top: .6rem; }
+.owner-training .training-plans-rows { border-color: var(--training-line); font-variant-numeric: tabular-nums; }
+.owner-training .training-plans-rows li { padding: 1rem 0; border-color: var(--training-line); }
+.owner-training .training-distance li { padding: .45rem 0; font-variant-numeric: tabular-nums; }
+.owner-training .training-distance meter { accent-color: var(--training-green); }
+.owner-training-link { display: inline-flex; align-items: center; min-height: 44px; justify-self: start; color: var(--training-brand); text-underline-offset: 3px; }

@@ -1,0 +1,167 @@
+.training-panel.training-session-panel {
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+}
+
+.training-session-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: clamp(16px, 3vw, 26px);
+  border-bottom: 1px solid var(--training-line, #dfd7cb);
+}
+
+.training-session-heading h2 {
+  margin: 0;
+  font-size: clamp(20px, 2.5vw, 28px);
+  line-height: 1.2;
+}
+
+.training-session-heading p {
+  margin: 6px 0 0;
+  color: var(--training-muted, #685d52);
+  font-size: .9rem;
+}
+
+.training-session-actions {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.training-session-actions .training-button { min-height: 42px; }
+.training-session-actions input[type="date"] { min-width: 145px; }
+
+.training-session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 clamp(16px, 3vw, 26px);
+}
+
+.training-session-row {
+  display: grid;
+  grid-template-columns: minmax(70px, .45fr) minmax(0, 2fr) minmax(105px, .75fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding-block: 16px;
+}
+
+.training-session-row + .training-session-row { border-top: 1px solid var(--training-line, #dfd7cb); }
+
+.training-session-row time {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.training-session-row-info {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.training-session-row-info strong { overflow-wrap: anywhere; }
+.training-session-row-info > span {
+  color: var(--training-muted, #685d52);
+  font-size: .85rem;
+  line-height: 1.35;
+}
+
+.training-session-status {
+  display: inline-block;
+  width: fit-content;
+  border-radius: 100px;
+  padding: 5px 10px;
+  background: #f1ebe1;
+  color: #544637;
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.training-session-status[data-status="DONE"] { background: #e3eee3; color: #285238; }
+.training-session-status[data-status="CANCELED"] { background: #f9e7e3; color: #822f28; }
+.training-session-status[data-status="MISSED"] { background: #f5ebcc; color: #655019; }
+
+.training-session-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 24px;
+  margin: 0;
+  padding: clamp(16px, 3vw, 26px);
+}
+
+.training-session-details :is(dt, dd) { margin: 0; }
+.training-session-details dt { color: var(--training-muted, #685d52); font-size: .85rem; }
+.training-session-details dd { margin-top: 5px; overflow-wrap: anywhere; }
+.training-session-details dd ul { margin: 0; padding-inline-start: 18px; }
+
+.training-session-feedback,
+.training-session-empty,
+.training-session-footer {
+  margin: 0;
+  padding: 14px clamp(16px, 3vw, 26px);
+}
+
+.training-session-empty { color: var(--training-muted, #685d52); }
+.training-session-feedback > p:first-child { margin-top: 0; }
+
+.training-session-form {
+  padding: 0 clamp(16px, 3vw, 26px) clamp(16px, 3vw, 26px);
+}
+
+.training-session-heading + .training-session-form { padding-top: clamp(16px, 3vw, 26px); }
+
+.training-session-form fieldset {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 14px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--training-line, #dfd7cb);
+  border-radius: 10px;
+}
+
+.training-session-form legend { padding: 0 7px; font-weight: 700; }
+.training-session-form p { margin: 0; }
+.training-session-form small { color: var(--training-muted, #685d52); line-height: 1.35; }
+
+.training-session-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.training-session-wide { grid-column: 1 / -1; }
+
+.training-session-warnings {
+  margin: 0 clamp(16px, 3vw, 26px) 14px;
+  padding: 12px 14px;
+  border-left: 3px solid #a67f32;
+  border-radius: 4px;
+  background: #f8efd8;
+  color: #4d3a17;
+}
+
+.training-session-feedback .training-session-warnings { margin-inline: 0; }
+.training-session-warnings ul { margin: 6px 0 0; padding-inline-start: 20px; }
+
+@media (max-width: 660px) {
+  .training-session-row {
+    grid-template-columns: minmax(62px, auto) minmax(0, 1fr);
+    gap: 10px 14px;
+  }
+
+  .training-session-row .training-button { justify-self: start; }
+  .training-session-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 380px) {
+  .training-session-fields { grid-template-columns: minmax(0, 1fr); }
+}

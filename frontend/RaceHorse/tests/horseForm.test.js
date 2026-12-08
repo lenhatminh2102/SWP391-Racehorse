@@ -74,12 +74,51 @@ test('admission draft sends parent references using the dossier contract', () =>
   assert.deepEqual(request, {
     name: existingHorse.name, birthDate: existingHorse.birthDate, sex: existingHorse.sex,
     color: existingHorse.color, microchipId: existingHorse.microchipId, registrationNo: existingHorse.registrationNo,
+    breed: existingHorse.breed, declaredMedicalHistory: existingHorse.declaredMedicalHistory,
     sire: { horseId: 3 }, dam: { horseId: 4 },
   })
+})
+
+test('renaming an admission horse keeps the saved breed and medical history', () => {
+  const form = { ...horseToForm(existingHorse), name: 'Tên mới' }
+  const request = toDossierRequest(toSaveHorseRequest(form))
+  assert.equal(request.name, 'Tên mới')
+  assert.equal(request.breed, existingHorse.breed)
+  assert.equal(request.declaredMedicalHistory, existingHorse.declaredMedicalHistory)
 })
 
 test('admission requires a date of birth while a horse profile can omit it', () => {
   const profile = toSaveHorseRequest({ name: 'Ngựa mới', gender: 'MALE' })
   assert.equal(profile.birthDate, null)
   assert.throws(() => toDossierRequest(profile), /ngày sinh/)
+})
+
+test('admission race history preserves untouched records and can clear all records explicitly', () => {
+  const profile = toSaveHorseRequest(horseToForm(existingHorse))
+  assert.equal(Object.hasOwn(toDossierRequest(profile), 'previousRaces'), false)
+  assert.equal(Object.hasOwn(toDossierRequest(profile, null), 'previousRaces'), false)
+  assert.deepEqual(toDossierRequest(profile, []).previousRaces, [])
+})
+
+test('admission converts race form fields to the backend contract', () => {
+  const profile = toSaveHorseRequest(horseToForm(existingHorse))
+  const previousRaces = [{ id: 3, raceName: '  Cúp Phú Thọ ', raceDate: '2024-05-01', racecourse: '  ', distanceM: '1600', finishPosition: '2', prizeAmount: '0' }]
+  assert.deepEqual(toDossierRequest(profile, previousRaces).previousRaces, [{
+    raceName: 'Cúp Phú Thọ', raceDate: '2024-05-01', racecourse: null,
+    distanceM: 1600, finishPosition: 2, prizeAmount: 0,
+  }])
+})
+
+test('admission rejects incomplete or invalid race entries before saving', () => {
+  const profile = toSaveHorseRequest(horseToForm(existingHorse))
+  const race = { raceName: 'Cúp Phú Thọ', raceDate: '2024-05-01' }
+  for (const [invalid, message] of [
+    [{ raceName: ' ' }, /Tên giải/],
+    [{ raceDate: '2099-12-31' }, /Ngày đua/],
+    [{ distanceM: '199' }, /Cự ly/],
+    [{ finishPosition: '1.5' }, /Hạng về đích/],
+    [{ prizeAmount: '-1' }, /Tiền thưởng/],
+  ]) {
+    assert.throws(() => toDossierRequest(profile, [{ ...race, ...invalid }]), message)
+  }
 })

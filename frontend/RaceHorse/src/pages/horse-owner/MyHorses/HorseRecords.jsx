@@ -4,22 +4,27 @@ import { apiAssetUrl } from '../../../../api/apiClient.js'
 import { getHorseMedicalHistory, horseHealthStatuses } from '../../../../api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 
-export function HorseDocumentLink({ file, token, className, children }) {
-  const [error, setError] = useState('')
+export function HorseDocumentLink({ file, token, className, missingFileMessage, children }) {
+  const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   async function download() {
     setPending(true)
-    setError('')
+    setError(null)
     try {
       await saveAdmissionDownload(file.admissionId, file.id, file.fileName, token)
     } catch (requestError) {
-      setError(requestError.message)
+      setError(requestError)
     } finally {
       setPending(false)
     }
   }
   if (file.source === 'ADMISSION') {
-    return <span><button type="button" className={className} disabled={pending} onClick={download}>{pending ? 'Đang tải…' : children}</button>{error && <span role="alert"> {error}</span>}</span>
+    return <span>
+      <button type="button" className={className} disabled={pending} onClick={download}>{pending ? 'Đang tải…' : children}</button>
+      {error && (error.status === 404 && missingFileMessage
+        ? missingFileMessage
+        : <span role="alert"> {error.message}</span>)}
+    </span>
   }
   const url = apiAssetUrl(file.fileUrl)
   return url ? <a className={className} href={url} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>
