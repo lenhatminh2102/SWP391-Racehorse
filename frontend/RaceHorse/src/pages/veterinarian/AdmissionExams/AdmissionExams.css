@@ -38,6 +38,16 @@
   border-top: 1px solid var(--vet-line);
 }
 
+.vet-admission-decision {
+  display: grid;
+  gap: .35rem;
+}
+
+.vet-admission-decision > p:not(.vet-message) {
+  color: var(--vet-muted);
+  font-size: .875rem;
+}
+
 .vet-admission-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

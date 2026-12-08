@@ -1,16 +1,29 @@
 # Flow 1 — Bàn giao FE và BE
 
-## Cập nhật 07/12/2026 — BE `origin/main` (`ef5ae63`)
+## Cập nhật 09/12/2026
+
+Đối chiếu Flow 1 trên FE nhánh `thông` và BE `main` (`f10cacd`), dùng Swagger ở localhost, mã nguồn và dữ liệu mẫu.
 
 ### FE đã nối
 
-Đủ 22 endpoint của `/api/admissions`: tạo/sửa, giấy tờ, nộp hồ sơ, hàng chờ, hẹn lịch, khám và xếp chuồng. Đã dợt luồng trên H2. Upload thành công dùng tệp thử vì chưa cấu hình Cloudinary thật.
+- Manager mở **Chỉnh sửa trạng thái** tại danh sách ngựa để hẹn khám, đổi lịch, đối chiếu giấy tờ và duyệt khi đủ điều kiện. Màn hình tải hồ sơ nhập chuồng mới nhất qua `GET /api/horses/{id}/review` và dùng ID của hồ sơ khi gọi `/api/admissions/{id}/schedule`. Hồ sơ cũ chưa có bản ghi nhập chuồng đi qua `/api/horses/{id}/refer-to-vet`.
+- Chủ ngựa sửa hồ sơ `RETURNED`, bổ sung giấy tờ và nộp lại qua cùng ID nhập chuồng. Chi tiết ngựa tải thành tích từ `GET /api/horses/{id}/race-history` và các lần cân từ `GET /api/horses/{id}/medical-history?weightsOnly=true`.
+- Bác sĩ mở ca khám từ thông báo và chỉ có thể ghi kết quả từ ngày hẹn, sau khi đối chiếu giấy tờ. API chi tiết xác định ca hiện chờ khám hay chờ kết luận.
 
 ### Việc cần sửa ở BE
 
-- **Ưu tiên** `POST /api/horses/{horseId}/submit` — trả `admissionId` cho cùng ngựa để quản lý hẹn lịch hoặc đưa vào hàng chờ. Nộp lại không tạo trùng.
-- `POST /api/admissions` và `PUT /api/admissions/{id}` — lưu thêm giống, cân nặng và tiền sử sức khỏe.
-- `GET /api/horses/{horseId}/review` — trả hồ sơ mới nhất theo quyền xem, kể cả ngoài trạng thái đã hẹn.
+| Mức | Endpoint | Khoảng trống nghiệp vụ |
+| --- | --- | --- |
+| Quyền xem bản nháp | `GET /api/horses`, `GET /api/horses/{id}` | FE Manager tải các trạng thái đã nộp, đã duyệt và bị từ chối. Bản nháp bị ẩn cả trong danh sách và khi mở link chi tiết trên FE. BE vẫn trả bản nháp nếu gọi API bằng tài khoản Manager. Cần giới hạn quyền ở BE, kể cả trên giấy tờ, ảnh và bệnh án của bản nháp. |
+| Hồ sơ đã nộp chỉ xem | `POST /api/horses/{id}/cancel`, `POST /api/admissions/{id}/cancel`, `POST /api/admissions/{id}/stay-in-queue` | FE Chủ ngựa đã bỏ các thao tác ghi ở trạng thái đã nộp, đã hẹn và đang chờ. BE vẫn cho phép gọi trực tiếp các thao tác hủy hoặc xác nhận tiếp tục chờ theo hợp đồng hiện tại. |
+| Chặn phân công | `POST /api/admissions/{id}/schedule`, `/reschedule`, `POST /api/horses/{id}/refer-to-vet` | Hợp đồng chỉ nhận ngày đến, ô chuồng và lý do bỏ qua hàng chờ. Cần nhận và trả thông tin bác sĩ được giao, gửi thông báo cho đúng người. API chi tiết, tải giấy tờ, hàng chờ, ghi khám và lưu kết luận cần kiểm tra phân công. `vetId` lúc `admit` là bác sĩ phụ trách sau nhập chuồng. |
+| Kiểm tra điều kiện nộp | `POST /api/horses/{id}/submit` | Đã tạo hồ sơ nhập chuồng và có thể tra qua `/review`. Cần kiểm tra hồ sơ cá nhân, giấy tờ và gửi thông báo cho Manager giống `POST /api/admissions/{id}/submit`. |
+| Ca đã khám nhưng thiếu nhân sự | `POST /api/admissions/{id}/admit` và `/wait` | Khi hết năng lực nhân sự, BE hướng dẫn đưa vào hàng chờ nhưng `/wait` chỉ nhận `SUBMITTED`. Cần chốt thao tác tiếp theo cho ca `SCHEDULED`, cách giữ kết quả khám và ô chuồng. |
+| Trạng thái hàng chờ | `GET /api/admissions/exam-queue` | Trả cả ca chưa khám và ca đã khám chờ kết luận. Bản tóm tắt bỏ trường `exam`, khiến FE chỉ có thể phân biệt khi mở chi tiết. Cần trả trạng thái của từng ca trong danh sách. |
+| Xác nhận chờ | `POST /api/admissions/{id}/stay-in-queue` | Cần từ chối xác nhận khi chưa có yêu cầu còn hiệu lực. |
+| Cân nặng trong hồ sơ nhập chuồng | `POST /api/admissions`, `PUT /api/admissions/{id}` | Đã hỗ trợ giống và tiền sử sức khỏe. FE lưu cân nặng bằng một yêu cầu `PUT /api/horses/{id}` riêng. Thêm `weightKg` vào hồ sơ nhập chuồng nếu cần lưu trong cùng giao dịch. |
+
+Dữ liệu mẫu Thiên Mã và Phong Vân trả đăng ký `APPROVED` trong khi hồ sơ nhập chuồng còn xử lý. FE dùng hồ sơ nhập chuồng làm căn cứ cho các nút trong hộp thoại. Lục Bảo cũng có hồ sơ nhập chuồng `REJECTED` nhưng ngựa mang trạng thái `APPROVED`, nên BE chưa cho xóa hoặc nộp lại mẫu này. Ca từ chối mới chuyển cả hồ sơ và ngựa sang `REJECTED`.
 
 <details>
 <summary>Đối chiếu cũ ngày 06/12/2026</summary>

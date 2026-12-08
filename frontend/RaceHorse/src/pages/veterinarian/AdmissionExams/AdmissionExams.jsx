@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { decideAdmissionExam, getAdmission, getAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
 import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabels, listHorseDocuments } from '../../../../api/horseService.js'
 import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
@@ -18,17 +18,50 @@ function decisionLabel(value) {
   return value ? 'Đủ điều kiện nhập chuồng' : 'Chưa đủ điều kiện nhập chuồng'
 }
 
+function AdmissionDecisionField({ required = false, disabled }) {
+  const id = useId()
+  const [decision, setDecision] = useState('')
+
+  return (
+    <div className="vet-admission-decision">
+      <label className="vet-field" htmlFor={id}>Kết luận nhập chuồng</label>
+      <select id={id} name="approvedForAdmission" value={decision} required={required}
+        disabled={disabled} aria-describedby={`${id}-hint`} onChange={(event) => setDecision(event.target.value)}>
+        <option value="" disabled={required}>{required ? 'Chọn kết luận' : 'Kết luận sau'}</option>
+        <option value="true">{decisionLabel(true)}</option>
+        <option value="false">{decisionLabel(false)}</option>
+      </select>
+      <p id={`${id}-hint`} className={decision === 'false' ? 'vet-message vet-error' : undefined} aria-live="polite">
+        {decision === 'false'
+          ? 'Khi lưu, hệ thống sẽ từ chối hồ sơ và trả ô chuồng đã giữ.'
+          : decision === 'true'
+            ? 'Quản lý sẽ tiếp tục bước tiếp nhận ngựa.'
+            : 'Hồ sơ tiếp tục nằm trong danh sách chờ cho đến khi có kết luận.'}
+      </p>
+    </div>
+  )
+}
+
 function ExamForm({ busy, onSubmit }) {
   function submit(event) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
+    const diagnosis = fields.get('diagnosis').trim()
+    if (!diagnosis) {
+      const input = event.currentTarget.elements.namedItem('diagnosis')
+      input.setCustomValidity('Vui lòng nhập chẩn đoán.')
+      input.reportValidity()
+      return
+    }
+    const decision = fields.get('approvedForAdmission')
     onSubmit({
       symptoms: fields.get('symptoms').trim() || null,
-      diagnosis: fields.get('diagnosis').trim(),
+      diagnosis,
       healthStatus: fields.get('healthStatus'),
       fitForTraining: fields.get('fitForTraining') === 'true',
       weightKg: fields.get('weightKg') === '' ? null : Number(fields.get('weightKg')),
       examFee: fields.get('examFee') === '' ? null : Number(fields.get('examFee')),
+      approvedForAdmission: decision === '' ? null : decision === 'true',
     })
   }
 
@@ -36,7 +69,8 @@ function ExamForm({ busy, onSubmit }) {
     <form className="vet-admission-section" onSubmit={submit}>
       <h3>Ghi kết quả khám</h3>
       <label className="vet-field">Triệu chứng<textarea name="symptoms" maxLength={1000} /></label>
-      <label className="vet-field">Chẩn đoán<textarea name="diagnosis" required maxLength={1000} /></label>
+      <label className="vet-field">Chẩn đoán<textarea name="diagnosis" required maxLength={1000}
+        onChange={(event) => event.currentTarget.setCustomValidity('')} /></label>
       <label className="vet-field">Tình trạng sức khỏe
         <select name="healthStatus" defaultValue="" required>
           <option value="" disabled>Chọn tình trạng</option>
@@ -50,14 +84,15 @@ function ExamForm({ busy, onSubmit }) {
           <option value="false">Không</option>
         </select>
       </label>
-      <label className="vet-field">Cân nặng (kg)<input type="number" name="weightKg" min={50} max={1500} step="0.1" /></label>
+      <label className="vet-field">Cân nặng đo khi khám (kg)<input type="number" name="weightKg" min={50} max={1500} step="0.1" /></label>
       <label className="vet-field">Phí khám (VNĐ)<input type="number" name="examFee" min={0} step="1" /></label>
+      <AdmissionDecisionField disabled={busy} />
       <div className="vet-actions"><button className="vet-button vet-primary" type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu kết quả khám'}</button></div>
     </form>
   )
 }
 
-function ExamResult({ busy, exam, canDecide, onDecide }) {
+function ExamResult({ busy, exam, canDecide, awaitingAdmission, onDecide }) {
   return (
     <section className="vet-admission-section" aria-label="Kết quả khám">
       <h3>Kết quả khám</h3>
@@ -70,18 +105,13 @@ function ExamResult({ busy, exam, canDecide, onDecide }) {
         {exam.examFee != null && <div><dt>Phí khám</dt><dd>{feeFormat.format(exam.examFee)}</dd></div>}
         <div><dt>Kết luận nhập chuồng</dt><dd>{decisionLabel(exam.approvedForAdmission)}</dd></div>
       </dl>
+      {awaitingAdmission && <p>Quản lý có thể tiếp tục nhận ngựa vào chuồng.</p>}
       {canDecide && <form onSubmit={(event) => {
         event.preventDefault()
         const decision = new FormData(event.currentTarget).get('approvedForAdmission')
         onDecide(decision === 'true')
       }}>
-        <label className="vet-field">Chọn kết luận nhập chuồng
-          <select name="approvedForAdmission" defaultValue="" required>
-            <option value="" disabled>Chọn kết luận</option>
-            <option value="true">{decisionLabel(true)}</option>
-            <option value="false">{decisionLabel(false)}</option>
-          </select>
-        </label>
+        <AdmissionDecisionField required disabled={busy} />
         <div className="vet-actions">
           <button className="vet-button vet-primary" type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu kết luận'}</button>
         </div>
@@ -150,6 +180,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const feedback = useRef(null)
   const { id } = entry
 
   useEffect(() => {
@@ -161,6 +192,10 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
     })
     return () => controller.abort()
   }, [id, token, loadAttempt])
+
+  useEffect(() => {
+    if (message || error) feedback.current?.focus()
+  }, [message, error])
 
   function reloadDetail() {
     setDetail(null)
@@ -182,7 +217,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
         ...saved,
         previousRaces: saved.previousRaces ?? current?.previousRaces,
       }))
-      setMessage(successMessage)
+      setMessage(saved.exam?.approvedForAdmission == null ? 'Đã lưu kết quả khám. Hồ sơ đang chờ kết luận.' : successMessage)
       onSaved()
     } catch (requestError) {
       setError(requestError)
@@ -195,7 +230,8 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
   const exam = detail?.exam
   const scheduled = detail?.status === 'SCHEDULED'
   const todayISO = getOwnerToday()
-  const canRecord = scheduled && detail.papersChecked && detail.arrivalDate && detail.arrivalDate <= todayISO
+  const arrived = detail?.arrivalDate && detail.arrivalDate <= todayISO
+  const canRecord = scheduled && detail.papersChecked && arrived
 
   return (
     <VetDialog title={title} onClose={() => { if (!busy) onClose() }}>
@@ -211,22 +247,27 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
             <div><dt>Chủ ngựa</dt><dd>{detail.owner?.fullName || 'Chưa cập nhật'}</dd></div>
             <div><dt>Ngày hẹn</dt><dd>{formatExamDay(detail.arrivalDate)}</dd></div>
             <div><dt>Giấy tờ gốc</dt><dd>{detail.papersChecked ? 'Đã đối chiếu' : 'Chờ đối chiếu'}</dd></div>
+            <div><dt>Trạng thái hồ sơ</dt><dd>{detail.statusLabel || 'Chưa cập nhật'}</dd></div>
+            {detail.horse?.breedLabel && <div><dt>Giống ngựa</dt><dd>{detail.horse.breedLabel}</dd></div>}
+            {detail.horse?.microchipId && <div><dt>Microchip</dt><dd>{detail.horse.microchipId}</dd></div>}
             {detail.horse?.weightKg != null && <div><dt>Cân nặng</dt><dd>{weightFormat.format(detail.horse.weightKg)} kg</dd></div>}
+            {detail.decisionReason && <div><dt>Lý do xử lý hồ sơ</dt><dd>{detail.decisionReason}</dd></div>}
           </dl>
           <AdmissionHistory medicalHistory={detail.horse?.declaredMedicalHistory} previousRaces={detail.previousRaces} />
           <AdmissionDocuments admissionId={id} horseId={detail.horse?.id} token={token} documents={detail.documents} />
-          {message && <p className="vet-message" role="status">{message}</p>}
+          {message && <p ref={feedback} tabIndex={-1} className="vet-message" role="status">{message}</p>}
           {error && <div className="vet-admission-section">
-            <p className="vet-message vet-error" role="alert">{error.message || 'Không lưu được kết quả khám. Hãy thử lại.'}</p>
+            <p ref={feedback} tabIndex={-1} className="vet-message vet-error" role="alert">{error.message || 'Không lưu được kết quả khám. Hãy thử lại.'}</p>
             {error.status === 409 && <button type="button" className="vet-button" onClick={reloadDetail}>Tải lại hồ sơ</button>}
           </div>}
           {exam ? (
             <ExamResult exam={exam} busy={busy} canDecide={scheduled && exam.approvedForAdmission == null}
+              awaitingAdmission={scheduled && exam.approvedForAdmission === true}
               onDecide={(decision) => saveResult(decideAdmissionExam, decision, 'Đã lưu kết luận nhập chuồng.')} />
           ) : canRecord ? (
             <ExamForm busy={busy} onSubmit={(body) => saveResult(recordAdmissionExam, body, 'Đã lưu kết quả khám.')} />
           ) : <p>{scheduled
-            ? (detail.papersChecked ? 'Có thể ghi kết quả khám từ ngày hẹn.' : 'Chờ quản lý đối chiếu giấy tờ gốc trước khi khám.')
+            ? (arrived ? 'Chờ quản lý đối chiếu giấy tờ gốc trước khi khám.' : 'Có thể ghi kết quả khám từ ngày hẹn.')
             : 'Hồ sơ chưa có kết quả khám.'}</p>}
         </>}
       </div>

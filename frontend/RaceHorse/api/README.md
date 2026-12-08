@@ -87,6 +87,7 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 | --- | --- | --- |
 | GET | `/api/horses/{id}` | `getHorse` |
 | GET | `/api/horses/{id}/medical-history` | `getHorseMedicalHistory` |
+| GET | `/api/horses/{id}/race-history` | `getHorseRaceHistory` |
 | POST / PUT | `/api/horses[/{id}]` | `saveManagedHorse` |
 | PUT | `/api/horses/{id}/responsible-staff` | `assignHorseStaff` |
 | DELETE | `/api/horses/{id}` | `deleteHorse`: chủ ngựa xác nhận xóa hồ sơ nháp/bị từ chối, BE kiểm tra điều kiện vòng đời và phả hệ |
@@ -124,8 +125,8 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 | POST / PUT | `/api/admissions[/{id}]` | `saveAdmission` |
 | POST | `/api/admissions/{id}/documents?docType={docType}` | `uploadAdmissionDocument` |
 | DELETE | `/api/admissions/{id}/documents/{documentId}` | `deleteAdmissionDocument` |
-| GET | `/api/admissions/my` | `getOwnerHorseAdmission` |
-| GET | `/api/admissions` | `getManagerHorseAdmission` |
+| GET | `/api/admissions/my` | `listOwnerAdmissions` dùng trong danh sách hồ sơ của Chủ ngựa |
+| GET | `/api/horses/{id}/review` | `getHorseReview` dùng trong chi tiết hồ sơ của Chủ ngựa và xét duyệt của Manager |
 | GET | `/api/admissions/waiting` | `listWaitingAdmissions` |
 | POST | `/api/admissions/{id}/{submit,return,schedule,reschedule,wait,cancel,stay-in-queue,admit,reject}` | `changeAdmission` |
 | GET | `/api/admissions/exam-queue?page={page}&size=20` | `getAdmissionExamQueue` |
@@ -147,7 +148,7 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 
 ## Endpoint còn thiếu hoặc chưa tích hợp
 
-Cập nhật Flow 1 theo BE `origin/main` (`ef5ae63`). Xem [ghi chú cần xử lý ở BE](../docs/FLOW_1_ENDPOINT_GAPS.md#việc-cần-sửa-ở-be). Màn hình xếp chuồng chọn ô qua `GET /api/stalls/available` và nhận ngựa qua `POST /api/admissions/{id}/admit`.
+Cập nhật Flow 1 theo BE `main` (`f10cacd`). Xem [ghi chú cần xử lý ở BE](../docs/FLOW_1_ENDPOINT_GAPS.md#việc-cần-sửa-ở-be). Màn hình xếp chuồng chọn ô qua `GET /api/stalls/available` và nhận ngựa qua `POST /api/admissions/{id}/admit`.
 
 ### Đối chiếu lịch sử với BE `637d253`
 
