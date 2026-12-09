@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { decideAdmissionExam, getAdmission, getAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
+import { admissionShiftLabels, decideAdmissionExam, getAdmission, getAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
 import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabels, listHorseDocuments } from '../../../../api/horseService.js'
 import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
@@ -246,6 +246,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
             <div><dt>Mã ngựa</dt><dd>{detail.horse?.code || 'Chưa cấp mã'}</dd></div>
             <div><dt>Chủ ngựa</dt><dd>{detail.owner?.fullName || 'Chưa cập nhật'}</dd></div>
             <div><dt>Ngày hẹn</dt><dd>{formatExamDay(detail.arrivalDate)}</dd></div>
+            {detail.shiftType && <div><dt>Buổi khám</dt><dd>{admissionShiftLabels[detail.shiftType]}</dd></div>}
             <div><dt>Giấy tờ gốc</dt><dd>{detail.papersChecked ? 'Đã đối chiếu' : 'Chờ đối chiếu'}</dd></div>
             <div><dt>Trạng thái hồ sơ</dt><dd>{detail.statusLabel || 'Chưa cập nhật'}</dd></div>
             {detail.horse?.breedLabel && <div><dt>Giống ngựa</dt><dd>{detail.horse.breedLabel}</dd></div>}
@@ -275,66 +276,93 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
   )
 }
 
+const examStages = [
+  { id: '', label: 'Ca được giao', icon: 'clipboard', empty: 'Chưa có ca khám được giao.' },
+  { id: 'WAITING_EXAM', label: 'Chờ khám', icon: 'cross', empty: 'Không có ca chờ khám.' },
+  { id: 'WAITING_CONCLUSION', label: 'Chờ kết luận', icon: 'edit', empty: 'Không có ca chờ kết luận.' },
+]
+
+function loadExamQueue({ id: stage, page = 0, token, signal }) {
+  return getAdmissionExamQueue(page, { stage, token, signal })
+}
+
 export default function AdmissionExams({ session, admissionId }) {
   const { token } = session
   const [page, setPage] = useState(0)
-  const [refresh, setRefresh] = useState(0)
-  const [result, setResult] = useState(null)
+  const [stage, setStage] = useState('')
   const [selection, setSelection] = useState(() => admissionId == null ? null : { id: admissionId })
-  const requestKey = `${page}:${refresh}`
-  const current = result?.key === requestKey ? result : null
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getAdmissionExamQueue(page, { token, signal: controller.signal }).then((queue) => {
-      if (controller.signal.aborted) return
-      if (page > 0 && page >= queue.totalPages) {
-        setPage(Math.max(0, queue.totalPages - 1))
-        return
-      }
-      setResult({ key: requestKey, queue })
-    }).catch((requestError) => {
-      if (!controller.signal.aborted) setResult({ key: requestKey, error: requestError.message || 'Không tải được danh sách chờ khám.' })
-    })
-    return () => controller.abort()
-  }, [page, requestKey, token])
+  const all = useApiQuery(loadExamQueue, token, { id: '', keepPreviousData: true })
+  const waitingExam = useApiQuery(loadExamQueue, token, { id: 'WAITING_EXAM', keepPreviousData: true })
+  const waitingConclusion = useApiQuery(loadExamQueue, token, { id: 'WAITING_CONCLUSION', keepPreviousData: true })
+  const firstPages = { '': all, WAITING_EXAM: waitingExam, WAITING_CONCLUSION: waitingConclusion }
+  const firstPage = firstPages[stage]
+  const currentPage = Math.min(page, Math.max(0, (firstPage.data?.totalPages ?? 1) - 1))
+  const nextPage = useApiQuery(loadExamQueue, token, { id: stage, page: currentPage, enabled: currentPage > 0 })
+  const queue = currentPage === 0 ? firstPage : nextPage
+  const items = queue.data?.items ?? []
+  const selectedStage = examStages.find(({ id }) => id === stage)
+  const today = getOwnerToday()
 
   function refreshQueue() {
-    setRefresh((count) => count + 1)
+    all.reload()
+    waitingExam.reload()
+    waitingConclusion.reload()
+    if (currentPage > 0) {
+      nextPage.reload()
+      setPage(currentPage)
+    }
   }
 
   return <div className="dashboard-overview vet-admissions-page">
-    <DashboardHeading title="Khám nhập chuồng" description="Mở hồ sơ để xem lịch hẹn, đối chiếu giấy tờ và lưu kết quả khám.">
-      <button className="vet-button" type="button" onClick={refreshQueue} disabled={!current}>Tải lại danh sách</button>
+    <DashboardHeading title="Khám nhập chuồng" description="Theo dõi lịch hẹn và xử lý các ca khám được giao."
+      controls={<div className="dashboard-date"><VetIcon name="calendar" /><div><span>Hôm nay</span><time dateTime={today}>{formatExamDay(today)}</time></div></div>}>
+      <button className="vet-button" type="button" onClick={refreshQueue} disabled={queue.loading}>Tải lại danh sách</button>
     </DashboardHeading>
-    <section className="vet-panel" aria-labelledby="vet-exam-queue-title" aria-busy={!current}>
+    <div className="vet-queue-filters" role="group" aria-label="Lọc ca khám nhập chuồng">
+      {examStages.map(({ id, label, icon }) => (
+        <button className="vet-queue-filter" type="button" key={id} aria-controls="vet-exam-queue" aria-pressed={stage === id} onClick={() => { setStage(id); setPage(0) }}>
+          <span className="vet-queue-filter-label">{label}</span>
+          <span className="vet-queue-filter-count">{firstPages[id].data?.totalItems ?? '—'}</span>
+          <span className="vet-queue-filter-icon"><VetIcon name={icon} /></span>
+        </button>
+      ))}
+    </div>
+    <section className="vet-panel" id="vet-exam-queue" aria-labelledby="vet-exam-queue-title" aria-busy={queue.loading}>
       <header className="vet-panel-header">
         <h2 id="vet-exam-queue-title">Danh sách chờ xử lý</h2>
-        {current?.queue && <span>{current.queue.totalItems} hồ sơ</span>}
+        <span className="vet-queue-summary">{selectedStage.label}</span>
       </header>
-      {!current && <p className="vet-empty" role="status">Đang tải danh sách chờ khám…</p>}
-      {current?.error && <div className="vet-empty"><p className="vet-message vet-error" role="alert">{current.error}</p></div>}
-      {current?.queue?.items.length === 0 && <p className="vet-empty" role="status">Hiện chưa có hồ sơ chờ khám hoặc chờ kết luận.</p>}
-      {current?.queue?.items.length > 0 && <ul className="vet-admission-queue">
-        {current.queue.items.map((entry) => {
-          const status = getExamStatus(entry)
-          return <li key={entry.id}>
-            <div className="vet-queue-horse">
-              <span className="vet-queue-horse-icon"><VetIcon name="horse" /></span>
-              <div><strong>{entry.horse?.name || `Hồ sơ #${entry.id}`}</strong><small>{entry.horse?.code || 'Chưa cấp mã'}</small></div>
-            </div>
-            <div className="vet-queue-person"><small>Chủ ngựa</small>{entry.owner?.fullName || 'Chưa cập nhật'}</div>
-            <div className="vet-queue-date"><small>Ngày hẹn</small>{formatExamDay(entry.arrivalDate)}</div>
-            <span className="vet-badge" data-tone={status.tone}>{status.label}</span>
-            <button className="vet-button" type="button" onClick={() => setSelection(entry)} aria-label={`Mở hồ sơ ${entry.horse?.name || `#${entry.id}`}`}>Mở hồ sơ <VetIcon name="chevronRight" /></button>
-          </li>
-        })}
-      </ul>}
-      {current?.queue?.totalPages > 1 && <VetPagination
+      {queue.loading && !queue.data && <p className="vet-empty" role="status">Đang tải danh sách chờ khám…</p>}
+      {queue.error && <div className="vet-empty"><p className="vet-message vet-error" role="alert">{queue.error.message || 'Không tải được danh sách chờ khám.'}</p></div>}
+      {queue.data && items.length === 0 && <div className="vet-queue-empty" role="status">
+        <span className="vet-queue-empty-icon"><VetIcon name={selectedStage.icon} /></span>
+        <p>{selectedStage.empty}</p>
+      </div>}
+      {items.length > 0 && <>
+        <div className="vet-queue-columns" aria-hidden="true"><span>Ngựa</span><span>Chủ ngựa</span><span>Lịch hẹn</span><span>Trạng thái</span><span /></div>
+        <ul className="vet-admission-queue">
+          {items.map((entry) => {
+            const status = getExamStatus(entry)
+            return <li key={entry.id}>
+              <div className="vet-queue-horse">
+                <span className="vet-queue-horse-icon"><VetIcon name="horse" /></span>
+                <div><strong>{entry.horse?.name || `Hồ sơ #${entry.id}`}</strong><small>{entry.horse?.code || 'Chưa cấp mã'}</small></div>
+              </div>
+              <div><small className="vet-queue-mobile-label">Chủ ngựa</small>{entry.owner?.fullName || 'Chưa cập nhật'}</div>
+              <div><small className="vet-queue-mobile-label">Lịch hẹn</small>{formatExamDay(entry.arrivalDate)}
+                {entry.shiftType && <small>{admissionShiftLabels[entry.shiftType]}</small>}
+              </div>
+              <span className="vet-badge" data-tone={status.tone}>{status.label}</span>
+              <button className="vet-button" type="button" onClick={() => setSelection(entry)} aria-label={`Mở hồ sơ ${entry.horse?.name || `#${entry.id}`}`}>Mở hồ sơ <VetIcon name="chevronRight" /></button>
+            </li>
+          })}
+        </ul>
+      </>}
+      {queue.data?.totalPages > 1 && <VetPagination
         label="Phân trang danh sách chờ khám"
-        page={current.queue.page + 1}
-        totalPages={current.queue.totalPages}
-        onPage={(nextPage) => setPage(nextPage - 1)}
+        page={queue.data.page + 1}
+        totalPages={queue.data.totalPages}
+        onPage={(selectedPage) => setPage(selectedPage - 1)}
       />}
     </section>
     {selection && <AdmissionExamDialog entry={selection} token={token} onSaved={refreshQueue} onClose={() => {

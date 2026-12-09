@@ -1,5 +1,11 @@
 # Flow 1 — Bàn giao FE và BE
 
+## Đối chiếu BE `de9ca47`
+
+- BE đã bổ sung quyền riêng tư của bản nháp, khóa thao tác của chủ ngựa sau khi nộp, dùng chung điều kiện nộp, phân công bác sĩ theo ca trực và xử lý hồ sơ đã khám đang chờ nhân sự.
+- FE đã nối chọn ngày, buổi và bác sĩ trong ca trực, đổi bác sĩ trước khi ghi kết quả, lọc hàng chờ khám theo trạng thái và tải giấy tờ qua API có xác thực. Chủ ngựa có thể hủy hồ sơ nháp hoặc bị trả lại.
+- Màn hình nhập chuồng đọc lịch trực qua API. Quản lý ca trực và ngày lễ vẫn thao tác qua Swagger. `DossierRequest` vẫn chưa có `weightKg`, nên FE tiếp tục lưu cân nặng qua API lý lịch ngựa.
+
 ## Cập nhật 09/12/2026
 
 Đối chiếu Flow 1 trên FE nhánh `thông` và BE `main` (`f10cacd`), dùng Swagger ở localhost, mã nguồn và dữ liệu mẫu.

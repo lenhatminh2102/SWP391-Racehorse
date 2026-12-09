@@ -9,8 +9,9 @@ export function formatExamDay(value) {
 }
 
 export function getExamStatus(entry, today = getOwnerToday()) {
-  if (entry.exam) return { label: 'Chờ kết luận', tone: 'watch' }
+  if (entry.examStage === 'WAITING_CONCLUSION' || entry.exam) return { label: 'Chờ kết luận', tone: 'watch' }
   if (!entry.arrivalDate || entry.arrivalDate > today) return { label: 'Chờ đến ngày hẹn', tone: 'neutral' }
   if (!entry.papersChecked) return { label: 'Chờ đối chiếu', tone: 'watch' }
+  if (entry.examStage === 'WAITING_EXAM') return { label: 'Chờ khám', tone: 'ready' }
   return { label: 'Chờ khám hoặc kết luận', tone: 'ready' }
 }

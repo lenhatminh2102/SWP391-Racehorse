@@ -129,8 +129,10 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 | GET | `/api/horses/{id}/review` | `getHorseReview` dùng trong chi tiết hồ sơ của Chủ ngựa và xét duyệt của Manager |
 | GET | `/api/admissions/waiting` | `listWaitingAdmissions` |
 | POST | `/api/admissions/{id}/{submit,return,schedule,reschedule,wait,cancel,stay-in-queue,admit,reject}` | `changeAdmission` |
-| GET | `/api/admissions/exam-queue?page={page}&size=20` | `getAdmissionExamQueue` |
+| GET | `/api/admissions/exam-queue?page={page}&size=20&stage={stage}` | `getAdmissionExamQueue`, bỏ `stage` để xem tất cả ca được giao |
 | GET | `/api/admissions/{id}` | `getAdmission` |
+| GET | `/api/vet-shifts?weekOf={date}` | `listVetShifts`, lọc bác sĩ theo ngày và buổi khi đặt lịch |
+| PUT | `/api/admissions/{id}/assigned-vet` | `assignAdmissionVet` |
 | POST | `/api/admissions/{id}/papers-check` | `checkAdmissionPapers` |
 | POST | `/api/admissions/{id}/exam` | `recordAdmissionExam` |
 | POST | `/api/admissions/{id}/exam-decision` | `decideAdmissionExam` |
@@ -148,7 +150,7 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 
 ## Endpoint còn thiếu hoặc chưa tích hợp
 
-Cập nhật Flow 1 theo BE `main` (`f10cacd`). Xem [ghi chú cần xử lý ở BE](../docs/FLOW_1_ENDPOINT_GAPS.md#việc-cần-sửa-ở-be). Màn hình xếp chuồng chọn ô qua `GET /api/stalls/available` và nhận ngựa qua `POST /api/admissions/{id}/admit`.
+Cập nhật Flow 1 theo BE `main` (`de9ca47`). Khi hẹn hoặc đổi lịch khám, gửi `arrivalDate` và `shiftType`. Bỏ trống `vetId` để BE tự chọn bác sĩ đang trực. Xem [đối chiếu Flow 1](../docs/FLOW_1_ENDPOINT_GAPS.md). Màn hình xếp chuồng chọn ô qua `GET /api/stalls/available` và nhận ngựa qua `POST /api/admissions/{id}/admit`.
 
 ### Đối chiếu lịch sử với BE `637d253`
 
