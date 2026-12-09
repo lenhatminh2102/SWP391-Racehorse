@@ -2,11 +2,13 @@ import { useCallback, useRef, useState } from 'react'
 import {
   closeTrainingPlan,
   createTrainingPlan,
+  getHorseFitness,
   getTrainingPlan,
   listTrainingPlans,
   listTrainingTemplates,
   listUncoveredHorses,
 } from '../../../api/trainingService.js'
+import { exerciseLabels, formatTime, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import './TrainingPlans.css'
@@ -66,6 +68,9 @@ function CreatePlan({ token, onCancel, onSaved }) {
     setPending(true)
     setError('')
     try {
+      const fitness = await getHorseFitness({ token, id: horseId })
+      const restriction = trainingRestriction(fitness)
+      if (restriction) throw new Error(restriction)
       const result = await createTrainingPlan({
         token,
         body: { horseId, templateId: template.id, startDate, endDate, goal: fields.get('goal').trim() },
@@ -141,16 +146,20 @@ function PlanSessions({ title, sessions, empty, onSession }) {
       <h3>{title}</h3>
       {sessions.length === 0 ? <p className="training-plans-empty">{empty}</p> : (
         <ul className="training-plans-rows">
-          {sessions.map((session) => (
-            <li key={session.id}>
-              <div>
-                <strong>{dateLabel(session.sessionDate)}{typeof session.startTime === 'string' && <time> · {session.startTime.slice(0, 5)}</time>}</strong>
-                <small>{session.distanceM != null && `${session.distanceM} m`}{session.surfaceName && ` · ${session.surfaceName}`}{session.intensityName && ` · ${session.intensityName}`}</small>
-              </div>
-              <span className="training-plans-status" data-active={session.status === 'DONE'}>{session.statusName || sessionStatuses[session.status] || session.status}</span>
-              {onSession && <button type="button" className="training-button" onClick={() => onSession(session.id)} aria-label={`Xem buổi tập ngày ${dateLabel(session.sessionDate)}`}>Xem buổi tập</button>}
-            </li>
-          ))}
+          {sessions.map((session) => {
+            const { exercise, endTime } = readSessionVolume(session.volume)
+            const startTime = formatTime(session.startTime)
+            return (
+              <li key={session.id}>
+                <div>
+                  <strong>{dateLabel(session.sessionDate)}{startTime && <time> · {startTime}{endTime && `–${endTime}`}</time>}</strong>
+                  <small>{[exerciseLabels[exercise], session.distanceM != null && `${session.distanceM} m`, session.surfaceName, session.intensityName].filter(Boolean).join(' · ')}</small>
+                </div>
+                <span className="training-plans-status" data-active={session.status === 'DONE'}>{session.statusName || sessionStatuses[session.status] || session.status}</span>
+                {onSession && <button type="button" className="training-button" onClick={() => onSession(session.id)} aria-label={`Xem buổi tập ngày ${dateLabel(session.sessionDate)}`}>Xem buổi tập</button>}
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>
@@ -164,8 +173,11 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const posting = useRef(false)
   const detail = useApiQuery(getTrainingPlan, token, { id })
   const plan = detail.data
-  const responsible = role === 'HEAD_TRAINER' && (userId == null || String(plan?.trainerId) === String(userId))
+  const responsible = role === 'HEAD_TRAINER' && sameTrainingId(plan?.trainerId, userId)
   const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
+  const showScheduleAction = responsible && plan?.status === 'ACTIVE' && Boolean(onAddSession)
+  const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: showScheduleAction })
+  const restriction = fitness.data ? trainingRestriction(fitness.data) : ''
 
   async function close() {
     if (posting.current) return
@@ -188,6 +200,8 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const today = getOwnerToday()
   const upcoming = plan?.sessions?.filter((session) => session.status === 'PLANNED' && session.sessionDate >= today) ?? []
   const history = plan?.sessions?.filter((session) => session.status !== 'PLANNED' || session.sessionDate < today) ?? []
+  const completedCount = history.filter((session) => session.status === 'DONE').length
+  const plannedCount = plan?.sessions?.filter((session) => session.status !== 'CANCELED').length ?? 0
 
   return (
     <section className="training-panel training-plans-surface" aria-labelledby="plan-detail-title">
@@ -206,14 +220,17 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
               <div><dt>Thời gian</dt><dd>{dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}</dd></div>
               <div><dt>HLV phụ trách</dt><dd>{plan.trainerName || '—'}</dd></div>
               <div><dt>Trạng thái</dt><dd><PlanStatus plan={plan} /></dd></div>
+              <div><dt>Tiến độ</dt><dd>{completedCount} / {plannedCount} buổi hoàn thành</dd></div>
               {plan.goal && <div className="training-plans-wide"><dt>Mục tiêu</dt><dd>{plan.goal}</dd></div>}
             </dl>
             <div className="training-plans-actions">
-              {responsible && plan.status === 'ACTIVE' && onAddSession && <button type="button" className="training-button training-button-primary" onClick={() => onAddSession(plan)} disabled={pending}>Thêm buổi tập</button>}
+              {showScheduleAction && <button type="button" className="training-button training-button-primary" onClick={() => onAddSession(plan)} disabled={pending || !fitness.data || Boolean(restriction)}>Thêm buổi tập</button>}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(plan.horseId)} disabled={pending}>Xem thể trạng</button>}
               {canClose && !confirmClose && <button type="button" className="training-button" onClick={() => setConfirmClose(true)}>Đóng giáo án</button>}
             </div>
           </div>
+          {showScheduleAction && <QueryMessage query={fitness} loading="Đang kiểm tra điều kiện tập…" />}
+          {restriction && <p className="training-error" role="alert">{restriction}</p>}
           {canClose && confirmClose && (
             <div className="training-plans-confirm" role="group" aria-label="Xác nhận đóng giáo án">
               <p>Các buổi chưa tập từ ngày mai sẽ bị hủy.</p>

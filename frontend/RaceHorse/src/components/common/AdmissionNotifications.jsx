@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { getUnreadNotificationCount, listNotifications, markNotificationRead } from '../../../api/notificationService.js'
 import { getAdmissionRoute } from '../../routes/workspaceRoutes.js'
+import { trainingNotificationPath } from '../../features/training/trainingRules.js'
 import { VetIcon, VetPagination } from '../ui/VetControls.jsx'
 import '../../layouts/VetLayout.css'
 import './OwnerNotifications.css'
@@ -90,20 +91,24 @@ export default function AdmissionNotifications({ token, role, open: controlledOp
         {unread > 0 && <span aria-hidden="true">{unread}</span>}
       </button>
       {open && (
-        <section id={panelId} className="vet-popover vet-notices" aria-label="Thông báo nhập chuồng">
-          <div className="vet-notices-heading"><h2>Thông báo nhập chuồng</h2></div>
+        <section id={panelId} className="vet-popover vet-notices" aria-label="Thông báo">
+          <div className="vet-notices-heading"><h2>Thông báo</h2></div>
           {!visible && <p role="status">Đang tải thông báo…</p>}
           {visible?.error && <div><p role="alert">{visible.error}</p><button type="button" className="vet-text-button" onClick={() => { setResult(null); setRefresh((value) => value + 1) }}>Thử lại</button></div>}
           {readError && <p role="alert">{readError}</p>}
           {visible?.data && (visible.data.items.length === 0 ? <p>Chưa có thông báo.</p> : (
-            <ul>{visible.data.items.map((notice) => (
-              <li className="vet-live-notice" data-unread={!notice.read} key={notice.id}>
-                <strong>{notice.title}</strong>
-                <span>{notice.content}</span>
-                {getAdmissionRoute(notice.link)?.role === role && <a className="admission-notification-link" href={notice.link}>Mở hồ sơ</a>}
-                {!notice.read && <button className="vet-text-button" type="button" onClick={() => markRead(notice)} disabled={marking}>Đánh dấu đã đọc</button>}
-              </li>
-            ))}</ul>
+            <ul>{visible.data.items.map((notice) => {
+              const trainingPath = trainingNotificationPath(notice.link, role)
+              return (
+                <li className="vet-live-notice" data-unread={!notice.read} key={notice.id}>
+                  <strong>{notice.title}</strong>
+                  <span>{notice.content}</span>
+                  {getAdmissionRoute(notice.link)?.role === role && <a className="admission-notification-link" href={notice.link}>Mở hồ sơ</a>}
+                  {trainingPath && <a className="admission-notification-link" href={trainingPath}>Mở huấn luyện</a>}
+                  {!notice.read && <button className="vet-text-button" type="button" onClick={() => markRead(notice)} disabled={marking}>Đánh dấu đã đọc</button>}
+                </li>
+              )
+            })}</ul>
           ))}
           {visible?.data?.totalPages > 1 && <VetPagination label="Phân trang thông báo" page={page} totalPages={visible.data.totalPages} onPage={setPage} />}
         </section>

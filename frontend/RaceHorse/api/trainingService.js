@@ -40,6 +40,14 @@ export function listTrainingSessions({ token, signal, date }) {
   return readList(sessionsPath, { date }, { token, signal })
 }
 
+export function listPendingTrainingVitals({ token, signal }) {
+  return apiRequest(`${sessionsPath}/pending-vitals`, { token, signal })
+}
+
+export function listClubTrainingHorses({ token, signal, search, page, size }) {
+  return readList('/api/horses', { status: 'ACTIVE', registrationStatus: 'APPROVED', search, page, size }, { token, signal })
+}
+
 export function getTrainingSession({ id, token, signal }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { token, signal })
 }

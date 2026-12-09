@@ -12,7 +12,8 @@
 .training-brand { display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 750; font-size: 21px; text-decoration: none; }
 .training-brand img { width: 39px; }
 .training-account { display: flex; align-items: center; gap: 14px; }
-.training-account > div { display: grid; text-align: right; }
+.training-account-name { display: grid; text-align: right; }
+.training-account .vet-popover { color: var(--training-ink); }
 .training-account small { color: #e0cbbc; }
 .training-main { width: min(1230px, calc(100% - 40px)); margin-inline: auto; padding: 35px 0 50px; }
 .training-workspace { display: grid; gap: 22px; min-width: 0; }
@@ -63,6 +64,6 @@
   .training-topbar { padding-inline: 14px; }
   .training-brand { font-size: 17px; }
   .training-brand img { width: 32px; }
-  .training-account > div { display: none; }
+  .training-account-name { display: none; }
   .training-list > li { align-items: flex-start; flex-direction: column; }
 }

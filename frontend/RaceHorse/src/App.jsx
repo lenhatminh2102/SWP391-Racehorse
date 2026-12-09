@@ -177,7 +177,7 @@ export default function App() {
     const training = <TrainingWorkspace user={user} token={token} />
     if (trainingRole === 'CLUB_MANAGER') return <ManagerLayout user={user} token={token} page="training">{training}</ManagerLayout>
     if (trainingRole === 'HORSE_OWNER') return <OwnerLayout user={user} page="training">{training}</OwnerLayout>
-    return <StaffTrainingLayout user={user}>{training}</StaffTrainingLayout>
+    return <StaffTrainingLayout user={user} token={token}>{training}</StaffTrainingLayout>
   }
 
   if (path === medicalPaths.dashboard || path.startsWith(`${medicalPaths.dashboard}/`)) {

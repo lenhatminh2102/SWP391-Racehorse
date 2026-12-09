@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import { logout } from '../../../api/authService.js'
 import { listOwnerClubHorses } from '../../../api/ownerService.js'
-import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listThresholdAlerts } from '../../../api/trainingService.js'
+import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listClubTrainingHorses, listPendingTrainingVitals, listThresholdAlerts } from '../../../api/trainingService.js'
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
+import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import { ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
@@ -19,13 +20,14 @@ const alerts = ['alerts', 'Cảnh báo']
 const roleViews = {
   HEAD_TRAINER: { title: 'Huấn luyện', tabs: [overview, plans, schedule, alerts] },
   CLUB_MANAGER: { title: 'Theo dõi huấn luyện', tabs: [overview, plans, schedule, alerts] },
-  VETERINARIAN: { title: 'Theo dõi sau buổi tập', tabs: [schedule, alerts, overview] },
+  VETERINARIAN: { title: 'Theo dõi sau buổi tập', tabs: [['pending', 'Chờ nhập sinh hiệu'], schedule, alerts, overview] },
   GROOM: { title: 'Buổi tập được giao', tabs: [schedule] },
   HORSE_OWNER: { title: 'Tiến độ huấn luyện', tabs: [plans, ['fitness', 'Thể trạng']] },
 }
 
 const number = new Intl.NumberFormat('vi-VN')
 const statuses = { PLANNED: 'Đã lên lịch', DONE: 'Hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Vắng mặt' }
+const healthLabels = { ELIGIBLE: 'Đủ điều kiện', MONITORING: 'Cần theo dõi', INJURED: 'Chấn thương', QUARANTINE: 'Cách ly' }
 
 function localDate(value) {
   return typeof value === 'string' ? value.split('-').reverse().join('/') : '—'
@@ -39,6 +41,56 @@ function QueryNotice({ query, text }) {
       <p>{query.error.message}</p>
       <button className="training-button" type="button" onClick={query.reload}>Thử lại</button>
     </div>
+  )
+}
+
+function ClubHorseProgress({ token, onHorse }) {
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const horses = useApiQuery(listClubTrainingHorses, token, { search: search.trim(), page, size: 8 })
+  return (
+    <section className="training-panel">
+      <div className="training-panel-heading">
+        <h2>Tiến độ ngựa trong câu lạc bộ</h2>
+        <label className="training-field">Tìm theo tên hoặc mã ngựa
+          <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} />
+        </label>
+      </div>
+      <QueryNotice query={horses} text="Đang tải danh sách ngựa…" />
+      {horses.data?.items.length === 0 && <p className="training-placeholder">Không tìm thấy ngựa phù hợp.</p>}
+      <ul className="training-list">{horses.data?.items.map((horse) => (
+        <li key={horse.id}>
+          <div><strong>{horse.name}</strong><small>{horse.code} · {horse.trainingLocked ? 'Đang khóa huấn luyện' : healthLabels[horse.healthStatus] || 'Chưa cập nhật sức khỏe'}</small></div>
+          <button type="button" className="training-button" onClick={() => onHorse(horse.id)} aria-label={`Xem tiến độ của ${horse.name}`}>Xem tiến độ</button>
+        </li>
+      ))}</ul>
+      {horses.data?.totalPages > 1 && <nav className="training-row-actions" aria-label="Phân trang danh sách ngựa">
+        <button type="button" className="training-button" onClick={() => setPage(page - 1)} disabled={page === 0}>Trước</button>
+        <span>Trang {page + 1} / {horses.data.totalPages}</span>
+        <button type="button" className="training-button" onClick={() => setPage(page + 1)} disabled={page + 1 >= horses.data.totalPages}>Sau</button>
+      </nav>}
+    </section>
+  )
+}
+
+function PendingVitals({ token, onSession }) {
+  const query = useApiQuery(listPendingTrainingVitals, token)
+  return (
+    <section className="training-panel">
+      <h2>Buổi tập chờ nhập sinh hiệu</h2>
+      <QueryNotice query={query} text="Đang tải danh sách chờ…" />
+      {query.data?.length === 0 && <p className="training-placeholder">Không có buổi tập chờ nhập sinh hiệu.</p>}
+      <ul className="training-list">{query.data?.map((item) => (
+        <li key={item.sessionId}>
+          <div>
+            <strong>{item.horseName}</strong>
+            <small>{localDate(item.sessionDate)} · {item.intensity}</small>
+            {item.deadline && <small>Hạn nhập {item.deadline.slice(11, 16)} ngày {localDate(item.deadline.slice(0, 10))}</small>}
+          </div>
+          <button className="training-button" type="button" onClick={() => onSession(item.sessionId)}>Xem và nhập sinh hiệu</button>
+        </li>
+      ))}</ul>
+    </section>
   )
 }
 
@@ -82,6 +134,7 @@ function TrainingOverview({ token, onSession, onHorse, onAlerts }) {
           </section>
         </div>
       </>}
+      <ClubHorseProgress token={token} onHorse={onHorse} />
     </>
   )
 }
@@ -156,8 +209,11 @@ function FitnessView({ token, horseId, onSession, onBack }) {
   const fitness = useApiQuery(getHorseFitness, token, { id: horseId, enabled: Boolean(horseId) })
   const data = fitness.data
   const recent = data?.recentSessions ?? []
-  const distances = recent.filter(({ distanceM }) => distanceM != null).toReversed()
-  const maxDistance = Math.max(1, ...distances.map(({ distanceM }) => distanceM))
+  const metrics = [
+    ['distanceM', 'Cự ly dự kiến của các buổi đã tập', 'm'],
+    ['heartRateBpm', 'Nhịp tim sau buổi tập', 'bpm'],
+    ['rating', 'Điểm đánh giá của HLV', '/ 5', 5],
+  ]
 
   return (
     <section className="training-panel">
@@ -172,12 +228,19 @@ function FitnessView({ token, horseId, onSession, onBack }) {
           {data.trainingLocked && <span>Đang khóa huấn luyện</span>}
           <span>{data.openAlertCount ?? 0} cảnh báo chưa xử lý</span>
         </p>
-        {distances.length > 0 && <section className="training-distance" aria-label="Cự ly các buổi tập gần đây">
-          <h3>Cự ly các buổi gần đây</h3>
-          <ul>{distances.map(({ sessionId, sessionDate, distanceM }) => (
-            <li key={sessionId}><span>{localDate(sessionDate)}</span><meter min="0" max={maxDistance} value={distanceM} aria-label={`Cự ly ngày ${localDate(sessionDate)}`} /><strong>{number.format(distanceM)} m</strong></li>
-          ))}</ul>
-        </section>}
+        {metrics.map(([key, label, unit, limit]) => {
+          const values = recent.filter((item) => item[key] != null).toReversed()
+          if (!values.length) return null
+          const max = limit ?? Math.max(1, ...values.map((item) => item[key]))
+          return (
+            <section key={key} className="training-distance" aria-label={label}>
+              <h3>{label}</h3>
+              <ul>{values.map((item) => (
+                <li key={item.sessionId}><span>{localDate(item.sessionDate)}</span><meter min="0" max={max} value={item[key]} aria-label={`${label} ngày ${localDate(item.sessionDate)}`} /><strong>{number.format(item[key])} {unit}</strong></li>
+              ))}</ul>
+            </section>
+          )
+        })}
         {!recent.length && <p className="training-placeholder">Chưa có kết quả buổi tập.</p>}
         {recent.length > 0 && <h3>Kết quả từng buổi tập</h3>}
         <ul className="training-list">{recent.map((item) => (
@@ -202,8 +265,7 @@ export default function TrainingWorkspace({ user, token }) {
   const ownerHorses = useApiQuery(listOwnerClubHorses, token, { enabled: owner })
   const [view, setView] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('view')
-    if (owner || role === 'VETERINARIAN') return tabs.find(([key]) => key === requested)?.[0] ?? tabs[0][0]
-    return tabs[0][0]
+    return tabs.find(([key]) => key === requested)?.[0] ?? tabs[0][0]
   })
   const [sessionBackView, setSessionBackView] = useState(tabs[0][0])
   const [fitnessBackView, setFitnessBackView] = useState(tabs[0][0])
@@ -298,12 +360,13 @@ export default function TrainingWorkspace({ user, token }) {
       {view === 'plans' && (!owner || horse) && <TrainingPlans key={owner ? horse.apiId : 'club'} ownerHorse={horse} token={token} role={role} userId={userId} onSession={openSession} onHorse={openFitness} onAddSession={startScheduling} refreshKey={refreshKey} selectedPlanId={selectedPlanId} onPlanChange={setSelectedPlanId} />}
       {(view === 'schedule' || view === 'session') && (!owner || horse) && <TrainingSchedule token={token} role={role} userId={userId} sessionId={view === 'session' ? sessionId : null} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={role === 'HORSE_OWNER' || role === 'CLUB_MANAGER'} />}
       {view === 'alerts' && <TrainingAlerts token={token} role={role} onSession={openSession} />}
+      {view === 'pending' && role === 'VETERINARIAN' && <PendingVitals token={token} onSession={openSession} />}
       {view === 'fitness' && (!owner || horse) && <FitnessView token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
     </div>
   )
 }
 
-export function StaffTrainingLayout({ user, children }) {
+export function StaffTrainingLayout({ user, token, children }) {
   const [signingOut, setSigningOut] = useState(false)
 
   async function signOut() {
@@ -320,7 +383,8 @@ export function StaffTrainingLayout({ user, children }) {
       <header className="training-topbar">
         <a href="/" className="training-brand"><img src={horseMasterLogo} alt="" />HorseMaster</a>
         <div className="training-account">
-          <div><strong>{user.fullName}</strong><small>{user.role === 'HEAD_TRAINER' ? 'Huấn luyện viên trưởng' : 'Nhân viên chăm sóc'}</small></div>
+          <div className="training-account-name"><strong>{user.fullName}</strong><small>{user.role === 'HEAD_TRAINER' ? 'Huấn luyện viên trưởng' : 'Nhân viên chăm sóc'}</small></div>
+          <AdmissionNotifications token={token} role={user.role} />
           <button type="button" className="training-button" onClick={signOut} disabled={signingOut}>Đăng xuất</button>
         </div>
       </header>
