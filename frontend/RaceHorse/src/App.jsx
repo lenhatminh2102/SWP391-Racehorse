@@ -13,7 +13,7 @@ import OwnerProfile from './pages/horse-owner/Profile/OwnerProfile.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
-import TrainingWorkspace, { StaffTrainingLayout } from './features/training/TrainingWorkspace.jsx'
+import TrainingWorkspace from './features/training/TrainingWorkspace.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
 import { getAdmissionRoute, getLoginDestination, getTrainingRole, medicalPaths, ownerClubHorsesPath } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
@@ -177,7 +177,7 @@ export default function App() {
     const training = <TrainingWorkspace user={user} token={token} />
     if (trainingRole === 'CLUB_MANAGER') return <ManagerLayout user={user} token={token} page="training">{training}</ManagerLayout>
     if (trainingRole === 'HORSE_OWNER') return <OwnerLayout user={user} page="training">{training}</OwnerLayout>
-    return <StaffTrainingLayout user={user} token={token}>{training}</StaffTrainingLayout>
+    return training
   }
 
   if (path === medicalPaths.dashboard || path.startsWith(`${medicalPaths.dashboard}/`)) {

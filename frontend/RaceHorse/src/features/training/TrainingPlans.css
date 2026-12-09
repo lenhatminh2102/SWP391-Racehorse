@@ -25,7 +25,7 @@
 
 .training-plans-heading p {
   margin: 6px 0 0;
-  color: #6f6358;
+  color: var(--training-muted);
 }
 
 .training-plans-filters,
@@ -96,9 +96,9 @@
   display: grid;
   gap: 14px;
   padding: 16px;
-  border: 1px solid #e8e0d8;
-  border-radius: 10px;
-  background: #f7f4ee;
+  border: 1px solid var(--training-line);
+  border-radius: var(--training-radius);
+  background: var(--training-wash);
 }
 
 .training-plans-confirm {
@@ -109,7 +109,7 @@
 .training-plans dt,
 .training-plans-rows small,
 .training-plans-empty {
-  color: #6f6358;
+  color: var(--training-muted);
 }
 
 .training-plans dd {
@@ -139,7 +139,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid #e8e0d8;
+  border-top: 1px solid var(--training-line);
 }
 
 .training-plans-rows li {
@@ -148,7 +148,7 @@
   align-items: center;
   gap: 12px;
   padding: 14px 4px;
-  border-bottom: 1px solid #e8e0d8;
+  border-bottom: 1px solid var(--training-line);
 }
 
 .training-plans-sessions .training-plans-rows li {

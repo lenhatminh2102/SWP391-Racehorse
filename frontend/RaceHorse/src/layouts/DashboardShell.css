@@ -1,4 +1,4 @@
-/* Shared workspace frame and overview surfaces for both roles. */
+/* Shared workspace frame and overview surfaces. */
 .dashboard-shell {
   --dashboard-bg: var(--color-paper);
   --dashboard-card: #fffaf5;
@@ -121,7 +121,7 @@
   color: var(--dashboard-ink);
   background: var(--dashboard-wash);
 }
-.dashboard-shell .dashboard-heading h1 {
+.dashboard-heading .dashboard-heading-copy h1 {
   color: var(--dashboard-ink);
   font: 760 clamp(1.75rem, 3.3vw, 3rem)/1.13 var(--dashboard-title);
   letter-spacing: -.04em;

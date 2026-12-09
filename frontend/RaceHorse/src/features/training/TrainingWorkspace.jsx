@@ -1,28 +1,50 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { logout } from '../../../api/authService.js'
 import { listOwnerClubHorses } from '../../../api/ownerService.js'
 import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listClubTrainingHorses, listPendingTrainingVitals, listThresholdAlerts } from '../../../api/trainingService.js'
-import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
+import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
-import { ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
+import DashboardShell, { DashboardHeading, DashboardMetrics } from '../../layouts/DashboardShell.jsx'
+import { getWorkspacePath, ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
 import TrainingPlans from './TrainingPlans.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
 import './TrainingWorkspace.css'
 import './OwnerTraining.css'
 
-const overview = ['overview', 'Tổng quan']
-const plans = ['plans', 'Giáo án']
-const schedule = ['schedule', 'Lịch buổi tập']
-const alerts = ['alerts', 'Cảnh báo']
+const overview = ['overview', 'Tổng quan', 'dashboard']
+const plans = ['plans', 'Giáo án', 'clipboard']
+const schedule = ['schedule', 'Lịch buổi tập', 'calendar']
+const alerts = ['alerts', 'Cảnh báo', 'bell']
 
 const roleViews = {
-  HEAD_TRAINER: { title: 'Huấn luyện', tabs: [overview, plans, schedule, alerts] },
-  CLUB_MANAGER: { title: 'Theo dõi huấn luyện', tabs: [overview, plans, schedule, alerts] },
-  VETERINARIAN: { title: 'Theo dõi sau buổi tập', tabs: [['pending', 'Chờ nhập sinh hiệu'], schedule, alerts, overview] },
-  GROOM: { title: 'Buổi tập được giao', tabs: [schedule] },
-  HORSE_OWNER: { title: 'Tiến độ huấn luyện', tabs: [plans, ['fitness', 'Thể trạng']] },
+  HEAD_TRAINER: {
+    title: 'Huấn luyện',
+    description: 'Quản lý giáo án và theo dõi các buổi tập của ngựa trong câu lạc bộ.',
+    tabs: [overview, plans, schedule, alerts],
+    staffRole: 'Huấn luyện viên trưởng',
+  },
+  CLUB_MANAGER: {
+    title: 'Theo dõi huấn luyện',
+    description: 'Theo dõi giáo án, lịch tập và tiến độ của ngựa trong câu lạc bộ.',
+    tabs: [overview, plans, schedule, alerts],
+  },
+  VETERINARIAN: {
+    title: 'Theo dõi sau buổi tập',
+    description: 'Xem các buổi tập và xử lý cảnh báo sức khỏe phát sinh sau buổi tập.',
+    tabs: [['pending', 'Chờ nhập sinh hiệu'], schedule, alerts, overview],
+  },
+  GROOM: {
+    title: 'Buổi tập được giao',
+    description: 'Xem lịch được phân công và ghi nhận kết quả sau buổi tập.',
+    tabs: [schedule],
+    staffRole: 'Nhân viên chăm sóc',
+  },
+  HORSE_OWNER: {
+    title: 'Tiến độ huấn luyện',
+    description: 'Giáo án, lịch tập và kết quả huấn luyện của từng ngựa.',
+    tabs: [plans, ['fitness', 'Thể trạng']],
+  },
 }
 
 const number = new Intl.NumberFormat('vi-VN')
@@ -94,7 +116,7 @@ function PendingVitals({ token, onSession }) {
   )
 }
 
-function TrainingOverview({ token, onSession, onHorse, onAlerts }) {
+function TrainingOverview({ token, onSession, onHorse }) {
   const dashboard = useApiQuery(getTrainingDashboard, token)
   const data = dashboard.data
 
@@ -102,15 +124,17 @@ function TrainingOverview({ token, onSession, onHorse, onAlerts }) {
     <>
       <QueryNotice query={dashboard} text="Đang tải tổng quan huấn luyện…" />
       {data && <>
-        <section className="training-summary" aria-label="Tổng hợp trong ngày">
-          <article><span>Ngày theo dõi</span><strong>{localDate(data.date)}</strong></article>
-          <article><span>Buổi tập hôm nay</span><strong>{data.todaySessions?.length ?? 0}</strong></article>
-          <article><span>Cảnh báo chưa xử lý</span><strong>{data.openAlertCount ?? 0}</strong><button type="button" onClick={onAlerts}>Xem cảnh báo</button></article>
-          <article><span>Ngựa bị hạn chế tập</span><strong>{data.restrictedHorses?.length ?? 0}</strong></article>
-        </section>
-        <div className="training-overview-grid">
+        <DashboardMetrics label="Tổng hợp trong ngày" items={[
+          { title: 'Buổi tập hôm nay', value: data.todaySessions?.length ?? 0, icon: 'calendar' },
+          { title: 'Cảnh báo chưa xử lý', value: data.openAlertCount ?? 0, icon: 'bell', tone: data.openAlertCount > 0 ? 'attention' : undefined },
+          { title: 'Ngựa bị hạn chế tập', value: data.restrictedHorses?.length ?? 0, icon: 'lock' },
+        ]} />
+        <div className="dashboard-columns">
           <section className="training-panel">
-            <h2>Lịch hôm nay</h2>
+            <div className="training-panel-heading">
+              <h2>Lịch hôm nay</h2>
+              {data.date && <time className="training-overview-date" dateTime={data.date}>{localDate(data.date)}</time>}
+            </div>
             {!data.todaySessions?.length && <p className="training-placeholder">Chưa có buổi tập trong ngày.</p>}
             <ul className="training-list">{data.todaySessions?.map((item) => (
               <li key={item.id}>
@@ -260,7 +284,7 @@ function FitnessView({ token, horseId, onSession, onBack }) {
 
 export default function TrainingWorkspace({ user, token }) {
   const { role, id: userId } = user
-  const { tabs, title } = roleViews[role]
+  const { tabs, title, description, staffRole } = roleViews[role]
   const owner = role === 'HORSE_OWNER'
   const ownerHorses = useApiQuery(listOwnerClubHorses, token, { enabled: owner })
   const [view, setView] = useState(() => {
@@ -295,6 +319,14 @@ export default function TrainingWorkspace({ user, token }) {
     setSessionId(null)
     setPlanToSchedule(null)
     setView(next)
+    if (staffRole && tabs.some(([key]) => key === next)) {
+      window.history.replaceState(window.history.state, '', staffLink(next))
+    }
+  }
+
+  function staffLink(key) {
+    const home = getWorkspacePath(role)
+    return key === tabs[0][0] ? home : `${home}?view=${key}`
   }
 
   function openSession(id) {
@@ -329,19 +361,17 @@ export default function TrainingWorkspace({ user, token }) {
   const section = view === 'session' ? sessionBackView : view
   const activeTab = section === 'fitness' && role !== 'HORSE_OWNER' ? fitnessBackView : section
 
-  return (
+  const workspace = (
     <div className={owner ? 'training-workspace owner-training' : 'training-workspace'}>
-      {owner || role === 'VETERINARIAN' ? (
-        <DashboardHeading title={title} description={owner
-          ? 'Giáo án, lịch tập và kết quả huấn luyện của từng ngựa.'
-          : 'Xem các buổi tập và xử lý cảnh báo sức khỏe phát sinh sau buổi tập.'}
-          controls={owner && ownerHorses.data?.length > 0 && <label className="training-field">Chọn ngựa
-            <select name="horse" value={horse?.apiId ?? ''} onChange={chooseOwnerHorse}>
-              {!horse && <option value="" disabled>Chọn ngựa trong CLB</option>}
-              {ownerHorses.data.map((item) => <option key={item.apiId} value={item.apiId}>{item.name} · {item.id}</option>)}
-            </select>
-          </label>} />
-      ) : <header className="training-heading"><h1>{title}</h1></header>}
+      <DashboardHeading title={title} description={description}
+        controls={owner && ownerHorses.data?.length > 0 && <label className="training-field">Chọn ngựa
+          <select name="horse" value={horse?.apiId ?? ''} onChange={chooseOwnerHorse}>
+            {!horse && <option value="" disabled>Chọn ngựa trong CLB</option>}
+            {ownerHorses.data.map((item) => <option key={item.apiId} value={item.apiId}>{item.name} · {item.id}</option>)}
+          </select>
+        </label>}>
+        {view === 'overview' && <button className="training-button" type="button" onClick={() => navigate('alerts')}>Xem cảnh báo</button>}
+      </DashboardHeading>
       {owner && <QueryNotice query={ownerHorses} text="Đang tải danh sách ngựa…" />}
       {owner && ownerHorses.data?.length > 0 && !horse && <section className="training-panel">
         <h2>Chọn ngựa đã được CLB tiếp nhận để xem huấn luyện</h2>
@@ -351,12 +381,12 @@ export default function TrainingWorkspace({ user, token }) {
         <h2>Chưa có ngựa trong CLB</h2>
         <a className="owner-training-link" href={ownerClubHorsesPath}>Xem ngựa trong CLB</a>
       </section>}
-      {tabs.length > 1 && (!owner || horse) && <nav className="training-nav" aria-label="Điều hướng huấn luyện">
+      {!staffRole && tabs.length > 1 && (!owner || horse) && <nav className="training-nav" aria-label="Điều hướng huấn luyện">
         {tabs.map(([key, label]) => owner
           ? <a key={key} href={ownerLink(key)} aria-current={key === activeTab ? 'page' : undefined}>{label}</a>
           : <button type="button" key={key} aria-current={key === activeTab ? 'page' : undefined} onClick={() => navigate(key)}>{label}</button>)}
       </nav>}
-      {view === 'overview' && <TrainingOverview token={token} onSession={openSession} onHorse={openFitness} onAlerts={() => navigate('alerts')} />}
+      {view === 'overview' && <TrainingOverview token={token} onSession={openSession} onHorse={openFitness} />}
       {view === 'plans' && (!owner || horse) && <TrainingPlans key={owner ? horse.apiId : 'club'} ownerHorse={horse} token={token} role={role} userId={userId} onSession={openSession} onHorse={openFitness} onAddSession={startScheduling} refreshKey={refreshKey} selectedPlanId={selectedPlanId} onPlanChange={setSelectedPlanId} />}
       {(view === 'schedule' || view === 'session') && (!owner || horse) && <TrainingSchedule token={token} role={role} userId={userId} sessionId={view === 'session' ? sessionId : null} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={role === 'HORSE_OWNER' || role === 'CLUB_MANAGER'} />}
       {view === 'alerts' && <TrainingAlerts token={token} role={role} onSession={openSession} />}
@@ -364,10 +394,35 @@ export default function TrainingWorkspace({ user, token }) {
       {view === 'fitness' && (!owner || horse) && <FitnessView token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
     </div>
   )
+
+  if (!staffRole) return workspace
+
+  const navigation = tabs.map(([key, label, icon]) => ({
+    key, label, icon, href: staffLink(key),
+    onClick(event) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      navigate(key)
+    },
+  }))
+
+  return (
+    <DashboardShell className="training-staff" role={staffRole} home={getWorkspacePath(role)} navigation={navigation} page={activeTab}
+      mainId="training-main" actions={<StaffTrainingAccount user={user} roleLabel={staffRole} token={token} />}>
+      {workspace}
+    </DashboardShell>
+  )
 }
 
-export function StaffTrainingLayout({ user, token, children }) {
+function StaffTrainingAccount({ user, roleLabel, token }) {
   const [signingOut, setSigningOut] = useState(false)
+  const name = user.fullName?.trim() || roleLabel
+  const parts = name.split(/\s+/)
+  const initials = (parts.length > 1 ? parts[0][0] + parts.at(-1)[0] : parts[0][0]).toLocaleUpperCase('vi')
+
+  useEffect(() => {
+    document.title = `${roleLabel} | HorseMaster`
+  }, [roleLabel])
 
   async function signOut() {
     setSigningOut(true)
@@ -379,16 +434,13 @@ export function StaffTrainingLayout({ user, token, children }) {
   }
 
   return (
-    <div className="training-shell">
-      <header className="training-topbar">
-        <a href="/" className="training-brand"><img src={horseMasterLogo} alt="" />HorseMaster</a>
-        <div className="training-account">
-          <div className="training-account-name"><strong>{user.fullName}</strong><small>{user.role === 'HEAD_TRAINER' ? 'Huấn luyện viên trưởng' : 'Nhân viên chăm sóc'}</small></div>
-          <AdmissionNotifications token={token} role={user.role} />
-          <button type="button" className="training-button" onClick={signOut} disabled={signingOut}>Đăng xuất</button>
-        </div>
-      </header>
-      <main className="training-main">{children}</main>
+    <div className="vet-account training-account">
+      <AdmissionNotifications token={token} role={user.role} />
+      <span className="vet-avatar" aria-hidden="true">{initials}</span>
+      <strong className="training-account-name" title={name}>{name}</strong>
+      <button type="button" className="training-button training-logout" onClick={signOut} disabled={signingOut} aria-label="Đăng xuất" title="Đăng xuất">
+        <VetIcon name="logout" />
+      </button>
     </div>
   )
 }

@@ -63,8 +63,21 @@ export function canRunSession(session, role, userId, trainerId, today) {
   )
 }
 
+export function getSessionExecutionActions(session, { role, userId, trainerId, today, accepted, running }) {
+  if (!canRunSession(session, role, userId, trainerId, today)) return { start: false, complete: false }
+  const acceptedForDemo = role !== 'GROOM' || Boolean(accepted)
+  return {
+    start: session.sessionDate === today && !running && acceptedForDemo,
+    complete: session.sessionDate < today || (Boolean(running) && acceptedForDemo),
+  }
+}
+
 export function trainingNotificationPath(path, role) {
   if (path === '/training/pending-vitals' && role === 'VETERINARIAN') return '/medical/training?view=pending'
+  if (path === '/training/plans') {
+    if (role === 'HEAD_TRAINER') return '/training?view=plans'
+    if (role === 'CLUB_MANAGER') return '/manager/training?view=plans'
+  }
   if (path === '/training/alerts') {
     if (role === 'HEAD_TRAINER') return '/training?view=alerts'
     if (role === 'VETERINARIAN') return '/medical/training?view=alerts'

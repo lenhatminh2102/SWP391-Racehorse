@@ -187,17 +187,3 @@
 .vet-account .vet-notices { max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain; }
 .vet-profile-popover { overflow-wrap: anywhere; }
 .vet-app :is(.vet-button, .vet-header-button) { min-height: 2.75rem; }
-
-.vet-app .training-workspace {
-  --training-ink: var(--vet-ink);
-  --training-muted: var(--vet-muted);
-  --training-line: var(--vet-line);
-  --training-paper: var(--vet-paper);
-  --training-brand: var(--vet-brand);
-  --training-green: var(--vet-focus);
-}
-.vet-app .training-button { min-height: 2.75rem; }
-.vet-app .training-button:hover { background: var(--vet-tint); }
-.vet-app .training-button-primary:hover { background: var(--vet-brand-hover); }
-.vet-app .training-nav button[aria-current] { border-bottom-color: var(--vet-brand); }
-.vet-app .training-workspace :focus-visible { outline-color: var(--vet-focus); }

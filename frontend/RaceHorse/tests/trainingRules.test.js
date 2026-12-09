@@ -42,9 +42,34 @@ test('only the assigned groom or responsible trainer can run a scheduled session
   assert.equal(rules.canRunSession({ ...session, sessionDate: '2026-12-11' }, 'GROOM', 7, 3, today), false)
 })
 
+test('today’s session requires an active demo before it can be marked complete', () => {
+  const session = { status: 'PLANNED', groomId: 7, sessionDate: '2026-12-10' }
+  const trainer = { role: 'HEAD_TRAINER', userId: 3, trainerId: 3, today: '2026-12-10' }
+  const groom = { ...trainer, role: 'GROOM', userId: 7 }
+
+  assert.deepEqual(rules.getSessionExecutionActions(session, trainer), { start: true, complete: false })
+  assert.deepEqual(rules.getSessionExecutionActions(session, groom), { start: false, complete: false })
+  assert.deepEqual(rules.getSessionExecutionActions(session, { ...groom, accepted: true }), { start: true, complete: false })
+  assert.deepEqual(rules.getSessionExecutionActions(session, { ...groom, accepted: true, running: true }), { start: false, complete: true })
+  assert.deepEqual(rules.getSessionExecutionActions(session, { ...trainer, running: true }), { start: false, complete: true })
+  assert.deepEqual(rules.getSessionExecutionActions(session, { ...groom, userId: 8, running: true }), { start: false, complete: false })
+  assert.deepEqual(rules.getSessionExecutionActions({ ...session, status: 'DONE' }, { ...trainer, running: true }), { start: false, complete: false })
+})
+
+test('past sessions can be recorded as backfill and future sessions cannot be started or completed', () => {
+  const trainer = { role: 'HEAD_TRAINER', userId: 3, trainerId: 3, today: '2026-12-10' }
+  const session = { status: 'PLANNED' }
+
+  assert.deepEqual(rules.getSessionExecutionActions({ ...session, sessionDate: '2026-12-09' }, trainer), { start: false, complete: true })
+  assert.deepEqual(rules.getSessionExecutionActions({ ...session, sessionDate: '2026-12-11' }, trainer), { start: false, complete: false })
+})
+
 test('training notification destinations open the correct role workspace', () => {
   assert.equal(rules.trainingNotificationPath('/training/schedule', 'GROOM'), '/groom/training')
   assert.equal(rules.trainingNotificationPath('/training/pending-vitals', 'VETERINARIAN'), '/medical/training?view=pending')
   assert.equal(rules.trainingNotificationPath('/training/alerts', 'HEAD_TRAINER'), '/training?view=alerts')
   assert.equal(rules.trainingNotificationPath('/training/alerts', 'HORSE_OWNER'), null)
+  assert.deepEqual(['HEAD_TRAINER', 'CLUB_MANAGER', 'GROOM'].map((role) => rules.trainingNotificationPath('/training/plans', role)), [
+    '/training?view=plans', '/manager/training?view=plans', null,
+  ])
 })

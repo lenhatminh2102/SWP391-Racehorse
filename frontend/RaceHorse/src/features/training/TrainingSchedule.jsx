@@ -6,7 +6,7 @@ import {
 } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { canRunSession, checkSchedule, exerciseLabels, formatTime, readSessionVolume, sameTrainingId, trainingRestriction, writeSessionVolume } from './trainingRules.js'
+import { canRunSession, checkSchedule, exerciseLabels, formatTime, getSessionExecutionActions, readSessionVolume, sameTrainingId, trainingRestriction, writeSessionVolume } from './trainingRules.js'
 import './TrainingSchedule.css'
 
 const surfaceLabels = { TURF: 'Cỏ', DIRT: 'Đất', SYNTHETIC: 'Tổng hợp', SAND: 'Cát' }
@@ -390,9 +390,13 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
   const reloadHealth = health.reload
   const reloadDetail = detail.reload
   const blocked = health.data ? trainingRestriction(health.data, session?.intensity) : ''
-  const canRun = !readOnly && !detail.error && canRunSession(session, role, userId, trainerId, getOwnerToday())
-  const canComplete = canRun && Boolean(health.data) && !blocked && !health.error && !interruptReason
+  const today = getOwnerToday()
   const demoActive = running && !interruptReason
+  const executionReady = !readOnly && !detail.error && Boolean(health.data) && !blocked && !health.error && !interruptReason
+  const execution = getSessionExecutionActions(session, { role, userId, trainerId, today, accepted, running: demoActive })
+  const canStart = executionReady && execution.start
+  const canComplete = executionReady && execution.complete
+  const backfill = canComplete && !demoActive
   const { exercise, endTime, load } = readSessionVolume(session?.volume)
   const vitals = saved?.type === 'vitals' ? saved.result : health.data?.recentSessions?.find((item) => sameTrainingId(item.sessionId, sessionId))
 
@@ -429,7 +433,7 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
   }, [running, interruptReason, role, userId, sessionId, token, trainerId, reloadHealth, reloadDetail])
 
   async function start() {
-    if (startRequest.current || !canComplete) return
+    if (startRequest.current || !canStart) return
     const controller = new AbortController()
     startRequest.current = controller
     setStarting(true)
@@ -443,7 +447,7 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
       if (controller.signal.aborted) return
       const restriction = trainingRestriction(fitness, latest.intensity)
       if (restriction) throw new Error(restriction)
-      if (!canRunSession(latest, role, userId, trainerId, getOwnerToday())) {
+      if (!getSessionExecutionActions(latest, { role, userId, trainerId, today: getOwnerToday(), accepted }).start) {
         throw new Error('Lịch hoặc phân công vừa thay đổi. Hãy tải lại buổi tập.')
       }
       setRunning(true)
@@ -462,7 +466,7 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
   const canEvaluate = done && responsible && !session.evaluatedAt && isWithinHours(session, 48)
   const canRecordVitals = done && !readOnly && role === 'VETERINARIAN' && (session.intensity === 'LIGHT' || isWithinHours(session, 24))
   const actions = [
-    planned && responsible && !running && !blocked && plan.data?.status === 'ACTIVE' && session.sessionDate >= getOwnerToday() && 'edit',
+    planned && responsible && !running && !blocked && plan.data?.status === 'ACTIVE' && session.sessionDate >= today && 'edit',
     planned && responsible && !running && !blocked && 'assign',
     canComplete && 'complete',
     planned && responsible && 'cancel',
@@ -533,17 +537,17 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
           {running && <LiveTrainingDemo canMonitor={demoActive} />}
           {interruptReason && <p className="training-error" role="alert">{interruptReason} Hãy dừng buổi tập và xác nhận dừng mô phỏng.</p>}
           {planned && role === 'GROOM' && !assignedGroom && <p className="training-session-feedback">Chỉ Groom được giao buổi tập mới có thể xác nhận hoàn thành.</p>}
-          {planned && (responsible || assignedGroom) && session.sessionDate > getOwnerToday() && <p className="training-session-feedback">Có thể xác nhận hoàn thành từ ngày tập.</p>}
+          {planned && (responsible || assignedGroom) && session.sessionDate > today && <p className="training-session-feedback">Có thể bắt đầu mô phỏng vào ngày tập.</p>}
           {done && responsible && !session.evaluatedAt && !canEvaluate && <p className="training-session-feedback">Đã quá hạn 48 giờ để ghi đánh giá.</p>}
           {done && role === 'VETERINARIAN' && !readOnly && !canRecordVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi Vừa hoặc Nặng.</p>}
           {action && actions.includes(action) ? (
             <SessionActionForm key={action} action={action} session={session} plan={plan.data} token={token} onClose={() => setAction('')} onSaved={handleSaved} />
-          ) : (actions.length > 0 || onHorse || canComplete || running || (assignedGroom && planned)) && (
+          ) : (actions.length > 0 || onHorse || canStart || running || (assignedGroom && planned)) && (
             <div className="training-session-actions training-session-footer">
-              {assignedGroom && planned && !blocked && !accepted && !running && <button type="button" className="training-button" onClick={() => setAccepted(true)}>Nhận nhiệm vụ (DEMO)</button>}
-              {canComplete && !running && (!assignedGroom || accepted) && <button type="button" className="training-button training-button-primary" disabled={starting} onClick={start}>{starting ? 'Đang kiểm tra…' : 'Bắt đầu tập (DEMO)'}</button>}
+              {assignedGroom && planned && session.sessionDate >= today && !blocked && !accepted && !running && <button type="button" className="training-button" onClick={() => setAccepted(true)}>Nhận nhiệm vụ (DEMO)</button>}
+              {canStart && <button type="button" className="training-button training-button-primary" disabled={starting} onClick={start}>{starting ? 'Đang kiểm tra…' : 'Bắt đầu tập (DEMO)'}</button>}
               {running && <button type="button" className="training-button" onClick={() => { setRunning(false); setInterruptReason(''); setAction('') }}>Xác nhận dừng mô phỏng</button>}
-              {actions.map((item) => <button type="button" className="training-button" key={item} onClick={() => setAction(item)}>{actionLabels[item]}</button>)}
+              {actions.map((item) => <button type="button" className="training-button" key={item} onClick={() => setAction(item)}>{item === 'complete' && backfill ? 'Ghi nhận buổi tập trước đó' : actionLabels[item]}</button>)}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(session.horseId)}>Xem thể trạng</button>}
             </div>
           )}

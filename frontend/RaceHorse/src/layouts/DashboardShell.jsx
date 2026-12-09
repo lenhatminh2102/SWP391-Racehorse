@@ -15,10 +15,10 @@ export default function DashboardShell({ className, role, home, navigation, page
             <span translate="no">HorseMaster</span>
           </a>
           <nav className="dashboard-navigation" aria-label={`Điều hướng ${role.toLowerCase()}`}>
-            {navigation.map(({ key, label, href, icon, children: subItems }) => {
+            {navigation.map(({ key, label, href, icon, onClick, children: subItems }) => {
               const activeChild = subItems?.some((item) => item.key === page)
               const expanded = subItems && (key === page || activeChild)
-              const link = <a key={key} href={href} aria-current={key === page ? 'page' : undefined} data-active-child={activeChild || undefined}>
+              const link = <a key={key} href={href} onClick={onClick} aria-current={key === page ? 'page' : undefined} data-active-child={activeChild || undefined}>
                 <VetIcon name={icon} /><span>{label}</span>
                 {subItems && <span className="dashboard-nav-chevron"><VetIcon name={expanded ? 'chevronDown' : 'chevronRight'} /></span>}
               </a>
