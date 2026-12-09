@@ -68,7 +68,7 @@ export default function ManagerLayout({ user, token, page, children }) {
       <main className="manager-main" id="manager-main" tabIndex={-1}>
         <header className="manager-topbar">
           <button className="manager-menu-toggle" type="button" aria-label="Mở điều hướng" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Icon name="menu" /></button>
-          <div className="manager-crumb"><a href="/manager/dashboard">HorseMaster</a><span>/</span>Quản lý câu lạc bộ</div>
+          <div className="manager-crumb"><a href="/manager/dashboard">HorseMaster</a><span className="manager-crumb-divider">/</span><span className="manager-crumb-role">Quản lý câu lạc bộ</span></div>
           <div className="manager-account">{token && <AdmissionNotifications token={token} role={user.role} />}<span className="manager-avatar">{(user?.fullName || 'QL').trim().slice(0, 1).toUpperCase()}</span><span className="manager-account-copy"><b>{user?.fullName || 'Quản lý'}</b><small>Quản lý câu lạc bộ</small></span><button className="manager-logout" type="button" onClick={signOut} disabled={loggingOut} aria-label="Đăng xuất" title="Đăng xuất"><Icon name="logout" /></button></div>
         </header>
         <div className="manager-content">{children}<footer className="manager-footer"><span>HorseMaster · Không gian quản lý</span></footer></div>

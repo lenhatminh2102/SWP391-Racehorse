@@ -54,6 +54,15 @@ export function listHorseStalls({ token, signal }) {
   return apiRequest('/api/stalls/available', { token, signal })
 }
 
+export function listManagedStalls({ token, signal }) {
+  return apiRequest('/api/stalls', { token, signal })
+}
+
+export function listManagerAdmissions({ token, signal, status, size = 3 }) {
+  const query = new URLSearchParams({ status, size })
+  return apiRequest(`/api/admissions?${query}`, { token, signal })
+}
+
 export function reviewHorse({ token, id, action, body }) {
   return apiRequest(`/api/horses/${id}/${action}`, { token, method: 'POST', body })
 }

@@ -71,4 +71,9 @@
   .manager-content { padding: 22px 14px 18px; }
   .manager-scrim { position: fixed; z-index: 7; inset: 0; display: block; border: 0; background: #1e130eb0; }
 }
+@media (max-width: 420px) {
+  .manager-topbar { gap: 8px; padding-inline: 12px; }
+  .manager-topbar :is(.manager-crumb-divider, .manager-crumb-role) { display: none; }
+  .manager-menu-toggle, .manager-account { flex: none; }
+}
 @media (prefers-reduced-motion: reduce) { .manager-sidebar, .manager-nav a { transition: none; } }
