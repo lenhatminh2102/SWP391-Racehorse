@@ -201,6 +201,19 @@ body:has(.mgr-registration-dialog[open]) { overflow: hidden; }
 .mgr-fields .mgr-check-field { display: flex; align-items: center; align-self: center; gap: 8px; }
 .mgr-fields textarea { resize: vertical; }
 .mgr-field-actions, .mgr-form-error { grid-column: 1 / -1; }
+.mgr-shift-vets {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--manager-line);
+  border-radius: 7px;
+  background: #faf8f6;
+  overflow-wrap: anywhere;
+}
+.mgr-shift-vets dt, .mgr-shift-vets .mgr-shift-vets-note { color: var(--manager-muted); }
+.mgr-shift-vets dd { margin: 0; font-weight: 600; }
+.mgr-shift-vets .mgr-shift-vets-note { font-weight: 400; }
 .mgr-form-error { color: var(--manager-red); }
 .mgr-details dt { margin-bottom: 3px; color: var(--manager-muted); }
 .mgr-details dd { margin: 0; overflow-wrap: anywhere; }
