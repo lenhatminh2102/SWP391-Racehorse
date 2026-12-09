@@ -13,7 +13,7 @@ import OwnerProfile from './pages/horse-owner/Profile/OwnerProfile.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
-import TrainingWorkspace from './features/training/TrainingWorkspace.jsx'
+import TrainingWorkspace, { StaffTrainingLayout } from './features/training/TrainingWorkspace.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
 import { getAdmissionRoute, getLoginDestination, getTrainingRole, medicalPaths } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
@@ -31,7 +31,6 @@ const managerPages = {
   '/manager/horses': 'horses',
   '/manager/staff': 'staff',
   '/manager/inventory': 'inventory',
-  '/manager/training': 'training',
   '/manager/finance': 'finance',
   '/manager/audit': 'audit',
   '/manager/access': 'access',
@@ -166,13 +165,17 @@ export default function App() {
   }
 
   const trainingRole = getTrainingRole(path)
-  if (trainingRole === 'HORSE_OWNER') {
+  if (trainingRole) {
     if (!user) {
       const query = new URLSearchParams({ next: path + window.location.search })
       return <Redirect to={`/login?${query}`} />
     }
     if (user.role !== trainingRole) return <Redirect to={getLoginDestination(user.role) || '/'} />
-    return <OwnerLayout user={user} page="training"><TrainingWorkspace user={user} token={token} /></OwnerLayout>
+    if (trainingRole === 'VETERINARIAN') return <VetLayout user={user} session={session} page="training" />
+    const training = <TrainingWorkspace user={user} token={token} />
+    if (trainingRole === 'CLUB_MANAGER') return <ManagerLayout user={user} token={token} page="training">{training}</ManagerLayout>
+    if (trainingRole === 'HORSE_OWNER') return <OwnerLayout user={user} page="training">{training}</OwnerLayout>
+    return <StaffTrainingLayout user={user}>{training}</StaffTrainingLayout>
   }
 
   if (path === medicalPaths.dashboard || path.startsWith(`${medicalPaths.dashboard}/`)) {

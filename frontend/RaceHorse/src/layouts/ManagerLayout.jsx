@@ -7,6 +7,7 @@ import './ManagerLayout.css'
 const links = [
   { id: 'dashboard', href: '/manager/dashboard', label: 'Tổng quan', icon: 'grid' },
   { id: 'horses', href: '/manager/horses', label: 'Đàn ngựa', icon: 'horse' },
+  { id: 'training', href: '/manager/training', label: 'Huấn luyện', icon: 'activity' },
   { id: 'staff', href: '/manager/staff', label: 'Nhân sự', icon: 'users' },
   { id: 'access', href: '/manager/access', label: 'Phân quyền', icon: 'shield' },
 ]

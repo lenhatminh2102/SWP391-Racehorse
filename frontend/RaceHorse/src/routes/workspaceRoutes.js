@@ -12,10 +12,16 @@ const workspacePaths = {
   CLUB_MANAGER: '/manager/dashboard',
   HORSE_OWNER: '/owner/dashboard',
   VETERINARIAN: medicalPaths.dashboard,
+  HEAD_TRAINER: '/training',
+  GROOM: '/groom/training',
 }
 
 const trainingRoles = new Map([
+  ['/training', 'HEAD_TRAINER'],
+  ['/groom/training', 'GROOM'],
   ['/owner/training', 'HORSE_OWNER'],
+  ['/manager/training', 'CLUB_MANAGER'],
+  ['/medical/training', 'VETERINARIAN'],
 ])
 
 export function getTrainingRole(path) {
