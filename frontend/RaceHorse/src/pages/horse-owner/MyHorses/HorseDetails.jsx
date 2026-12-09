@@ -10,7 +10,7 @@ import HorsePortrait from '../HorsePortrait.jsx'
 import { HealthBadge, RegistrationBadge } from '../OwnerLayout.jsx'
 import DraftDelete from './DraftDelete.jsx'
 import { HorseRegistration } from './HorseRegistration.jsx'
-import { HorseMedicalHistory, HorseDocumentLink } from './HorseRecords.jsx'
+import { HorseMedicalHistory } from './HorseRecords.jsx'
 import { HorseRaceHistory } from './PreviousRaces.jsx'
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' })
@@ -53,16 +53,18 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
   const detail = useApiQuery(getHorse, token, { id })
   const review = useApiQuery(admissionId == null ? getHorseReview : getAdmissionById, token, {
     id: admissionId ?? id,
+    keepPreviousData: true,
   })
   const horse = detail.data
   useEffect(() => {
     if (horse && documentsOpen && focusSubmission) documentsHeading.current?.focus()
   }, [horse, documentsOpen, focusSubmission])
   const dossier = review.data
-  const editable = admissionId == null && !review.loading && !review.error && canAmendOwnerHorse(horse, user, dossier)
+  const editableByOwner = admissionId == null && !review.error && canAmendOwnerHorse(horse, user, dossier)
+  const editable = !review.loading && editableByOwner
   const resubmitting = horse?.registrationStatus === 'REJECTED' && dossier?.status !== 'RETURNED'
   const ownsAdmission = user?.role === 'HORSE_OWNER' && (dossier?.owner?.id ?? horse?.ownerId) === user.id
-  const canCancel = ownsAdmission && cancellableStatuses.includes(dossier?.status)
+  const canCancel = !review.loading && !review.error && ownsAdmission && cancellableStatuses.includes(dossier?.status)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [pendingAction, setPendingAction] = useState('')
   const [feedback, setFeedback] = useState(null)
@@ -171,17 +173,13 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
       </header>
       {documentsOpen && horse && <section className="owner-detail-card" aria-labelledby="owner-detail-documents">
         <h2 id="owner-detail-documents" ref={documentsHeading} tabIndex={-1}>Giấy tờ hồ sơ</h2>
-        {admissionId == null ? <HorseRegistration horse={horse} admission={review} token={token} maxFileBytes={maxFileBytes}
-          horseEditable={editable}
+        <HorseRegistration horse={horse} admission={review} token={token} maxFileBytes={maxFileBytes}
+          onlyAdmission={admissionId != null} horseEditable={editableByOwner}
           onStatusRefresh={refreshHorse}
           onSubmitted={() => {
             setFeedback({ message: 'Đã nộp hồ sơ nhập chuồng.' })
             refreshHorse()
-          }} /> : review.loading ? <p role="status">Đang tải giấy tờ…</p> : review.error
-            ? <p role="alert">{review.error.message}</p>
-            : dossier?.documents?.length ? <ul className="owner-document-list">{dossier.documents.map((file) => (
-              <li key={file.id}><HorseDocumentLink token={token} className="owner-secondary-button" preview file={{ ...file, source: 'ADMISSION', admissionId, fileName: file.originalName }}>{file.originalName}</HorseDocumentLink></li>
-            ))}</ul> : <p>Hồ sơ nhập chuồng này chưa có giấy tờ.</p>}
+          }} />
       </section>}
 
       {detail.loading && <p className="owner-detail-message" role="status">Đang tải hồ sơ…</p>}

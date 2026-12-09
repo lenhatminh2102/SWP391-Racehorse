@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { canEditOwnerHorse } from '../api/horseForm.js'
+import { hasRegistrationDocument } from '../api/ownerRegistrationDocuments.js'
 
 const owner = { id: 7, role: 'HORSE_OWNER' }
 const draft = { ownerId: owner.id, registrationStatus: 'DRAFT' }
@@ -21,4 +22,15 @@ test('edit access requires a matching owner and a status the API allows editing'
   for (const registrationStatus of ['SUBMITTED', 'APPROVED', 'REJECTED', null]) {
     assert.equal(canEditOwnerHorse({ ...draft, registrationStatus }, owner), false)
   }
+})
+
+test('submission requires a registration paper from the current dossier or the horse profile', () => {
+  const oldPaper = { docType: 'REGISTRATION_PAPER', source: 'ADMISSION', admissionId: 8 }
+  const optional = ['OWNERSHIP_PROOF', 'VACCINATION_BOOK', 'OTHER'].map((docType) => ({ docType, source: 'HORSE' }))
+
+  assert.equal(hasRegistrationDocument([], 9), false)
+  assert.equal(hasRegistrationDocument([...optional, oldPaper], 9), false)
+  assert.equal(hasRegistrationDocument([oldPaper], undefined), false)
+  assert.equal(hasRegistrationDocument([oldPaper], 8), true)
+  assert.equal(hasRegistrationDocument([{ docType: 'REGISTRATION_PAPER', source: 'HORSE' }], 9), true)
 })

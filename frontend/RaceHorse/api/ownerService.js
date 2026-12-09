@@ -1,9 +1,10 @@
 import { calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
-import { getHorse, getHorseReview } from './horseService.js'
+import { getHorse, getHorseReview, listHorseDocuments } from './horseService.js'
 import { changeAdmission } from './admissionService.js'
 import { getAccessToken } from './authService.js'
 import { apiRequest } from './httpClient.js'
 import { canAmendOwnerHorse, toSaveHorseRequest } from './horseForm.js'
+import { hasRegistrationDocument, registrationDocumentRequired } from './ownerRegistrationDocuments.js'
 
 export { toSaveHorseRequest } from './horseForm.js'
 
@@ -132,6 +133,8 @@ export async function getEditableOwnerHorse(id, token, user) {
 export async function submitOwnerHorse(id, admissionId) {
   const token = getAccessToken()
   if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+  const documents = await listHorseDocuments({ id, token })
+  if (!hasRegistrationDocument(documents, admissionId)) throw new Error(registrationDocumentRequired)
   if (admissionId != null) return changeAdmission({ id: admissionId, token, action: 'submit' })
   const profile = await getOwnerProfile()
   if (!profile.complete) throw new Error('Bổ sung địa chỉ và CCCD hoặc mã số thuế trong hồ sơ chủ ngựa trước khi nộp.')

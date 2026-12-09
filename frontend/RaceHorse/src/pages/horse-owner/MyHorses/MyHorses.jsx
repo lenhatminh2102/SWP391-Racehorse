@@ -5,7 +5,8 @@ import {
   deleteHorsePhoto, getUploadLimits, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseRegistrationStatuses, horseSexes,
 } from '../../../../api/horseService.js'
 import { canDeleteOwnerHorse, canAmendOwnerHorse, getOwnerRegistrationStatus, horseToForm, toDossierRequest, toSaveHorseRequest } from '../../../../api/horseForm.js'
-import { createOwnerHorse, getEditableOwnerHorse, submitOwnerHorse, updateOwnerHorse, uploadOwnerHorsePhoto } from '../../../../api/ownerService.js'
+import { getEditableOwnerHorse, submitOwnerHorse, updateOwnerHorse, uploadOwnerHorsePhoto } from '../../../../api/ownerService.js'
+import { registrationDocumentType } from '../../../../api/ownerRegistrationDocuments.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
@@ -13,6 +14,7 @@ import OwnerLayout, { RegistrationBadge } from '../OwnerLayout.jsx'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import DraftDelete from './DraftDelete.jsx'
 import HorseDetails from './HorseDetails.jsx'
+import { HorseDocumentCards } from './HorseDocumentCards.jsx'
 import { PreviousRacesFields } from './PreviousRaces.jsx'
 import './MyHorses.css'
 
@@ -60,20 +62,23 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const [pendingEdit, setPendingEdit] = useState(null)
   const [isSaving, setIsSaving] = useState(false)
   const [form, setForm] = useState(() => startNew ? { ...horseToForm(), photo: '' } : null)
-  const [creatingAdmission, setCreatingAdmission] = useState(true)
   const [saveIntent, setSaveIntent] = useState('')
-  const [documentSaved, setDocumentSaved] = useState(false)
+  const [documentFiles, setDocumentFiles] = useState({})
+  const [uploadedDocuments, setUploadedDocuments] = useState({})
   const [formError, setFormError] = useState('')
   const [photoError, setPhotoError] = useState('')
   const [isReadingPhoto, setIsReadingPhoto] = useState(false)
   const [notice, setNotice] = useState('')
   const dialogRef = useRef(null)
+  const photoInput = useRef(null)
   const detailsTrigger = useRef(null)
   const [focusSubmission, setFocusSubmission] = useState(false)
   const photoRequest = useRef(0)
   const saveTarget = useRef({})
   const age = calculateHorseAge(form?.dateOfBirth)
-  const isAdmissionForm = creatingAdmission || originalHorse?.admissionId != null
+  const isNewHorse = originalHorse?.id == null
+  const isAdmissionForm = isNewHorse || originalHorse?.admissionId != null
+  const hasRegistration = Boolean(uploadedDocuments[registrationDocumentType] || documentFiles[registrationDocumentType]?.size)
   const term = search.trim().toLocaleLowerCase('vi')
   const visibleHorses = horses.filter((horse) =>
     (filter === 'all' || getOwnerRegistrationStatus(horse.registrationStatus, latestAdmissions.get(horse.apiId)) === filter)
@@ -121,8 +126,8 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
 
   function openHorseForm(horse = {}) {
     saveTarget.current = { horseId: horse.id, admissionId: horse.admissionId }
-    setCreatingAdmission(horse.id == null)
-    setDocumentSaved(false)
+    setDocumentFiles({})
+    setUploadedDocuments({})
     setOriginalHorse(horse)
     setForm({
       ...horseToForm(horse),
@@ -203,21 +208,22 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
     setFormError('')
     setNotice('')
 
-    if (!originalHorse || isReadingPhoto || isSaving || photoError) return
     const shouldSubmit = event.nativeEvent.submitter?.value === 'submit'
-    const fields = new FormData(event.currentTarget)
-    const documentFile = event.currentTarget.elements.namedItem('document')?.files[0]
-    const documentType = fields.get('documentType')
+    if (!originalHorse || isReadingPhoto || isSaving || (photoError && (shouldSubmit || !isNewHorse))) return
     const target = saveTarget.current
+    const documentsToUpload = isNewHorse
+      ? Object.entries(documentFiles).filter(([type, file]) => file && file !== uploadedDocuments[type])
+      : []
 
-    if (creatingAdmission && originalHorse.id == null) {
-      if (documentFile && (!documentFile.size || !documentType || !/\.(pdf|jpe?g|png)$/i.test(documentFile.name)
-        || (limits.maxFileBytes > 0 && documentFile.size > limits.maxFileBytes))) {
-        setFormError('Chọn loại giấy tờ và tệp PDF, JPG hoặc PNG trong giới hạn dung lượng.')
+    if (isNewHorse) {
+      const invalidDocument = documentsToUpload.find(([, file]) => !file.size || !/\.(pdf|jpe?g|png)$/i.test(file.name)
+        || (limits.maxFileBytes > 0 && file.size > limits.maxFileBytes))
+      if (invalidDocument) {
+        setFormError(`${horseDocumentTypes[invalidDocument[0]]} cần tệp PDF, JPG hoặc PNG có dữ liệu và đúng giới hạn dung lượng.`)
         return
       }
-      if (shouldSubmit && (!form.photo || (!documentSaved && !documentFile?.size))) {
-        setFormError('Thêm ảnh đại diện và ít nhất một giấy tờ trước khi nộp hồ sơ.')
+      if (shouldSubmit && (!form.photo || !hasRegistration)) {
+        setFormError('Thêm ảnh đại diện và giấy đăng ký ngựa trước khi nộp hồ sơ.')
         return
       }
     }
@@ -238,7 +244,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
           await updateOwnerHorse(target.horseId, { ...values, id: target.horseId })
         }
       } else {
-        const saved = target.horseId == null ? await createOwnerHorse(values) : await updateOwnerHorse(target.horseId, values)
+        const saved = await updateOwnerHorse(target.horseId, values)
         target.horseId = saved.id
         fieldsSaved = true
       }
@@ -248,10 +254,9 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
       } else if (!form.photo && originalHorse.photoUrl) {
         await deleteHorsePhoto({ id: target.horseId, token })
       }
-      if (target.admissionId != null && documentFile?.size && documentFile !== target.uploadedFile) {
-        await uploadAdmissionDocument({ id: target.admissionId, docType: documentType, file: documentFile, token })
-        target.uploadedFile = documentFile
-        setDocumentSaved(true)
+      for (const [docType, file] of documentsToUpload) {
+        await uploadAdmissionDocument({ id: target.admissionId, docType, file, token })
+        setUploadedDocuments((current) => ({ ...current, [docType]: file }))
       }
       if (shouldSubmit) await submitOwnerHorse(target.horseId, target.admissionId)
       admissions.reload()
@@ -423,16 +428,19 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
               {isAdmissionForm ? 'Nhập tên, giới tính và ngày sinh để lưu bản nháp.' : 'Nhập tên và giới tính để lưu bản nháp.'}
             </p>
             <form className="owner-horse-form" onSubmit={handleSubmit}>
-              {originalHorse.id == null && <label className="owner-form-field owner-form-field-wide"><span>Loại hồ sơ</span><select value={creatingAdmission ? 'admission' : 'profile'} disabled={isSaving || form.id != null} onChange={(event) => setCreatingAdmission(event.target.value === 'admission')}><option value="admission">Đăng ký nhập chuồng</option><option value="profile">Chỉ lưu lý lịch ngựa</option></select></label>}
               <div className="owner-photo-upload owner-form-field-wide">
-                <div className="owner-photo-preview">{form.photo ? <img src={form.photo} alt="Ảnh ngựa đã chọn" /> : <HorseIcon />}</div>
-                <div>
-                  <label className="owner-form-field"><span>Ảnh đại diện</span><input type="file" name="photo" accept={limits.photoTypes.join(',')} onChange={handlePhotoChange} disabled={isReadingPhoto || isSaving} aria-describedby="owner-photo-help owner-photo-error" aria-invalid={Boolean(photoError)} /></label>
-                  <p id="owner-photo-help" className="owner-photo-help">{limits.photoTypes.map((type) => type.replace('image/', '').toUpperCase()).join(', ')}{limits.maxFileBytes > 0 && `, tối đa ${limits.maxFileBytes / 1024 / 1024} MB`}.</p>
-                  {isReadingPhoto && <p className="owner-photo-help" role="status">Đang xử lý ảnh…</p>}
-                  {(form.photo || photoError) && <button className="owner-photo-remove" type="button" disabled={isSaving} onClick={() => { photoRequest.current += 1; setForm((current) => ({ ...current, photo: '', file: null })); setPhotoError(''); setIsReadingPhoto(false) }}>Bỏ ảnh</button>}
-                  <p id="owner-photo-error" className="owner-form-error" role={photoError ? 'alert' : undefined}>{photoError}</p>
+                <span className="owner-photo-label">Ảnh đại diện</span>
+                <input ref={photoInput} type="file" name="photo" aria-label="Ảnh đại diện" hidden accept={limits.photoTypes.join(',')}
+                  onChange={handlePhotoChange} disabled={isReadingPhoto || isSaving} />
+                <span id="owner-photo-help" className="owner-sr-only">{limits.photoTypes.map((type) => type.replace('image/', '').toUpperCase()).join(', ')}{limits.maxFileBytes > 0 && `, tối đa ${limits.maxFileBytes / 1024 / 1024} MB`}.</span>
+                <div className="owner-photo-actions">
+                  {form.photo && <img className="owner-photo-preview" src={form.photo} alt="Ảnh đại diện của ngựa" />}
+                  <button className="owner-secondary-button" type="button" disabled={isReadingPhoto || isSaving}
+                    aria-describedby={photoError ? 'owner-photo-help owner-photo-error' : 'owner-photo-help'}
+                    onClick={() => photoInput.current?.click()}>{isReadingPhoto ? 'Đang xử lý ảnh…' : 'Tải ảnh lên'}</button>
+                  {!isNewHorse && (form.photo || photoError) && <button className="owner-photo-remove" type="button" disabled={isSaving} onClick={() => { photoRequest.current += 1; setForm((current) => ({ ...current, photo: '', file: null })); setPhotoError(''); setIsReadingPhoto(false) }}>Bỏ ảnh</button>}
                 </div>
+                {photoError && <p id="owner-photo-error" className="owner-form-error" role="alert">{photoError}</p>}
               </div>
               <h3 className="owner-form-subheading owner-form-field-wide">Lý lịch ngựa</h3>
               <label className="owner-form-field owner-form-field-wide"><span>Tên ngựa (bắt buộc)</span><input name="name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nhập tên ngựa" required maxLength={100} /></label>
@@ -457,27 +465,43 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                 onChange={updatePreviousRaces}
                 disabled={isSaving}
               />}
-              {originalHorse.id == null && creatingAdmission && (
+              {isNewHorse && (
                 <section className="owner-form-field-wide owner-form-documents" aria-labelledby="owner-new-documents">
                   <h3 className="owner-form-subheading" id="owner-new-documents">Giấy tờ hồ sơ</h3>
-                  <p className="owner-photo-help" id="owner-new-documents-help">Để nộp hồ sơ, hãy thêm ảnh đại diện và ít nhất một giấy tờ (PDF, JPG hoặc PNG).</p>
-                  {documentSaved && <p role="status">Giấy tờ đã được lưu vào bản nháp.</p>}
-                  <div className="owner-horse-form">
-                    <label className="owner-form-field"><span>Loại giấy tờ</span><select name="documentType" defaultValue="REGISTRATION_PAPER" disabled={isSaving}>
-                      {Object.entries(horseDocumentTypes).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-                    </select></label>
-                    <label className="owner-form-field"><span>Tệp giấy tờ</span><input name="document" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="owner-new-documents-help" disabled={isSaving} /></label>
-                  </div>
+                  <p className="owner-photo-help" id="owner-new-documents-help">Cần ảnh đại diện và giấy đăng ký ngựa để nộp. Chọn tệp PDF, JPG hoặc PNG{limits.maxFileBytes > 0 && `, tối đa ${limits.maxFileBytes / 1024 / 1024} MB mỗi tệp`}.</p>
+                  <HorseDocumentCards includeOther>
+                    {(type, label) => {
+                      const file = documentFiles[type]
+                      const saved = uploadedDocuments[type]
+                      return <div className="owner-document-upload">
+                        <input name={`document-${type}`} type="file" accept=".pdf,.jpg,.jpeg,.png"
+                          aria-label={`Chọn tệp ${label.toLocaleLowerCase('vi')}`} aria-describedby="owner-new-documents-help"
+                          disabled={isSaving} onChange={(event) => {
+                            const selectedFile = event.target.files[0]
+                            if (selectedFile) setDocumentFiles((current) => ({ ...current, [type]: selectedFile }))
+                          }} />
+                        {saved && <p role="status">Đã lưu {saved.name}</p>}
+                        {file && file !== saved && <button type="button" className="owner-secondary-button" disabled={isSaving}
+                          onClick={(event) => {
+                            event.currentTarget.form.elements.namedItem(`document-${type}`).value = ''
+                            setDocumentFiles((current) => ({ ...current, [type]: null }))
+                          }}>
+                          Bỏ tệp đã chọn
+                        </button>}
+                      </div>
+                    }}
+                  </HorseDocumentCards>
                 </section>
               )}
               {formError && <p className="owner-form-error" role="alert">{formError}</p>}
               <div className="owner-modal-actions">
                 <button className="owner-secondary-button" type="button" onClick={() => setOriginalHorse(null)} disabled={isSaving}>Hủy</button>
-                <button className="owner-secondary-button" type="submit" value="draft" disabled={isReadingPhoto || isSaving || Boolean(photoError)}>
+                <button className="owner-secondary-button" type="submit" value="draft" disabled={isReadingPhoto || isSaving || (!isNewHorse && Boolean(photoError))}>
                   {isSaving && saveIntent === 'draft' ? 'Đang lưu…' : 'Lưu bản nháp'}
                 </button>
-                {originalHorse.id == null && creatingAdmission && (
-                  <button className="owner-primary-button" type="submit" value="submit" disabled={isReadingPhoto || isSaving || Boolean(photoError)}>
+                {isNewHorse && (
+                  <button className="owner-primary-button" type="submit" value="submit" aria-describedby="owner-new-documents-help"
+                    disabled={isReadingPhoto || isSaving || Boolean(photoError) || !form.photo || !hasRegistration}>
                     {isSaving && saveIntent === 'submit' ? 'Đang nộp…' : 'Nộp hồ sơ'}
                   </button>
                 )}

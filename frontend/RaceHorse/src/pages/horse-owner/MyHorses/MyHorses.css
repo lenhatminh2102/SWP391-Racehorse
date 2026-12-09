@@ -134,36 +134,28 @@
 
 .owner-photo-upload {
   display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
-  padding: 1rem;
-  border: 1px solid var(--owner-rule);
-  border-radius: 0.4rem;
-  background: var(--owner-paper);
+  justify-items: start;
+  gap: .45rem;
+}
+
+.owner-photo-label { font-size: .875rem; font-weight: 650; }
+
+.owner-photo-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem;
 }
 
 .owner-photo-preview {
-  display: grid;
-  width: 6rem;
+  display: block;
+  flex: none;
+  width: clamp(6.5rem, 18vw, 9rem);
   aspect-ratio: 1;
-  overflow: clip;
-  place-items: center;
+  object-fit: contain;
   border: 1px solid var(--owner-rule);
-  border-radius: 0.35rem;
-  color: var(--owner-copper);
-  background: var(--owner-card);
-}
-
-.owner-photo-preview > svg {
-  width: 2.5rem;
-  height: 2.5rem;
-}
-
-.owner-photo-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  border-radius: .4rem;
+  background: var(--owner-paper);
 }
 
 .owner-photo-help {
@@ -523,7 +515,7 @@
   background: #8c382d;
 }
 
-.owner-registration-details, .owner-document-upload {
+.owner-registration-details {
   display: grid;
   justify-items: start;
   gap: 0.6rem;
@@ -531,14 +523,11 @@
   font-size: 0.8rem;
 }
 
-.owner-admission-status, .owner-document-group {
+.owner-admission-status {
   display: grid;
   gap: 0.4rem;
   width: 100%;
   min-width: 0;
-}
-
-.owner-admission-status {
   justify-items: start;
   padding: 0.8rem;
   border: 1px solid var(--owner-rule);
@@ -550,7 +539,7 @@
   background: #fcf3ef;
 }
 
-.owner-admission-status h4, .owner-document-group h4, .owner-document-upload h4 {
+.owner-admission-status h4 {
   margin: 0;
   font-size: 0.85rem;
 }
@@ -601,19 +590,6 @@
 .owner-document-list a {
   color: var(--owner-brown);
   text-decoration: underline;
-}
-
-.owner-document-recovery {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-block-start: 0.35rem;
-}
-
-.owner-document-upload, .owner-document-upload .owner-form-field {
-  min-width: 0;
-  max-width: 100%;
 }
 
 .owner-pagination {
@@ -674,13 +650,6 @@
     border-radius: 0.65rem;
   }
 
-  .owner-photo-upload {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .owner-photo-preview {
-    width: 5rem;
-  }
 }
 
 @media (max-width: 350px) {
@@ -724,20 +693,98 @@
   .owner-horse-tile { padding-inline: .85rem; }
 }
 .owner-add-horse-modal .owner-form-field textarea { min-height: 5rem; resize: vertical; }
-.owner-add-horse-modal .owner-photo-preview { background: var(--owner-sand); color: var(--owner-brown); }
 .owner-horses-page .owner-empty-state .owner-secondary-button { margin-block-start: 1rem; }
 .owner-registration-details { width: 100%; font-size: .9rem; gap: .9rem; }
-.owner-document-upload {
+.owner-document-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: .8rem;
   width: 100%;
-  align-items: end;
-  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
-  padding-block: 1rem;
-  border-block: 1px solid var(--owner-rule);
 }
-.owner-document-upload .owner-form-field { width: 100%; }
-.owner-document-upload h4 { grid-column: 1 / -1; }
+.owner-document-card, .owner-document-disclosure {
+  min-width: 0;
+  border: 1px solid var(--owner-rule);
+  border-radius: .55rem;
+  background: var(--owner-card);
+  overflow-wrap: anywhere;
+}
+.owner-document-card {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  padding: .85rem;
+}
+.owner-document-card[data-required="true"] {
+  border-block-start: 3px solid var(--owner-copper);
+}
+.owner-document-card-heading {
+  display: grid;
+  justify-items: start;
+  gap: .35rem;
+}
+.owner-document-card-heading h4 { margin: 0; font: 700 .95rem/1.35 var(--owner-body); }
+.owner-document-card-heading span, .owner-document-disclosure summary span {
+  color: var(--owner-muted);
+  font-size: .76rem;
+}
+.owner-document-card[data-required="true"] .owner-document-card-heading span {
+  padding: .12rem .42rem;
+  border-radius: .3rem;
+  color: var(--owner-brown);
+  background: var(--owner-sand);
+  font-weight: 650;
+}
+.owner-document-empty { margin: 0; color: var(--owner-muted); font-size: .84rem; }
+.owner-document-upload {
+  display: grid;
+  justify-items: start;
+  gap: .55rem;
+  width: 100%;
+  min-width: 0;
+  margin-block-start: auto;
+}
+.owner-document-upload p { margin: 0; }
+.owner-document-upload input[type="file"] {
+  min-width: 0;
+  width: 100%;
+  padding: .35rem;
+  border: 1px solid var(--owner-rule);
+  border-radius: .35rem;
+  color: var(--owner-ink);
+  background: var(--owner-paper);
+  font: inherit;
+}
+.owner-document-upload input::file-selector-button {
+  margin-inline-end: .45rem;
+  padding: .42rem .48rem;
+  border: 1px solid var(--owner-rule);
+  border-radius: .25rem;
+  color: var(--owner-brown);
+  background: var(--owner-sand);
+  font: inherit;
+  cursor: pointer;
+}
+.owner-document-card .owner-document-list > li { display: grid; justify-content: stretch; min-width: 0; gap: .4rem; }
+.owner-document-list > li > .owner-document-file-actions { display: flex; flex-wrap: wrap; }
+.owner-document-disclosure { width: 100%; margin-block-start: .4rem; padding: .1rem .85rem .5rem; }
+.owner-document-disclosure summary { min-height: 2.55rem; padding-block: .58rem; color: var(--owner-brown); font-weight: 650; cursor: pointer; }
+.owner-document-disclosure summary span { margin-inline-start: .55rem; font-weight: 400; }
+.owner-document-disclosure > .owner-document-upload { margin-block: .45rem; }
+.owner-document-disclosure > .owner-document-list { margin-block: .4rem; }
+.owner-document-submit {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+  width: 100%;
+  padding-block-start: .8rem;
+  border-block-start: 1px solid var(--owner-rule);
+}
+.owner-document-submit p { flex: 1 1 15rem; margin: 0; color: var(--owner-muted); }
 .owner-horse-details :where(a, button, input, select, textarea):focus-visible,
-.owner-horses-page :where(a, button):focus-visible {
+.owner-horses-page :where(a, button):focus-visible,
+.owner-document-disclosure summary:focus-visible {
   outline: 2px solid var(--owner-focus);
   outline-offset: 3px;
 }

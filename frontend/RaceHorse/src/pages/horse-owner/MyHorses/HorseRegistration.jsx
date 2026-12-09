@@ -4,6 +4,8 @@ import {
   deleteHorseDocument, horseDocumentTypes, listHorseDocuments, saveHorseDocument,
 } from '../../../../api/horseService.js'
 import { submitOwnerHorse } from '../../../../api/ownerService.js'
+import { hasRegistrationDocument, isSubmissionDocument, registrationDocumentRequired } from '../../../../api/ownerRegistrationDocuments.js'
+import { HorseDocumentCards } from './HorseDocumentCards.jsx'
 import { HorseDocumentLink } from './HorseRecords.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 
@@ -11,14 +13,14 @@ function documentKey(document) {
   return document.source === 'ADMISSION' ? `admission:${document.admissionId}:${document.id}` : `horse:${document.id}`
 }
 
-export function HorseRegistration({ horse, admission, token, horseEditable, onSubmitted, onStatusRefresh, maxFileBytes }) {
+export function HorseRegistration({ horse, admission, token, horseEditable, onSubmitted, onStatusRefresh, maxFileBytes, onlyAdmission = false }) {
   const [replacementId, setReplacementId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const fileInput = useRef(null)
+  const fileInputs = useRef(new Map())
   const { id } = horse
-  const horseDocuments = useApiQuery(listHorseDocuments, token, { id })
+  const horseDocuments = useApiQuery(listHorseDocuments, token, { id, enabled: !onlyAdmission, keepPreviousData: true })
   const dossier = admission.data
   const documents = [
     ...(horseDocuments.data ?? []).filter((item) => item.source !== 'ADMISSION' || item.admissionId !== dossier?.id),
@@ -30,20 +32,17 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
   const rejected = dossier?.status === 'REJECTED'
   const canChange = ready && horseEditable
   const canChangeAdmission = canChange && dossier != null && !rejected
+  const submissionAdmissionId = rejected && !onlyAdmission ? undefined : dossier?.id
+  const currentDocuments = documents.filter((item) => isSubmissionDocument(item, submissionAdmissionId))
+  const previousDocuments = documents.filter((item) => !isSubmissionDocument(item, submissionAdmissionId))
   const editableDocuments = documents.filter((item) => item.source === 'ADMISSION'
     ? canChangeAdmission && item.admissionId === dossier.id
     : canChange)
   const replacement = editableDocuments.find((item) => documentKey(item) === replacementId)
-  const admissionUpload = replacement ? replacement.source === 'ADMISSION' : canChangeAdmission
   const canDelete = (item) => editableDocuments.includes(item)
-  const submissionBlocker = !horse.photoUrl?.trim() ? 'Thêm ảnh đại diện trong mục Chỉnh sửa trước khi nộp.'
-    : editableDocuments.length === 0
-      ? 'Thêm ít nhất một giấy tờ trước khi nộp.' : ''
-  const documentGroups = rejected ? [
-    { title: 'Giấy tờ đã bổ sung', items: documents.filter((item) => item.source !== 'ADMISSION') },
-    { title: 'Giấy tờ của lần nộp đã bị từ chối', items: documents.filter((item) => item.admissionId === dossier.id) },
-    { title: 'Giấy tờ từ các lần nộp khác', items: documents.filter((item) => item.source === 'ADMISSION' && item.admissionId !== dossier.id) },
-  ] : [{ title: 'Giấy tờ đã tải lên', items: documents }]
+  const hasRegistration = hasRegistrationDocument(currentDocuments, submissionAdmissionId)
+  const submissionBlocker = !hasRegistration ? registrationDocumentRequired
+    : !horse.photoUrl?.trim() ? 'Thêm ảnh đại diện trong mục Chỉnh sửa trước khi nộp.' : ''
 
   function reloadDocuments() {
     admission.reload()
@@ -53,16 +52,21 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
   function chooseReplacement(item) {
     setReplacementId(documentKey(item))
     setError('')
-    fileInput.current.value = ''
-    fileInput.current.focus()
+    const input = fileInputs.current.get(item.docType)
+    if (input) {
+      input.value = ''
+      input.focus()
+    }
   }
 
-  async function handleUpload(event) {
+  async function handleUpload(event, docType) {
     event.preventDefault()
     if (!canChange || busy) return
     const form = event.currentTarget
     const fields = new FormData(form)
     const file = fields.get('file')
+    const replacedFile = replacement?.docType === docType ? replacement : null
+    const admissionUpload = replacedFile ? replacedFile.source === 'ADMISSION' : canChangeAdmission
     setError('')
     setNotice('')
     if (!file?.size) {
@@ -75,27 +79,25 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
     }
     setBusy(true)
     try {
-      if (replacementId && !replacement) throw new Error('Giấy tờ cần thay không còn trong hồ sơ. Hãy chọn lại.')
-      const docType = replacement?.docType ?? fields.get('docType')
       let oldFileError = ''
       if (admissionUpload) {
         if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) throw new Error('Giấy tờ nhập chuồng chỉ nhận PDF, JPG hoặc PNG.')
         await uploadAdmissionDocument({ id: dossier.id, docType, file, token })
-        if (replacement) {
+        if (replacedFile) {
           try {
-            await deleteAdmissionDocument({ id: dossier.id, token, documentId: replacement.id })
+            await deleteAdmissionDocument({ id: dossier.id, token, documentId: replacedFile.id })
           } catch {
             oldFileError = 'Đã tải lên tệp mới. Dùng nút Bỏ cạnh tệp cũ để gỡ bản ghi cũ.'
           }
         }
       } else {
-        await saveHorseDocument({ id, token, docType, file, documentId: replacement?.id })
+        await saveHorseDocument({ id, token, docType, file, documentId: replacedFile?.id })
       }
       form.reset()
-      setReplacementId('')
+      if (replacedFile) setReplacementId('')
       reloadDocuments()
       if (oldFileError) setError(oldFileError)
-      else setNotice(replacement ? 'Đã cập nhật giấy tờ.' : 'Đã thêm giấy tờ.')
+      else setNotice(replacedFile ? 'Đã cập nhật giấy tờ.' : 'Đã thêm giấy tờ.')
     } catch (error) {
       setError(error.message)
     } finally {
@@ -114,7 +116,7 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
       } else {
         await deleteHorseDocument({ id, token, documentId: file.id })
       }
-      setReplacementId('')
+      if (documentKey(file) === replacementId) setReplacementId('')
       reloadDocuments()
       setNotice('Đã bỏ giấy tờ.')
     } catch (error) {
@@ -122,6 +124,26 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
     } finally {
       setBusy(false)
     }
+  }
+
+  function renderDocuments(items, historical = false) {
+    return <ul className="owner-document-list">
+      {items.map((item) => (
+        <li key={documentKey(item)}>
+          <div>
+            {historical && <strong>{horseDocumentTypes[item.docType] || horseDocumentTypes.OTHER}</strong>}
+            <HorseDocumentLink preview file={item} token={token}
+              className={item.source === 'ADMISSION' ? 'owner-secondary-button' : undefined}
+              missingFileMessage={<span role="alert">Tệp này không còn trên máy chủ.</span>}
+            >{item.fileName}</HorseDocumentLink>
+          </div>
+          {canDelete(item) && <div className="owner-document-file-actions">
+            <button className="owner-secondary-button" type="button" disabled={busy} onClick={() => chooseReplacement(item)} aria-label={`Thay ${item.fileName}`}>Thay</button>
+            <button className="owner-secondary-button" type="button" disabled={busy} onClick={() => handleRemove(item)} aria-label={`Bỏ ${item.fileName}`}>Bỏ</button>
+          </div>}
+        </li>
+      ))}
+    </ul>
   }
 
   async function handleSubmit() {
@@ -135,6 +157,7 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
       onSubmitted()
     } catch (error) {
       setError(error.message)
+      if (error.message === registrationDocumentRequired) reloadDocuments()
     } finally {
       setBusy(false)
     }
@@ -163,56 +186,42 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
           )}
         </div>
       )}
-      {(documents.length > 0 || canChange || horseDocuments.data) && (
-        <>
-          {documentGroups.map(({ title, items }) => items.length > 0 && (
-            <div className="owner-document-group" key={title}>
-              <h4>{title}</h4>
-              <ul className="owner-document-list">
-              {items.map((item) => (
-                <li key={documentKey(item)}>
-                  <div>
-                    <strong>{horseDocumentTypes[item.docType]}{item.source === 'ADMISSION' && ' · Nhập chuồng'}</strong>
-                    <HorseDocumentLink preview file={item} token={token}
-                      className={item.source === 'ADMISSION' ? 'owner-secondary-button' : undefined}
-                      missingFileMessage={<span className="owner-document-recovery">
-                        <span role="alert">Tệp này không còn trên máy chủ.</span>
-                        {canDelete(item) && <button className="owner-secondary-button" type="button" disabled={busy} onClick={() => chooseReplacement(item)}>Chọn tệp thay thế</button>}
-                      </span>}
-                    >{item.fileName}</HorseDocumentLink>
-                  </div>
-                  {canDelete(item) && <button className="owner-secondary-button" type="button" disabled={busy} onClick={() => handleRemove(item)} aria-label={`Bỏ ${item.fileName}`}>Bỏ</button>}
-                </li>
-              ))}
-              </ul>
-            </div>
-          ))}
-          {documents.length === 0 && ready && <p>Chưa có giấy tờ.</p>}
-          {canChange && (
-                <form className="owner-document-upload" onSubmit={handleUpload}>
-                  {editableDocuments.length > 0 && <label className="owner-form-field"><span>Thao tác</span><select value={replacementId} disabled={busy} onChange={(event) => setReplacementId(event.target.value)}>
-                    <option value="">Thêm giấy tờ mới</option>
-                    {editableDocuments.map((item) => <option value={documentKey(item)} key={documentKey(item)}>{item.fileName}</option>)}
-                  </select></label>}
-                  {!replacementId && <label className="owner-form-field"><span>Loại giấy tờ</span><select name="docType" defaultValue="" required disabled={busy}>
-                    <option value="" disabled>Chọn loại giấy tờ</option>
-                    {Object.entries(horseDocumentTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select></label>}
-                  <label className="owner-form-field">
-                    <span>{admissionUpload ? 'Tệp giấy tờ nhập chuồng' : 'Tệp giấy tờ ngựa'}</span>
-                    <input ref={fileInput} name="file" type="file" accept={admissionUpload ? '.jpg,.jpeg,.png,.pdf' : '.jpg,.jpeg,.png,.webp,.pdf'} required disabled={busy} />
-                    {admissionUpload && <small>Chọn tệp PDF, JPG hoặc PNG từ máy.</small>}
-                  </label>
-                  <button type="submit" className="owner-secondary-button" disabled={busy}>{busy ? 'Đang xử lý…' : replacementId ? 'Tải lên bản thay thế' : 'Tải giấy tờ lên'}</button>
-                </form>
-          )}
-          {canChange && (
-            <>
-              {submissionBlocker && <p>{submissionBlocker}</p>}
-              <button type="button" className="owner-primary-button" onClick={handleSubmit} disabled={busy || Boolean(submissionBlocker)}>{rejected || horse.registrationStatus === 'REJECTED' ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>
+      {(ready || documents.length > 0 || horseEditable) && (
+        <HorseDocumentCards includeOther={horseEditable || currentDocuments.some((item) => item.docType === 'OTHER')}>
+          {(type, label) => {
+            const items = currentDocuments.filter((item) => item.docType === type)
+            const replacing = replacement?.docType === type ? replacement : null
+            const isAdmissionFile = replacing ? replacing.source === 'ADMISSION' : !rejected && dossier != null
+            return <>
+              {items.length > 0 ? renderDocuments(items) : ready && <p className="owner-document-empty">Chưa có tệp</p>}
+              {horseEditable && <form className="owner-document-upload" onSubmit={(event) => handleUpload(event, type)}>
+                {replacing && <p>Đang thay <strong>{replacing.fileName}</strong></p>}
+                <input ref={(input) => {
+                  if (input) fileInputs.current.set(type, input)
+                  else fileInputs.current.delete(type)
+                }} name="file" type="file" aria-label={`Chọn tệp ${label.toLocaleLowerCase('vi')}`}
+                  accept={isAdmissionFile ? '.jpg,.jpeg,.png,.pdf' : '.jpg,.jpeg,.png,.webp,.pdf'} required disabled={busy || !canChange} />
+                <div className="owner-horse-controls">
+                  <button type="submit" className="owner-secondary-button" disabled={busy || !canChange}>{replacing ? 'Lưu bản thay thế' : 'Lưu'}</button>
+                  {replacing && <button type="button" className="owner-secondary-button" disabled={busy} onClick={() => setReplacementId('')}>Hủy thay tệp</button>}
+                </div>
+              </form>}
             </>
-          )}
-        </>
+          }}
+        </HorseDocumentCards>
+      )}
+      {previousDocuments.length > 0 && <details className="owner-document-disclosure">
+        <summary>Giấy tờ từ các lần nộp trước</summary>
+        {renderDocuments(previousDocuments, true)}
+      </details>}
+      {canChange && (
+        <div className="owner-document-submit">
+          {submissionBlocker && <p id="owner-submit-document-help" role="status">{submissionBlocker}</p>}
+          <button type="button" className="owner-primary-button" onClick={handleSubmit} disabled={busy || Boolean(submissionBlocker)}
+            aria-describedby={submissionBlocker ? 'owner-submit-document-help' : undefined}>
+            {rejected || horse.registrationStatus === 'REJECTED' ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}
+          </button>
+        </div>
       )}
     </div>
   )
