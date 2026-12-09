@@ -23,7 +23,8 @@ const registrationTone = { APPROVED: 'ready', SUBMITTED: 'watch', REJECTED: 'dan
 
 export function RegistrationBadge({ status, admission }) {
   const registrationStatus = getOwnerRegistrationStatus(status, admission)
-  const label = registrationStatus === 'SUBMITTED'
+  const label = admission?.status === 'CANCELLED' ? admission.statusLabel || 'Đã hủy'
+    : registrationStatus === 'SUBMITTED'
     ? (admission?.status !== 'SUBMITTED' && admission?.statusLabel) || 'Đang chờ duyệt'
     : horseRegistrationStatuses[registrationStatus] || 'Chưa cập nhật'
   return <HealthBadge tone={registrationTone[registrationStatus] || 'pending'}>{label}</HealthBadge>
