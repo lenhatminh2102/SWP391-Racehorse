@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { horseHealthStatuses } from '../../../../api/horseService.js'
+import { listOwnerClubHorses } from '../../../../api/ownerService.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
-import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
+import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import { ownerClubHorsesPath } from '../../../routes/workspaceRoutes.js'
 import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
 import HorsePortrait from '../HorsePortrait.jsx'
 import { HorseMedicalHistory } from '../MyHorses/HorseRecords.jsx'
@@ -12,8 +14,8 @@ const weightFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }
 
 export default function HealthTracking({ user, session }) {
   const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('horseId') || '')
-  const { horses, loading, error, refresh } = useOwnerHorses()
-  const horse = !loading && !error && (selectedId ? horses.find((item) => String(item.apiId) === selectedId) : horses[0])
+  const { data: horses = [], loading, error, reload } = useApiQuery(listOwnerClubHorses, session.token)
+  const horse = selectedId ? horses.find((item) => String(item.apiId) === selectedId) : horses[0]
 
   function selectHorse(event) {
     const id = event.target.value
@@ -24,21 +26,22 @@ export default function HealthTracking({ user, session }) {
   }
 
   return (
-    <OwnerLayout user={user} page="health" horseCount={loading || error ? undefined : horses.length}>
+    <OwnerLayout user={user} page="health">
       <div className="owner-care-page">
         <DashboardHeading title="Sức khỏe đàn ngựa" description="Xem tình trạng hiện tại, cân nặng và lịch sử khám của từng ngựa."
-          controls={horse && <label className="owner-care-picker">
+          controls={horses.length > 0 && <label className="owner-care-picker">
             Chọn ngựa
-            <select name="horseId" value={horse.apiId} onChange={selectHorse}>
+            <select name="horseId" value={horse?.apiId ?? ''} onChange={selectHorse}>
+              {!horse && <option value="" disabled>Chọn ngựa trong CLB</option>}
               {horses.map((item) => <option key={item.apiId} value={item.apiId}>{item.name} · {item.id}</option>)}
             </select>
           </label>} />
         {loading && <p className="owner-care-message" role="status">Đang tải thông tin sức khỏe…</p>}
-        {!loading && error && <div className="owner-care-message"><p role="alert">{error}</p>
-          <button className="owner-secondary-button" type="button" onClick={() => refresh().catch(() => {})}>Thử lại</button>
+        {!loading && error && <div className="owner-care-message"><p role="alert">{error.message}</p>
+          <button className="owner-secondary-button" type="button" onClick={reload}>Thử lại</button>
         </div>}
         {!loading && !error && selectedId && !horse && horses.length > 0 && <section className="owner-care-message">
-          <h2>Không tìm thấy ngựa trong danh sách của bạn</h2>
+          <h2>Chọn ngựa đã được CLB tiếp nhận để xem sức khỏe</h2>
           <a className="owner-secondary-button" href="/owner/health">Chọn lại ngựa</a>
         </section>}
         {horse && <article className="owner-care-record" aria-labelledby="owner-care-name">
@@ -67,9 +70,8 @@ export default function HealthTracking({ user, session }) {
           </div>
         </article>}
         {!loading && !error && !horses.length && <section className="owner-care-message">
-          <h2>Chưa có hồ sơ ngựa</h2>
-          <p>Hồ sơ ngựa là nơi lưu lại tình trạng sức khỏe và kết quả khám.</p>
-          <a className="owner-primary-button" href="/owner/horses">Mở danh sách ngựa</a>
+          <h2>Chưa có ngựa trong CLB</h2>
+          <a className="owner-primary-button" href={ownerClubHorsesPath}>Xem ngựa trong CLB</a>
         </section>}
       </div>
     </OwnerLayout>

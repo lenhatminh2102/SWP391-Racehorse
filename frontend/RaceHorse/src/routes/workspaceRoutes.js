@@ -8,6 +8,8 @@ export const medicalPaths = {
   locks: '/medical/training-locks',
 }
 
+export const ownerClubHorsesPath = '/owner/club-horses'
+
 const workspacePaths = {
   CLUB_MANAGER: '/manager/dashboard',
   HORSE_OWNER: '/owner/dashboard',
@@ -65,7 +67,7 @@ export function getLoginDestination(role, requested) {
     if (role && getAdmissionRoute(path)?.role === role) return requested
     if (role && getTrainingRole(path) === role) return requested
     if (role === 'VETERINARIAN' && (getMedicalPage(path) || getMedicalHorseId(path))) return requested
-    if (role === 'HORSE_OWNER' && /^\/owner(?:\/(dashboard|horses|health|profile))?$/.test(path)) return requested
+    if (role === 'HORSE_OWNER' && (path === ownerClubHorsesPath || /^\/owner(?:\/(dashboard|horses|health|profile))?$/.test(path))) return requested
     if (role === 'CLUB_MANAGER' && /^\/manager(?:\/(dashboard|horses|staff|vet-shifts|inventory|training|finance|audit|access))?$/.test(path)) return requested
   }
 

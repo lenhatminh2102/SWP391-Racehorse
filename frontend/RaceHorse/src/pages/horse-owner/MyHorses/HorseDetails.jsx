@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { admissionShiftLabels, changeAdmission, getAdmission } from '../../../../api/admissionService.js'
-import { canDeleteOwnerHorse, canAmendOwnerHorse } from '../../../../api/horseForm.js'
+import { canDeleteOwnerHorse, canAmendOwnerHorse, isAdmittedOwnerHorse } from '../../../../api/horseForm.js'
 import {
   getHorse, getHorseReview, horseBreeds, horseHealthStatuses, horseLifeStatuses,
   horseSexes,
@@ -166,7 +166,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
           <div><dt>Cân nặng hiện tại</dt><dd>{horse.weightKg == null ? 'Chưa cập nhật' : `${numberFormat.format(horse.weightKg)} kg`}</dd></div>
           <div><dt>Ô chuồng</dt><dd>{stall}</dd></div>
         </dl>}
-        {horse && <nav className="owner-detail-related" aria-label="Thông tin liên quan của ngựa">
+        {horse && !review.loading && !review.error && isAdmittedOwnerHorse(horse, dossier) && <nav className="owner-detail-related" aria-label="Thông tin liên quan của ngựa">
           <a href={`/owner/health?horseId=${id}`}>Theo dõi sức khỏe <span aria-hidden="true">↗</span></a>
           <a href={`/owner/training?horse=${id}&view=fitness`}>Theo dõi huấn luyện <span aria-hidden="true">↗</span></a>
         </nav>}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canEditOwnerHorse } from '../api/horseForm.js'
+import { canEditOwnerHorse, isAdmittedOwnerHorse, latestOwnerAdmissions } from '../api/horseForm.js'
 import { hasRegistrationDocument } from '../api/ownerRegistrationDocuments.js'
 
 const owner = { id: 7, role: 'HORSE_OWNER' }
@@ -33,4 +33,19 @@ test('submission requires a registration paper from the current dossier or the h
   assert.equal(hasRegistrationDocument([oldPaper], undefined), false)
   assert.equal(hasRegistrationDocument([oldPaper], 8), true)
   assert.equal(hasRegistrationDocument([{ docType: 'REGISTRATION_PAPER', source: 'HORSE' }], 9), true)
+})
+
+test('club views use the latest admission and support older active horses without a dossier', () => {
+  const latest = latestOwnerAdmissions([
+    { horse: { id: 1 }, status: 'WAITING_STALL' },
+    { horse: { id: 1 }, status: 'ADMITTED' },
+    { horse: { id: 2 }, status: 'ADMITTED' },
+  ])
+  const active = { registrationStatus: 'APPROVED', lifeStatus: 'ACTIVE' }
+  const pending = { ...active, lifeStatus: 'PENDING_ADMISSION' }
+
+  assert.equal(isAdmittedOwnerHorse(active, latest.get(1)), false)
+  assert.equal(isAdmittedOwnerHorse(active, latest.get(2)), true)
+  assert.equal(isAdmittedOwnerHorse(active, latest.get(3)), true)
+  assert.equal(isAdmittedOwnerHorse(pending, latest.get(3)), false)
 })

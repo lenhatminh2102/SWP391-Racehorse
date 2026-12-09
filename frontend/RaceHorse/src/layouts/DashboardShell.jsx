@@ -3,7 +3,7 @@ import { VetIcon } from '../components/ui/VetControls.jsx'
 import './DashboardShell.css'
 
 export default function DashboardShell({ className, role, home, navigation, page, actions, mainId, children }) {
-  const current = navigation.find((item) => item.key === page)
+  const current = navigation.flatMap((item) => [item, ...(item.children ?? [])]).find((item) => item.key === page)
 
   return (
     <div className={`dashboard-shell ${className}`}>
@@ -15,11 +15,24 @@ export default function DashboardShell({ className, role, home, navigation, page
             <span translate="no">HorseMaster</span>
           </a>
           <nav className="dashboard-navigation" aria-label={`Điều hướng ${role.toLowerCase()}`}>
-            {navigation.map(({ key, label, href, icon }) => (
-              <a key={key} href={href} aria-current={key === page ? 'page' : undefined}>
+            {navigation.map(({ key, label, href, icon, children: subItems }) => {
+              const activeChild = subItems?.some((item) => item.key === page)
+              const expanded = subItems && (key === page || activeChild)
+              const link = <a key={key} href={href} aria-current={key === page ? 'page' : undefined} data-active-child={activeChild || undefined}>
                 <VetIcon name={icon} /><span>{label}</span>
+                {subItems && <span className="dashboard-nav-chevron"><VetIcon name={expanded ? 'chevronDown' : 'chevronRight'} /></span>}
               </a>
-            ))}
+              return subItems ? <div className="dashboard-nav-group" key={key}>
+                {link}
+                {expanded && <div className="dashboard-nav-children" role="group" aria-label={label}>
+                  {subItems.map((item) => (
+                    <a key={item.key} href={item.href} aria-current={item.key === page ? 'page' : undefined}>
+                      <VetIcon name={item.icon} /><span>{item.label}</span>
+                    </a>
+                  ))}
+                </div>}
+              </div> : link
+            })}
           </nav>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { getOwnerRegistrationStatus } from '../../../api/horseForm.js'
 import { horseRegistrationStatuses } from '../../../api/horseService.js'
 import DashboardShell from '../../layouts/DashboardShell.jsx'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
+import { ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
 import './OwnerControls.css'
 import './OwnerLayout.css'
 
@@ -11,8 +12,10 @@ const home = '/owner/dashboard'
 const navigation = [
   { key: 'overview', href: home, label: 'Tổng quan', icon: 'dashboard' },
   { key: 'horses', href: '/owner/horses', label: 'Ngựa của tôi', icon: 'horse' },
-  { key: 'health', href: '/owner/health', label: 'Sức khỏe', icon: 'cross' },
-  { key: 'training', href: '/owner/training', label: 'Huấn luyện', icon: 'calendar' },
+  { key: 'club-horses', href: ownerClubHorsesPath, label: 'Ngựa trong CLB', icon: 'check', children: [
+    { key: 'health', href: '/owner/health', label: 'Sức khỏe', icon: 'cross' },
+    { key: 'training', href: '/owner/training', label: 'Huấn luyện', icon: 'calendar' },
+  ] },
 ]
 
 export function HealthBadge({ tone, children }) {
@@ -73,7 +76,8 @@ function OwnerAccount({ user, page }) {
 }
 
 export default function OwnerLayout({ user, page, children }) {
-  const title = page === 'profile' ? 'Hồ sơ cá nhân' : navigation.find((item) => item.key === page)?.label || 'Ngựa của tôi'
+  const title = page === 'profile' ? 'Hồ sơ cá nhân'
+    : navigation.flatMap((item) => [item, ...(item.children ?? [])]).find((item) => item.key === page)?.label || 'Ngựa của tôi'
   useEffect(() => { document.title = `${title} | HorseMaster` }, [title])
 
   return (

@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
 import { logout } from '../../../api/authService.js'
-import { listOwnerHorses } from '../../../api/ownerService.js'
+import { listOwnerClubHorses } from '../../../api/ownerService.js'
 import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listThresholdAlerts } from '../../../api/trainingService.js'
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
+import { ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
 import TrainingPlans from './TrainingPlans.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
 import './TrainingWorkspace.css'
@@ -198,7 +199,7 @@ export default function TrainingWorkspace({ user, token }) {
   const { role, id: userId } = user
   const { tabs, title } = roleViews[role]
   const owner = role === 'HORSE_OWNER'
-  const ownerHorses = useApiQuery(listOwnerHorses, token, { enabled: owner })
+  const ownerHorses = useApiQuery(listOwnerClubHorses, token, { enabled: owner })
   const [view, setView] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('view')
     if (owner || role === 'VETERINARIAN') return tabs.find(([key]) => key === requested)?.[0] ?? tabs[0][0]
@@ -272,21 +273,21 @@ export default function TrainingWorkspace({ user, token }) {
         <DashboardHeading title={title} description={owner
           ? 'Giáo án, lịch tập và kết quả huấn luyện của từng ngựa.'
           : 'Xem các buổi tập và xử lý cảnh báo sức khỏe phát sinh sau buổi tập.'}
-          controls={owner && horse && <label className="training-field">Chọn ngựa
-            <select name="horse" value={horse.apiId} onChange={chooseOwnerHorse}>
+          controls={owner && ownerHorses.data?.length > 0 && <label className="training-field">Chọn ngựa
+            <select name="horse" value={horse?.apiId ?? ''} onChange={chooseOwnerHorse}>
+              {!horse && <option value="" disabled>Chọn ngựa trong CLB</option>}
               {ownerHorses.data.map((item) => <option key={item.apiId} value={item.apiId}>{item.name} · {item.id}</option>)}
             </select>
           </label>} />
       ) : <header className="training-heading"><h1>{title}</h1></header>}
       {owner && <QueryNotice query={ownerHorses} text="Đang tải danh sách ngựa…" />}
       {owner && ownerHorses.data?.length > 0 && !horse && <section className="training-panel">
-        <h2>Không tìm thấy ngựa trong danh sách của bạn</h2>
+        <h2>Chọn ngựa đã được CLB tiếp nhận để xem huấn luyện</h2>
         <a className="owner-training-link" href="/owner/training">Chọn lại ngựa</a>
       </section>}
       {owner && ownerHorses.data?.length === 0 && <section className="training-panel">
-        <h2>Chưa có hồ sơ ngựa</h2>
-        <p>Thêm hồ sơ ngựa để theo dõi giáo án của câu lạc bộ.</p>
-        <a className="owner-training-link" href="/owner/horses">Mở danh sách ngựa →</a>
+        <h2>Chưa có ngựa trong CLB</h2>
+        <a className="owner-training-link" href={ownerClubHorsesPath}>Xem ngựa trong CLB</a>
       </section>}
       {tabs.length > 1 && (!owner || horse) && <nav className="training-nav" aria-label="Điều hướng huấn luyện">
         {tabs.map(([key, label]) => owner
@@ -295,7 +296,7 @@ export default function TrainingWorkspace({ user, token }) {
       </nav>}
       {view === 'overview' && <TrainingOverview token={token} onSession={openSession} onHorse={openFitness} onAlerts={() => navigate('alerts')} />}
       {view === 'plans' && (!owner || horse) && <TrainingPlans key={owner ? horse.apiId : 'club'} ownerHorse={horse} token={token} role={role} userId={userId} onSession={openSession} onHorse={openFitness} onAddSession={startScheduling} refreshKey={refreshKey} selectedPlanId={selectedPlanId} onPlanChange={setSelectedPlanId} />}
-      {(view === 'schedule' || view === 'session') && <TrainingSchedule token={token} role={role} userId={userId} sessionId={view === 'session' ? sessionId : null} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={role === 'HORSE_OWNER' || role === 'CLUB_MANAGER'} />}
+      {(view === 'schedule' || view === 'session') && (!owner || horse) && <TrainingSchedule token={token} role={role} userId={userId} sessionId={view === 'session' ? sessionId : null} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={role === 'HORSE_OWNER' || role === 'CLUB_MANAGER'} />}
       {view === 'alerts' && <TrainingAlerts token={token} role={role} onSession={openSession} />}
       {view === 'fitness' && (!owner || horse) && <FitnessView token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
     </div>

@@ -73,6 +73,17 @@
 .dashboard-navigation .vet-icon { width: 1.1rem; height: 1.1rem; flex: none; }
 .dashboard-shell .dashboard-navigation a:hover { background: rgb(255 255 255 / 12%); }
 .dashboard-shell .dashboard-navigation a[aria-current='page'] { color: var(--dashboard-sidebar); background: var(--dashboard-selected); }
+.dashboard-shell .dashboard-navigation a[data-active-child='true'] { background: rgb(255 255 255 / 12%); }
+.dashboard-nav-chevron { margin-inline-start: auto; }
+.dashboard-nav-group .dashboard-nav-chevron .vet-icon { width: .9rem; height: .9rem; }
+.dashboard-nav-children {
+  display: grid;
+  gap: .25rem;
+  margin: .35rem 0 .15rem 1.2rem;
+  padding-inline-start: .55rem;
+  border-inline-start: 1px solid rgb(255 255 255 / 25%);
+}
+.dashboard-shell .dashboard-nav-children a { min-height: 2.75rem; padding-inline: .55rem; font-size: .8rem; }
 .dashboard-shell .dashboard-sidebar :focus-visible { outline-color: var(--dashboard-selected); }
 .dashboard-topbar {
   position: relative;
@@ -201,6 +212,9 @@
     gap: .35rem; padding: .4rem var(--dashboard-gutter); background: var(--dashboard-sidebar);
   }
   .dashboard-shell .dashboard-navigation a { justify-content: center; }
+  .dashboard-navigation:has(.dashboard-nav-children) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-nav-group:has(.dashboard-nav-children) { grid-column: 1 / -1; }
+  .dashboard-nav-children { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-main { grid-column: 1 / -1; }
 }
 @media (max-width: 46rem) {
@@ -213,6 +227,8 @@
   .dashboard-brand img { width: 2rem; height: 2rem; }
   .dashboard-navigation { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .dashboard-shell .dashboard-navigation a { justify-content: flex-start; font-size: .78rem; padding-inline: .52rem; }
+  .dashboard-nav-group { grid-column: 1 / -1; }
+  .dashboard-nav-children { margin-inline-start: .8rem; padding-inline-start: .4rem; }
   .dashboard-heading-with-photo { grid-template-columns: minmax(0,1fr); }
   .dashboard-heading-with-photo img { min-height: 0; max-height: 9rem; object-position: center 42%; }
   .dashboard-metrics { gap: .4rem; }

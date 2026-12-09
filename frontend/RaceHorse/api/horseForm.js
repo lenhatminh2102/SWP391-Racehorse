@@ -4,6 +4,19 @@ export function getOwnerRegistrationStatus(registrationStatus, admission) {
   return admission?.status === 'REJECTED' ? 'REJECTED' : registrationStatus
 }
 
+export function latestOwnerAdmissions(dossiers) {
+  const latest = new Map()
+  for (const dossier of dossiers) {
+    if (!latest.has(dossier.horse.id)) latest.set(dossier.horse.id, dossier)
+  }
+  return latest
+}
+
+export function isAdmittedOwnerHorse(horse, dossier) {
+  return dossier ? dossier.status === 'ADMITTED'
+    : horse.registrationStatus === 'APPROVED' && horse.lifeStatus === 'ACTIVE'
+}
+
 function ownsUnadmittedHorse(horse, user) {
   return user?.role === 'HORSE_OWNER' && horse?.ownerId != null && horse.ownerId === user.id
     && horse.lifeStatus !== 'ACTIVE' && horse.stallId == null

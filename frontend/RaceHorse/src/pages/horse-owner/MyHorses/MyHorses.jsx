@@ -4,7 +4,7 @@ import { apiAssetUrl } from '../../../../api/apiClient.js'
 import {
   deleteHorsePhoto, getUploadLimits, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseRegistrationStatuses, horseSexes,
 } from '../../../../api/horseService.js'
-import { canDeleteOwnerHorse, canAmendOwnerHorse, getOwnerRegistrationStatus, horseToForm, toDossierRequest, toSaveHorseRequest } from '../../../../api/horseForm.js'
+import { canDeleteOwnerHorse, canAmendOwnerHorse, getOwnerRegistrationStatus, horseToForm, isAdmittedOwnerHorse, latestOwnerAdmissions, toDossierRequest, toSaveHorseRequest } from '../../../../api/horseForm.js'
 import { getEditableOwnerHorse, submitOwnerHorse, updateOwnerHorse, uploadOwnerHorsePhoto } from '../../../../api/ownerService.js'
 import { registrationDocumentType } from '../../../../api/ownerRegistrationDocuments.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
@@ -43,11 +43,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const token = session.token
   const { horses, loading, error: listError, refresh } = useOwnerHorses()
   const admissions = useApiQuery(listOwnerAdmissions, token)
-  const latestAdmissions = new Map()
-  for (const admission of admissions.data ?? []) {
-    const horseId = admission.horse.id
-    if (!latestAdmissions.has(horseId)) latestAdmissions.set(horseId, admission)
-  }
+  const latestAdmissions = latestOwnerAdmissions(admissions.data ?? [])
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [healthFilter, setHealthFilter] = useState('all')
@@ -399,8 +395,10 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                   </div>
                 )}
                 <div className="owner-horse-shortcuts">
-                  <a href={`/owner/health?horseId=${horse.apiId}`}>Sức khỏe</a>
-                  <a href={`/owner/training?horse=${horse.apiId}&view=plans`}>Huấn luyện</a>
+                  {admissions.data && isAdmittedOwnerHorse(horse, latestAdmissions.get(horse.apiId)) && <>
+                    <a href={`/owner/health?horseId=${horse.apiId}`}>Sức khỏe</a>
+                    <a href={`/owner/training?horse=${horse.apiId}&view=plans`}>Huấn luyện</a>
+                  </>}
                   <button type="button" aria-label={`Giấy tờ của ${horse.name}`} onClick={() => {
                     detailsTrigger.current = horse.apiId
                     selectHorseDetails(horse.apiId, true)

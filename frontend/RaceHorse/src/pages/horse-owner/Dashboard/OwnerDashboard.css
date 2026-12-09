@@ -1,0 +1,43 @@
+.owner-admitted-count {
+  color: var(--owner-muted);
+  font-size: .84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.owner-admitted-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: .87rem;
+  text-align: start;
+}
+
+.owner-admitted-table :is(th, td) {
+  padding: .65rem 1rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.owner-admitted-table thead {
+  color: var(--owner-muted);
+  background: var(--owner-paper);
+}
+
+.owner-admitted-table thead th { font-size: .78rem; font-weight: 650; }
+.owner-admitted-table thead th:first-child { width: 45%; }
+.owner-admitted-table tbody tr { border-block-start: 1px solid var(--owner-rule); }
+.owner-admitted-table tbody th { padding: 0; font-weight: 400; }
+.owner-admitted-table td small { display: block; color: var(--owner-muted); }
+.owner-admitted-table time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.owner-admitted-table .owner-admitted-horse:focus-visible { outline-offset: -3px; }
+.owner-admitted-table .owner-admitted-horse:hover strong { text-decoration: underline; }
+
+@media (max-width: 37rem) {
+  .owner-admitted-table { font-size: .78rem; }
+  .owner-admitted-table :is(th, td) { padding-inline: .65rem; }
+  .owner-admitted-table tbody th { padding: 0; }
+  .owner-admitted-table thead th:nth-child(2) { width: 30%; }
+  .owner-admitted-table .owner-admitted-horse { padding-inline: .65rem; }
+  .owner-admitted-table .dashboard-row-body { min-width: 0; }
+  .owner-admitted-table .dashboard-row-photo { display: none; }
+}

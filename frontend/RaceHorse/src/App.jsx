@@ -8,19 +8,20 @@ import Register from './pages/auth/Register/Register.jsx'
 import AuthPage from './pages/auth/AuthPage.jsx'
 import MyHorses from './pages/horse-owner/MyHorses/MyHorses.jsx'
 import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.jsx'
-import OwnerDashboard from './pages/horse-owner/Dashboard/OwnerDashboard.jsx'
+import OwnerDashboard, { OwnerClubHorses } from './pages/horse-owner/Dashboard/OwnerDashboard.jsx'
 import OwnerProfile from './pages/horse-owner/Profile/OwnerProfile.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
 import TrainingWorkspace, { StaffTrainingLayout } from './features/training/TrainingWorkspace.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
-import { getAdmissionRoute, getLoginDestination, getTrainingRole, medicalPaths } from './routes/workspaceRoutes.js'
+import { getAdmissionRoute, getLoginDestination, getTrainingRole, medicalPaths, ownerClubHorsesPath } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
 
 const ownerPages = {
   '/owner/dashboard': OwnerDashboard,
   '/owner/horses': MyHorses,
+  [ownerClubHorsesPath]: OwnerClubHorses,
   '/owner/health': HealthTracking,
   '/owner/profile': OwnerProfile,
 }

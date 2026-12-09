@@ -1,9 +1,9 @@
 import { calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
 import { getHorse, getHorseReview, listHorseDocuments } from './horseService.js'
-import { changeAdmission } from './admissionService.js'
+import { changeAdmission, listOwnerAdmissions } from './admissionService.js'
 import { getAccessToken } from './authService.js'
 import { apiRequest } from './httpClient.js'
-import { canAmendOwnerHorse, toSaveHorseRequest } from './horseForm.js'
+import { canAmendOwnerHorse, isAdmittedOwnerHorse, latestOwnerAdmissions, toSaveHorseRequest } from './horseForm.js'
 import { hasRegistrationDocument, registrationDocumentRequired } from './ownerRegistrationDocuments.js'
 
 export { toSaveHorseRequest } from './horseForm.js'
@@ -89,6 +89,15 @@ export async function listOwnerHorses({ token = getAccessToken(), signal, regist
     page += 1
   }
   return all.map(mapOwnerHorse)
+}
+
+export async function listOwnerClubHorses({ token, signal }) {
+  const [horses, dossiers] = await Promise.all([
+    listOwnerHorses({ token, signal }),
+    listOwnerAdmissions({ token, signal }),
+  ])
+  const latest = latestOwnerAdmissions(dossiers)
+  return horses.filter((horse) => isAdmittedOwnerHorse(horse, latest.get(horse.apiId)))
 }
 
 export async function getOwnerProfile() {
