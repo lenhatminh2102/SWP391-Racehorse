@@ -30,6 +30,7 @@ const managerPages = {
   '/manager/dashboard': 'dashboard',
   '/manager/horses': 'horses',
   '/manager/staff': 'staff',
+  '/manager/vet-shifts': 'vet-shifts',
   '/manager/inventory': 'inventory',
   '/manager/finance': 'finance',
   '/manager/audit': 'audit',

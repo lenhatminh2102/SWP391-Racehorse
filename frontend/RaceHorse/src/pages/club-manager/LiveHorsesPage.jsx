@@ -251,7 +251,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
                 {!changesVet && onDuty.length > 0 && <option value="auto">Để hệ thống tự phân công</option>}
                 {onDuty.map((shift) => <option key={shift.id} value={shift.vetId}>{shift.vetName}</option>)}
               </select></label>
-              {shifts.data && onDuty.length === 0 && <p>Chưa có bác sĩ trực buổi này.</p>}
+              {shifts.data && onDuty.length === 0 && <p>Chưa có bác sĩ trực buổi này. <a className="mgr-link" href={`/manager/vet-shifts?weekOf=${encodeURIComponent(arrivalDate)}`}>Mở lịch trực thú y</a></p>}
             </>}
             {action === 'wait' && <label>Lý do chờ<select name="queueReason" required defaultValue={examApproved ? 'NO_STAFF' : ''}>
               {!examApproved && <><option value="" disabled>Chọn lý do</option><option value="NO_STALL">Chưa có ô chuồng</option></>}

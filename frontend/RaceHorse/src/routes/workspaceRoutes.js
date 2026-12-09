@@ -66,7 +66,7 @@ export function getLoginDestination(role, requested) {
     if (role && getTrainingRole(path) === role) return requested
     if (role === 'VETERINARIAN' && (getMedicalPage(path) || getMedicalHorseId(path))) return requested
     if (role === 'HORSE_OWNER' && /^\/owner(?:\/(dashboard|horses|health|profile))?$/.test(path)) return requested
-    if (role === 'CLUB_MANAGER' && /^\/manager(?:\/(dashboard|horses|staff|inventory|training|finance|audit|access))?$/.test(path)) return requested
+    if (role === 'CLUB_MANAGER' && /^\/manager(?:\/(dashboard|horses|staff|vet-shifts|inventory|training|finance|audit|access))?$/.test(path)) return requested
   }
 
   return getWorkspacePath(role)

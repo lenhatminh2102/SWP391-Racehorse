@@ -2,6 +2,7 @@ import { listManagerHorses, listStaff, listStaffRoles } from '../../../api/manag
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
 import LiveHorsesPage from './LiveHorsesPage.jsx'
 import LiveStaffPage from './LiveStaffPage.jsx'
+import VetShiftSchedule from './VetShiftSchedule.jsx'
 import { PageHeading, Panel, QueryFeedback, StatCard } from './ManagerPanels.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import './ManagerWorkspace.css'
@@ -29,6 +30,7 @@ export default function ManagerWorkspace({ page, session, user, initialHorseId, 
   if (page === 'dashboard') return <LiveDashboard token={token} user={user} />
   if (page === 'horses') return <LiveHorsesPage token={token} initialHorseId={initialHorseId} initialAdmissionId={initialAdmissionId} />
   if (page === 'staff') return <LiveStaffPage token={token} roles={roles} />
+  if (page === 'vet-shifts') return <VetShiftSchedule token={token} />
   if (page === 'access') {
     return (
       <>

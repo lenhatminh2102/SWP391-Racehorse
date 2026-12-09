@@ -9,6 +9,7 @@ const links = [
   { id: 'horses', href: '/manager/horses', label: 'Đàn ngựa', icon: 'horse' },
   { id: 'training', href: '/manager/training', label: 'Huấn luyện', icon: 'activity' },
   { id: 'staff', href: '/manager/staff', label: 'Nhân sự', icon: 'users' },
+  { id: 'vet-shifts', href: '/manager/vet-shifts', label: 'Lịch trực thú y', icon: 'calendar' },
   { id: 'access', href: '/manager/access', label: 'Phân quyền', icon: 'shield' },
 ]
 
