@@ -33,8 +33,23 @@ export function listOwnerAdmissions({ token, signal }) {
   return apiRequest('/api/admissions/my', { token, signal })
 }
 
-export function getAdmissionExamQueue(page, options) {
-  return apiRequest(`/api/admissions/exam-queue?page=${page}&size=20`, options)
+export const admissionShiftLabels = {
+  MORNING: 'Sáng (08:00–12:00)',
+  AFTERNOON: 'Chiều (13:00–17:00)',
+}
+
+export function listVetShifts({ id: weekOf, token, signal }) {
+  return apiRequest(`/api/vet-shifts?${new URLSearchParams({ weekOf })}`, { token, signal })
+}
+
+export function assignAdmissionVet({ id, token, body }) {
+  return apiRequest(`${admissionPath(id)}/assigned-vet`, { token, method: 'PUT', body })
+}
+
+export function getAdmissionExamQueue(page, { stage, ...options }) {
+  const query = new URLSearchParams({ page, size: '20' })
+  if (stage) query.set('stage', stage)
+  return apiRequest(`/api/admissions/exam-queue?${query}`, options)
 }
 
 export function getAdmission(id, options) {
@@ -61,8 +76,7 @@ export function downloadAdmissionDocument(id, documentId, token, signal) {
   })
 }
 
-export async function saveAdmissionDownload(admissionId, documentId, fileName, token) {
-  const blob = await downloadAdmissionDocument(admissionId, documentId, token)
+export function saveDocumentDownload(blob, fileName) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

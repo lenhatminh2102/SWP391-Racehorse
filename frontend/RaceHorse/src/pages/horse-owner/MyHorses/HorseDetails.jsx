@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { changeAdmission, getAdmission } from '../../../../api/admissionService.js'
+import { admissionShiftLabels, changeAdmission, getAdmission } from '../../../../api/admissionService.js'
 import { canDeleteOwnerHorse, canAmendOwnerHorse } from '../../../../api/horseForm.js'
 import {
   getHorse, getHorseReview, horseBreeds, horseHealthStatuses, horseLifeStatuses,
@@ -17,7 +17,7 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' })
 const numberFormat = new Intl.NumberFormat('vi-VN')
 const healthTones = { ELIGIBLE: 'ready', MONITORING: 'watch', INJURED: 'danger', QUARANTINE: 'danger' }
 const admissionTones = { ADMITTED: 'ready', SCHEDULED: 'watch', WAITING_STALL: 'watch', RETURNED: 'watch', REJECTED: 'danger', CANCELLED: 'danger' }
-const cancellableStatuses = ['DRAFT', 'SUBMITTED', 'RETURNED', 'WAITING_STALL', 'SCHEDULED']
+const cancellableStatuses = ['DRAFT', 'RETURNED']
 
 function dateLabel(value) {
   if (!value) return null
@@ -63,7 +63,6 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
   const resubmitting = horse?.registrationStatus === 'REJECTED' && dossier?.status !== 'RETURNED'
   const ownsAdmission = user?.role === 'HORSE_OWNER' && (dossier?.owner?.id ?? horse?.ownerId) === user.id
   const canCancel = ownsAdmission && cancellableStatuses.includes(dossier?.status)
-  const canConfirmWait = ownsAdmission && dossier?.status === 'WAITING_STALL' && Boolean(dossier.queue?.confirmRequestedAt)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [pendingAction, setPendingAction] = useState('')
   const [feedback, setFeedback] = useState(null)
@@ -79,14 +78,14 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
     onUpdated()
   }
 
-  async function handleAdmissionAction(action) {
-    if (pendingAction || (action === 'cancel' ? !canCancel : !canConfirmWait)) return
-    setPendingAction(action)
+  async function cancelAdmission() {
+    if (pendingAction || !canCancel) return
+    setPendingAction('cancel')
     setFeedback(null)
     try {
-      await changeAdmission({ id: dossier.id, token, action })
+      await changeAdmission({ id: dossier.id, token, action: 'cancel' })
       setConfirmCancel(false)
-      setFeedback({ message: action === 'cancel' ? 'Đã hủy hồ sơ nhập chuồng.' : 'Đã xác nhận tiếp tục chờ ô chuồng.' })
+      setFeedback({ message: 'Đã hủy hồ sơ nhập chuồng.' })
       review.reload()
       refreshHorse()
     } catch (error) {
@@ -122,6 +121,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
   const admissionFields = dossier && [
     ['Trạng thái', <HealthBadge tone={admissionTones[dossier.status] || 'pending'}>{dossier.statusLabel || 'Chưa cập nhật'}</HealthBadge>],
     ['Ngày hẹn', dateLabel(dossier.arrivalDate) || 'Chưa hẹn'],
+    ...(dossier.shiftType ? [['Buổi khám', admissionShiftLabels[dossier.shiftType]]] : []),
     ['Giấy tờ gốc', dossier.papersChecked ? 'Đã đối chiếu' : 'Chưa đối chiếu'],
     ['Kết luận thú y', outcome],
   ]
@@ -198,17 +198,10 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
           {!review.loading && !review.error && !dossier && <p>{horse?.registrationStatus === 'SUBMITTED'
             ? 'Đã nộp hồ sơ ngựa. Chờ câu lạc bộ mở hồ sơ nhập chuồng.' : 'Chưa có hồ sơ nhập chuồng.'}</p>}
           {dossier && <DetailFacts fields={admissionFields} />}
-          {!confirmCancel && (canCancel || canConfirmWait) && (
+          {!confirmCancel && canCancel && (
             <div className="owner-horse-controls owner-detail-actions">
-              {canConfirmWait && (
-                <button type="button" className="owner-primary-button" disabled={Boolean(pendingAction)} onClick={() => handleAdmissionAction('stay-in-queue')}>
-                  {pendingAction === 'stay-in-queue' ? 'Đang xác nhận…' : 'Xác nhận tiếp tục chờ'}
-                </button>
-              )}
-              {canCancel && (
-                <button ref={cancelButton} type="button" className="owner-secondary-button owner-delete-button" disabled={Boolean(pendingAction)}
-                  onClick={() => { setFeedback(null); setConfirmCancel(true) }}>Hủy hồ sơ</button>
-              )}
+              <button ref={cancelButton} type="button" className="owner-secondary-button owner-delete-button" disabled={Boolean(pendingAction)}
+                onClick={() => { setFeedback(null); setConfirmCancel(true) }}>Hủy hồ sơ</button>
             </div>
           )}
           {confirmCancel && canCancel && (
@@ -217,7 +210,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
               <div className="owner-horse-controls">
                 <button ref={keepButton} type="button" className="owner-secondary-button" disabled={Boolean(pendingAction)} onClick={keepAdmission}>Giữ hồ sơ</button>
                 <button type="button" className="owner-primary-button owner-delete-button" disabled={Boolean(pendingAction)}
-                  onClick={() => handleAdmissionAction('cancel')}>{pendingAction === 'cancel' ? 'Đang hủy…' : 'Xác nhận hủy'}</button>
+                  onClick={cancelAdmission}>{pendingAction ? 'Đang hủy…' : 'Xác nhận hủy'}</button>
               </div>
             </div>
           )}
