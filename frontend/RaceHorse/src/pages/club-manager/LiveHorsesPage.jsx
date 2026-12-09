@@ -74,6 +74,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   const selectsVet = selectsArrivalDate || changesVet
   const shifts = useApiQuery(listVetShifts, token, { id: arrivalDate, enabled: selectsVet && Boolean(arrivalDate) })
   const onDuty = shifts.data?.filter((shift) => shift.shiftDate === arrivalDate && shift.shiftType === shiftType) ?? []
+  const vetSelectionUnavailable = selectsVet && (!onDuty.length || shifts.loading || Boolean(shifts.error))
   const examApproved = Boolean(arrived && dossier.papersChecked && dossier.exam?.approvedForAdmission === true)
   const waitingForStaff = dossier?.status === 'WAITING_STALL' && dossier.queue?.reason === 'NO_STAFF' && examApproved
   const actions = []
@@ -127,8 +128,9 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
         vetId: Number(fields.get('vetId')) || null,
       }
     } else if (selectsVet) {
-      const vetId = Number(fields.get('vetId')) || null
-      if (changesVet && !vetId) return
+      const selectedVet = fields.get('vetId')
+      if (vetSelectionUnavailable || !selectedVet) return
+      const vetId = selectedVet === 'auto' ? null : Number(selectedVet)
       body = changesVet ? { vetId } : { arrivalDate, shiftType, vetId }
       if (canReserveStall) {
         body.skipReason = fields.get('skipReason').trim() || null
@@ -244,8 +246,9 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
             </>}
             {selectsVet && shiftType && <>
               <QueryFeedback query={shifts} loadingLabel="Đang tải lịch trực thú y…" />
-              <label>Bác sĩ khám<select key={`${arrivalDate}:${shiftType}`} name="vetId" defaultValue="" required={changesVet} disabled={shifts.loading || Boolean(shifts.error)}>
-                <option value="">{changesVet ? 'Chọn bác sĩ trực' : 'Để hệ thống tự phân công'}</option>
+              <label>Bác sĩ khám<select key={`${arrivalDate}:${shiftType}`} name="vetId" defaultValue="" required disabled={vetSelectionUnavailable}>
+                <option value="" disabled>{changesVet ? 'Chọn bác sĩ trực' : 'Chọn cách phân công'}</option>
+                {!changesVet && onDuty.length > 0 && <option value="auto">Để hệ thống tự phân công</option>}
                 {onDuty.map((shift) => <option key={shift.id} value={shift.vetId}>{shift.vetName}</option>)}
               </select></label>
               {shifts.data && onDuty.length === 0 && <p>Chưa có bác sĩ trực buổi này.</p>}
@@ -257,7 +260,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
             {['reject', 'return', 'cancel'].includes(action) && <label>Lý do<textarea name="reason" maxLength={500} required /></label>}
             {error && <p className="mgr-form-error" role="alert">{error}</p>}
             <div className="mgr-list-tools mgr-field-actions">
-              <button className="mgr-primary-button" type="submit" disabled={pending || (action === 'admit' && !canChooseStall) || (selectsVet && (shifts.loading || Boolean(shifts.error)))}>
+              <button className="mgr-primary-button" type="submit" disabled={pending || (action === 'admit' && !canChooseStall) || vetSelectionUnavailable}>
                 {pending ? 'Đang lưu…' : registrationOnly && action === 'admit' ? 'Xác nhận duyệt' : reviewActions[action][0]}
               </button>
               <button className="mgr-secondary-button" type="button" disabled={pending} onClick={() => { setAction(''); setError('') }}>Hủy</button>
