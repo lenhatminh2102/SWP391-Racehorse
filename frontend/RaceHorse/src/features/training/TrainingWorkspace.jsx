@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { logout } from '../../../api/authService.js'
+import StaffProfile from '../../pages/account/StaffProfile.jsx'
 import { listOwnerClubHorses } from '../../../api/ownerService.js'
 import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listThresholdAlerts, listUncoveredHorses } from '../../../api/trainingService.js'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
-import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import DashboardShell, { DashboardHeading, DashboardMetrics } from '../../layouts/DashboardShell.jsx'
-import { getWorkspacePath, ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
+import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
 import TrainingPlans from './TrainingPlans.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
 import { canEvaluateTrainingSession, formatTime, sameTrainingId, trainingRestriction } from './trainingRules.js'
@@ -330,7 +329,7 @@ function FitnessView({ token, horseId, onSession, onBack }) {
   )
 }
 
-export default function TrainingWorkspace({ user, token }) {
+export default function TrainingWorkspace({ user, token, profile = false }) {
   const { role, id: userId } = user
   const { tabs, title, description, staffRole } = roleViews[role]
   const owner = role === 'HORSE_OWNER'
@@ -481,40 +480,29 @@ export default function TrainingWorkspace({ user, token }) {
   }))
 
   return (
-    <DashboardShell className="training-staff" role={staffRole} home={getWorkspacePath(role)} navigation={navigation} page={activeTab}
-      mainId="training-main" actions={<StaffTrainingAccount user={user} roleLabel={staffRole} token={token} />}>
-      {workspace}
+    <DashboardShell className="training-staff" role={staffRole} home={getWorkspacePath(role)} navigation={navigation} page={profile ? 'profile' : activeTab}
+      mainId="training-main" actions={<StaffTrainingAccount user={user} roleLabel={staffRole} token={token} profile={profile} />}>
+      {profile ? <StaffProfile user={user} /> : workspace}
     </DashboardShell>
   )
 }
 
-function StaffTrainingAccount({ user, roleLabel, token }) {
-  const [signingOut, setSigningOut] = useState(false)
+function StaffTrainingAccount({ user, roleLabel, token, profile }) {
   const name = user.fullName?.trim() || roleLabel
   const parts = name.split(/\s+/)
   const initials = (parts.length > 1 ? parts[0][0] + parts.at(-1)[0] : parts[0][0]).toLocaleUpperCase('vi')
 
   useEffect(() => {
-    document.title = `${roleLabel} | HorseMaster`
-  }, [roleLabel])
-
-  async function signOut() {
-    setSigningOut(true)
-    try {
-      await logout()
-    } finally {
-      window.location.replace('/')
-    }
-  }
+    document.title = `${profile ? 'Hồ sơ cá nhân' : roleLabel} | HorseMaster`
+  }, [profile, roleLabel])
 
   return (
     <div className="vet-account training-account">
       <AdmissionNotifications token={token} role={user.role} />
-      <span className="vet-avatar" aria-hidden="true">{initials}</span>
-      <strong className="training-account-name" title={name}>{name}</strong>
-      <button type="button" className="training-button training-logout" onClick={signOut} disabled={signingOut} aria-label="Đăng xuất" title="Đăng xuất">
-        <VetIcon name="logout" />
-      </button>
+      <a className="account-profile-link" href={getStaffProfilePath(user.role)} aria-label={`Hồ sơ cá nhân · ${name}`} aria-current={profile ? 'page' : undefined}>
+        <span className="vet-avatar" aria-hidden="true">{initials}</span>
+        <strong className="training-account-name" title={name}>{name}</strong>
+      </a>
     </div>
   )
 }

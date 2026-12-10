@@ -16,11 +16,14 @@ const workspacePaths = {
   HORSE_OWNER: '/owner/dashboard',
   VETERINARIAN: medicalPaths.dashboard,
   HEAD_TRAINER: '/training',
+  GROOM: '/groom/profile',
 }
 
 const staffProfilePaths = {
   CLUB_MANAGER: '/manager/profile',
   VETERINARIAN: medicalPaths.profile,
+  HEAD_TRAINER: '/training/profile',
+  GROOM: workspacePaths.GROOM,
 }
 
 export function getStaffProfilePath(role) {

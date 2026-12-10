@@ -11,6 +11,7 @@ import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.js
 import OwnerDashboard, { OwnerClubHorses } from './pages/horse-owner/Dashboard/OwnerDashboard.jsx'
 import OwnerProfile from './pages/horse-owner/Profile/OwnerProfile.jsx'
 import StaffProfile from './pages/account/StaffProfile.jsx'
+import DashboardShell from './layouts/DashboardShell.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
@@ -173,7 +174,14 @@ export default function App() {
     if (!user) return <Redirect to={`/login?${new URLSearchParams({ next: path })}`} />
     if (user.role !== profileRole) return <Redirect to={getLoginDestination(user.role) || '/'} />
     if (profileRole === 'VETERINARIAN') return <VetLayout user={user} session={session} page="profile" />
-    return <ManagerLayout user={user} token={token} page="profile"><StaffProfile user={user} /></ManagerLayout>
+    if (profileRole === 'HEAD_TRAINER') return <TrainingWorkspace user={user} token={token} profile />
+    if (profileRole === 'CLUB_MANAGER') {
+      return <ManagerLayout user={user} token={token} page="profile"><StaffProfile user={user} /></ManagerLayout>
+    }
+    return <DashboardShell className="staff-profile-workspace" role={user.roleName || 'Nhân viên chăm ngựa'} home={path} page="profile"
+      navigation={[{ key: 'profile', label: 'Hồ sơ cá nhân', href: path, icon: 'clipboard' }]} mainId="groom-main">
+      <StaffProfile user={user} />
+    </DashboardShell>
   }
 
   const trainingRole = getTrainingRole(path)
