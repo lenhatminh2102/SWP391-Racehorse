@@ -17,6 +17,18 @@ const workspacePaths = {
   HEAD_TRAINER: '/training',
 }
 
+const staffProfilePaths = {
+  CLUB_MANAGER: '/manager/profile',
+}
+
+export function getStaffProfilePath(role) {
+  return Object.hasOwn(staffProfilePaths, role) ? staffProfilePaths[role] : null
+}
+
+export function getStaffProfileRole(path) {
+  return Object.keys(staffProfilePaths).find((role) => staffProfilePaths[role] === path) ?? null
+}
+
 const trainingRoles = new Map([
   ['/training', 'HEAD_TRAINER'],
   ['/owner/training', 'HORSE_OWNER'],
@@ -63,6 +75,7 @@ export function getLoginDestination(role, requested) {
     const path = requested.split('?')[0].replace(/\/$/, '')
     if (role && getAdmissionRoute(path)?.role === role) return requested
     if (role && getTrainingRole(path) === role) return requested
+    if (role && getStaffProfileRole(path) === role) return requested
     if (role === 'VETERINARIAN' && (getMedicalPage(path) || getMedicalHorseId(path))) return requested
     if (role === 'HORSE_OWNER' && (path === ownerClubHorsesPath || /^\/owner(?:\/(dashboard|horses|health|profile))?$/.test(path))) return requested
     if (role === 'CLUB_MANAGER' && /^\/manager(?:\/(dashboard|horses|staff|vet-shifts|inventory|training|finance|audit|access))?$/.test(path)) return requested

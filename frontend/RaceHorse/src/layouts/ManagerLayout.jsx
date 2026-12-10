@@ -1,6 +1,6 @@
 import horseMasterLogo from '../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
-import { logout } from '../../api/authService.js'
+import { getStaffProfilePath } from '../routes/workspaceRoutes.js'
 import AdmissionNotifications from '../components/common/AdmissionNotifications.jsx'
 import './ManagerLayout.css'
 
@@ -35,16 +35,7 @@ export { Icon as ManagerIcon }
 
 export default function ManagerLayout({ user, token, page, children }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
-
-  async function signOut() {
-    setLoggingOut(true)
-    try {
-      await logout()
-    } finally {
-      window.location.replace('/')
-    }
-  }
+  const name = user.fullName?.trim() || user.roleName || 'Quản lý'
 
   return (
     <div className="manager-app">
@@ -69,7 +60,13 @@ export default function ManagerLayout({ user, token, page, children }) {
         <header className="manager-topbar">
           <button className="manager-menu-toggle" type="button" aria-label="Mở điều hướng" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Icon name="menu" /></button>
           <div className="manager-crumb"><a href="/manager/dashboard">HorseMaster</a><span className="manager-crumb-divider">/</span><span className="manager-crumb-role">Quản lý câu lạc bộ</span></div>
-          <div className="manager-account">{token && <AdmissionNotifications token={token} role={user.role} />}<span className="manager-avatar">{(user?.fullName || 'QL').trim().slice(0, 1).toUpperCase()}</span><span className="manager-account-copy"><b>{user?.fullName || 'Quản lý'}</b><small>Quản lý câu lạc bộ</small></span><button className="manager-logout" type="button" onClick={signOut} disabled={loggingOut} aria-label="Đăng xuất" title="Đăng xuất"><Icon name="logout" /></button></div>
+          <div className="manager-account">
+            {token && <AdmissionNotifications token={token} role={user.role} />}
+            <a className="account-profile-link" href={getStaffProfilePath(user.role)} aria-label={`Hồ sơ cá nhân · ${name}`} aria-current={page === 'profile' ? 'page' : undefined}>
+              <span className="manager-avatar" aria-hidden="true">{name.slice(0, 1).toLocaleUpperCase('vi')}</span>
+              <span className="manager-account-copy"><b>{name}</b><small>{user.roleName}</small></span>
+            </a>
+          </div>
         </header>
         <div className="manager-content">{children}<footer className="manager-footer"><span>HorseMaster · Không gian quản lý</span></footer></div>
       </main>

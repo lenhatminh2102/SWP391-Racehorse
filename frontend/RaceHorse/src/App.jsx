@@ -10,13 +10,14 @@ import MyHorses from './pages/horse-owner/MyHorses/MyHorses.jsx'
 import HealthTracking from './pages/horse-owner/HealthTracking/HealthTracking.jsx'
 import OwnerDashboard, { OwnerClubHorses } from './pages/horse-owner/Dashboard/OwnerDashboard.jsx'
 import OwnerProfile from './pages/horse-owner/Profile/OwnerProfile.jsx'
+import StaffProfile from './pages/account/StaffProfile.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
 import ManagerTraining from './pages/club-manager/ManagerTraining.jsx'
 import TrainingWorkspace from './features/training/TrainingWorkspace.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
-import { getAdmissionRoute, getLoginDestination, getTrainingRole, medicalPaths, ownerClubHorsesPath } from './routes/workspaceRoutes.js'
+import { getAdmissionRoute, getLoginDestination, getStaffProfileRole, getTrainingRole, medicalPaths, ownerClubHorsesPath } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
 
 const ownerPages = {
@@ -165,6 +166,13 @@ export default function App() {
     return user.role === 'VETERINARIAN'
       ? <VetLayout key={path} page="admissions" user={user} session={session} admissionId={admissionRoute.id} />
       : <AdmissionHorseRoute key={path} id={admissionRoute.id} user={user} session={session} />
+  }
+
+  const profileRole = getStaffProfileRole(path)
+  if (profileRole) {
+    if (!user) return <Redirect to={`/login?${new URLSearchParams({ next: path })}`} />
+    if (user.role !== profileRole) return <Redirect to={getLoginDestination(user.role) || '/'} />
+    return <ManagerLayout user={user} token={token} page="profile"><StaffProfile user={user} /></ManagerLayout>
   }
 
   const trainingRole = getTrainingRole(path)
