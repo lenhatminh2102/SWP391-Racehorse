@@ -3,6 +3,14 @@ import assert from 'node:assert/strict'
 import * as rules from '../src/features/training/trainingRules.js'
 import { getTrainingRole } from '../src/routes/workspaceRoutes.js'
 
+test('a training plan covers at least seven calendar days including both dates', () => {
+  assert.equal(rules.getEarliestTrainingPlanEndDate('2026-12-10'), '2026-12-16')
+  assert.equal(rules.getEarliestTrainingPlanEndDate('2026-12-29'), '2027-01-04')
+  assert.equal(rules.getEarliestTrainingPlanEndDate('2028-02-25'), '2028-03-02')
+  assert.equal(rules.getEarliestTrainingPlanEndDate(''), '')
+  assert.equal(rules.getEarliestTrainingPlanEndDate('2026-02-30'), '')
+})
+
 test('session forms send optional times and plain volume matching Swagger', () => {
   const form = new FormData()
   for (const [name, value] of Object.entries({ sessionDate: '2026-12-10', startTime: '', distanceM: '600', volume: ' Hai lượt ', surface: 'TURF', intensity: 'LIGHT' })) form.set(name, value)

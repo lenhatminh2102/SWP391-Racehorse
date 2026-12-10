@@ -62,6 +62,7 @@
 }
 
 .training-plans-form fieldset {
+  align-items: start;
   padding: 0;
   border: 0;
 }

@@ -7,7 +7,7 @@ import {
   listTrainingPlans,
   listTrainingTemplates,
 } from '../../../api/trainingService.js'
-import { exerciseLabels, formatTime, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { exerciseLabels, formatTime, getEarliestTrainingPlanEndDate, MIN_TRAINING_PLAN_DAYS, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import './TrainingPlans.css'
@@ -53,14 +53,20 @@ function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }
   const posting = useRef(false)
   const template = templates.data?.find((item) => String(item.id) === templateId)
   const selectedHorse = horses?.find((horse) => sameTrainingId(horse.id, horseChoice))
+  const earliestEndDate = getEarliestTrainingPlanEndDate(startDate)
+  const durationHint = `Giáo án cần ít nhất ${MIN_TRAINING_PLAN_DAYS} ngày, tính cả ngày bắt đầu và ngày kết thúc.`
 
   async function submit(event) {
     event.preventDefault()
     if (posting.current) return
     const fields = new FormData(event.currentTarget)
     const endDate = fields.get('endDate')
-    if (!selectedHorse || !template || !startDate || !endDate || endDate < startDate) {
-      setError('Chọn ngựa, mẫu giáo án và ngày kết thúc bằng hoặc sau ngày bắt đầu.')
+    if (!selectedHorse || !template || !earliestEndDate || !endDate) {
+      setError('Chọn ngựa, mẫu giáo án, ngày bắt đầu và ngày kết thúc.')
+      return
+    }
+    if (endDate < earliestEndDate) {
+      setError(durationHint)
       return
     }
     posting.current = true
@@ -111,7 +117,11 @@ function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }
             Ngày bắt đầu
             <input name="startDate" type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} />
           </label>
-          <label className="training-field">Ngày kết thúc <input name="endDate" type="date" required min={startDate || undefined} /></label>
+          <label className="training-field">
+            Ngày kết thúc
+            <input name="endDate" type="date" required min={earliestEndDate || undefined} aria-describedby="training-plan-duration-hint" />
+            <small id="training-plan-duration-hint">{durationHint}</small>
+          </label>
           <label className="training-field training-plans-wide">Mục tiêu <textarea name="goal" rows="3" maxLength="500" /></label>
         </fieldset>
         {template && (
