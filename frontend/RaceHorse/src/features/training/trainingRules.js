@@ -11,11 +11,17 @@ export function formatTime(value) {
   return hour == null ? '' : [hour, minute ?? 0].map((part) => String(part).padStart(2, '0')).join(':')
 }
 
-export function writeSessionVolume({ exercise, endTime, load }) {
-  // The API round-trips a single 100-character volume field.
-  const value = `[${exercise} ${endTime}] ${load.trim()}`.trimEnd()
-  if (value.length > 100) throw new Error('Thông tin khối lượng và khung giờ chỉ được lưu tối đa 100 ký tự.')
-  return value
+export function buildTrainingSessionRequest(form, session) {
+  const volume = form.get('volume').trim()
+  return {
+    sessionDate: form.get('sessionDate'),
+    startTime: form.get('startTime') || null,
+    distanceM: Number(form.get('distanceM')),
+    volume: session?.volume && readSessionVolume(session.volume).load === volume ? session.volume : volume || null,
+    surface: form.get('surface'),
+    intensity: form.get('intensity'),
+    groomId: session?.groomId ?? null,
+  }
 }
 
 export function readSessionVolume(volume) {
@@ -29,62 +35,66 @@ export function sameTrainingId(first, second) {
   return first != null && second != null && String(first) === String(second)
 }
 
-export function checkSchedule(sessions, { id, horseId, groomId, startTime, endTime }) {
+export function checkSchedule(sessions, { id, horseId, startTime, endTime }) {
   if (!startTime || (endTime && endTime <= startTime)) {
     throw new Error('Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.')
   }
   for (const session of sessions) {
     if (sameTrainingId(id, session.id) || !['PLANNED', 'DONE'].includes(session.status)) continue
-    const otherStart = formatTime(session.startTime) || '08:00'
+    const otherStart = formatTime(session.startTime)
+    if (!otherStart) continue
     const otherEnd = readSessionVolume(session.volume).endTime
     const overlaps = startTime === otherStart
       || ((endTime ? otherStart < endTime : otherStart < startTime)
         && (otherEnd ? startTime < otherEnd : startTime < otherStart))
     if (!overlaps) continue
     if (sameTrainingId(horseId, session.horseId)) throw new Error('Ngựa đã có buổi tập trùng giờ.')
-    if (sameTrainingId(groomId, session.groomId)) throw new Error('Nhân viên đã được giao buổi tập trùng giờ.')
   }
 }
 
 export function trainingRestriction(health, intensity) {
-  if (health.trainingLocked) return 'Ngựa đang bị khóa huấn luyện.'
   if (health.healthStatus === 'INJURED') return 'Ngựa đang chấn thương.'
   if (health.healthStatus === 'QUARANTINE') return 'Ngựa đang cách ly.'
+  if (health.trainingLocked && intensity !== 'LIGHT') {
+    return intensity ? 'Ngựa đang bị khóa huấn luyện, chỉ được xếp buổi Nhẹ.' : 'Ngựa đang bị khóa huấn luyện.'
+  }
   if (health.healthStatus === 'MONITORING' && intensity && intensity !== 'LIGHT') {
     return 'Ngựa đang được theo dõi, chỉ được tập Nhẹ.'
   }
   return ''
 }
 
-export function canRunSession(session, role, userId, trainerId, today) {
-  return session?.status === 'PLANNED' && session.sessionDate <= today && (
-    (role === 'GROOM' && sameTrainingId(session.groomId, userId))
-    || (role === 'HEAD_TRAINER' && sameTrainingId(trainerId, userId))
-  )
+export function isWithinSessionHours(session, hours, now = Date.now()) {
+  const hour = 60 * 60 * 1000
+  const completed = session.completedAt
+  const time = completed
+    ? Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(completed) ? completed : completed + '+07:00')
+    : Date.parse(session.sessionDate + 'T00:00:00+07:00') + 24 * hour
+  return Number.isFinite(time) && now <= time + hours * hour
 }
 
-export function getSessionExecutionActions(session, { role, userId, trainerId, today, accepted, running }) {
-  if (!canRunSession(session, role, userId, trainerId, today)) return { start: false, complete: false }
-  const acceptedForDemo = role !== 'GROOM' || Boolean(accepted)
-  return {
-    start: session.sessionDate === today && !running && acceptedForDemo,
-    complete: session.sessionDate < today || (Boolean(running) && acceptedForDemo),
-  }
+export function canEvaluateTrainingSession(session, now) {
+  return session?.status === 'DONE' && !session.evaluatedAt && isWithinSessionHours(session, 48, now)
+}
+
+export function canCompleteTrainingSession(session, role, userId, trainerId, today) {
+  return session?.status === 'PLANNED' && session.sessionDate <= today
+    && role === 'HEAD_TRAINER' && sameTrainingId(trainerId, userId)
 }
 
 export function trainingNotificationPath(path, role) {
+  const assignedHorse = /^\/horses\/([1-9]\d*)$/.exec(path)?.[1]
+  if (role === 'HEAD_TRAINER' && assignedHorse) return '/training?view=fitness&horse=' + assignedHorse
+  if (role === 'HORSE_OWNER' && /^\/owner\/training\?view=fitness&horse=[1-9]\d*$/.test(path)) return path
   if (path === '/training/pending-vitals' && role === 'VETERINARIAN') return '/medical/training?view=pending'
   if (path === '/training/plans') {
     if (role === 'HEAD_TRAINER') return '/training?view=plans'
-    if (role === 'CLUB_MANAGER') return '/manager/training?view=plans'
+    if (role === 'CLUB_MANAGER') return '/manager/training'
   }
   if (path === '/training/alerts') {
     if (role === 'HEAD_TRAINER') return '/training?view=alerts'
     if (role === 'VETERINARIAN') return '/medical/training?view=alerts'
   }
-  if (path === '/training/schedule') {
-    if (role === 'HEAD_TRAINER') return '/training?view=schedule'
-    if (role === 'GROOM') return '/groom/training'
-  }
+  if (path === '/training/schedule' && role === 'HEAD_TRAINER') return '/training?view=schedule'
   return null
 }

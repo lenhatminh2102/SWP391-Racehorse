@@ -47,6 +47,9 @@
 .training-panel-heading { justify-content: space-between; }
 .training-placeholder, .training-overview-date { color: var(--training-muted); }
 .training-overview-date { font-size: .8rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.trainer-dashboard-side { display: grid; min-width: 0; gap: 1rem; }
+.training-staff .dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.trainer-dashboard-today .training-list > li { min-height: 4rem; }
 .training-field { display: grid; gap: .3rem; min-width: 0; font-size: .85rem; font-weight: 650; }
 .training-field > :is(input, select, textarea) { min-width: 0; min-height: 2.75rem; max-width: 100%; padding: .45rem .65rem; border: 1px solid var(--training-line); border-radius: .45rem; background: var(--training-paper); color: var(--training-ink); font: inherit; font-weight: 400; }
 .training-notice, .training-error { padding: 10px 12px; border-radius: 8px; overflow-wrap: anywhere; }
@@ -64,6 +67,7 @@
 .training-distance li { display: grid; grid-template-columns: 88px minmax(10px, 1fr) max-content; align-items: center; gap: 10px; padding: 3px 0; }
 .training-distance meter { width: 100%; accent-color: var(--training-green); }
 @media (max-width: 44rem) {
+  .training-staff .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .training-account-name { display: none; }
 }
 @media (max-width: 34rem) {

@@ -46,8 +46,8 @@ export const horseDocumentTypes = {
   OTHER: 'Giấy tờ khác',
 }
 
-export function getHorse({ id, token, signal }) {
-  return apiRequest(`/api/horses/${id}`, { token, signal })
+export function getHorse({ id, token, signal, cache }) {
+  return apiRequest(`/api/horses/${id}`, { token, signal, cache })
 }
 
 export function getHorseMedicalHistory({ id, token, signal, page = 0, weightsOnly = false }) {
@@ -63,8 +63,19 @@ export function saveManagedHorse({ id, token, body }) {
   return apiRequest(path, { token, method: id == null ? 'POST' : 'PUT', body })
 }
 
-export function assignHorseStaff({ id, token, body }) {
-  return apiRequest(`/api/horses/${id}/responsible-staff`, { token, method: 'PUT', body })
+export async function assignHorseStaff({ id, token, body }) {
+  try {
+    return await apiRequest(`/api/horses/${id}/responsible-staff`, { token, method: 'PUT', body })
+  } catch (error) {
+    const { trainerId, vetId } = body ?? {}
+    if (error.status !== 500 || (trainerId == null && vetId == null)) throw error
+
+    // The assignment can commit before the backend fails to build HorseResponse.
+    const horse = await getHorse({ id, token, cache: 'no-store' }).catch(() => null)
+    if (horse && (trainerId == null || horse.trainerId === trainerId)
+      && (vetId == null || horse.vetId === vetId)) return horse
+    throw error
+  }
 }
 
 export function deleteHorse({ id, token }) {

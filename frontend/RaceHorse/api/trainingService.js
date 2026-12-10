@@ -48,6 +48,17 @@ export function listClubTrainingHorses({ token, signal, search, page, size }) {
   return readList('/api/horses', { status: 'ACTIVE', registrationStatus: 'APPROVED', search, page, size }, { token, signal })
 }
 
+export async function listAllClubTrainingHorses({ token, signal }) {
+  const options = { token, signal, size: 100 }
+  const first = await listClubTrainingHorses({ ...options, page: 0 })
+  const horses = [...first.items]
+  for (let page = 1; page < first.totalPages; page += 1) {
+    const result = await listClubTrainingHorses({ ...options, page })
+    horses.push(...result.items)
+  }
+  return horses
+}
+
 export function getTrainingSession({ id, token, signal }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { token, signal })
 }
@@ -58,10 +69,6 @@ export function createTrainingSession({ planId, token, signal, body }) {
 
 export function updateTrainingSession({ id, token, signal, body }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { method: 'PUT', token, signal, body })
-}
-
-export function assignTrainingGroom({ id, token, signal, body }) {
-  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/groom`, { method: 'PUT', token, signal, body })
 }
 
 export function completeTrainingSession({ id, token, signal }) {

@@ -12,7 +12,7 @@ import './VetLayout.css'
 const navigation = [
   { key: 'dashboard', href: medicalPaths.dashboard, label: 'Tổng quan', icon: 'dashboard' },
   { key: 'admissions', href: medicalPaths.admissions, label: 'Khám nhập chuồng', icon: 'clipboard' },
-  { key: 'training', href: medicalPaths.training, label: 'Sau buổi tập', icon: 'calendar' },
+  { key: 'training', href: medicalPaths.training, label: 'Sinh hiệu sau tập', icon: 'activity' },
 ]
 
 function VetAccount({ user, token }) {

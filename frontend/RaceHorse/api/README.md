@@ -148,6 +148,18 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 | GET | `/api/notifications?page={page}&size={size}` | `listNotifications` |
 | POST | `/api/notifications/{id}/read` | `markNotificationRead` |
 
+### Flow 2 — [Swagger đang chạy](http://localhost:8080/swagger-ui/index.html) và [trainingService.js](./trainingService.js)
+
+| Nhóm | Endpoint Swagger | Điểm vào giao diện |
+| --- | --- | --- |
+| Tổng quan | `GET /api/training/dashboard`, `GET /api/horses/{id}/fitness` | Dashboard Trainer và thể trạng từng ngựa |
+| Giáo án | `GET/POST /api/training-plans`, `GET /api/training-plans/{id}`, `PUT /api/training-plans/{id}/close`, `GET /api/training-templates`, `GET /api/training-plans/uncovered-horses` | Trainer lập và đóng giáo án của ngựa phụ trách. Owner xem theo ngựa sở hữu. |
+| Lịch tập | `GET /api/training-sessions`, `GET/PUT /api/training-sessions/{id}`, `POST /api/training-plans/{planId}/sessions`, `POST /api/training-sessions/{id}/{cancel,complete,evaluate}` | Lịch theo ngày và chi tiết buổi tập. HLV phụ trách lưu lịch, xác nhận đã tập và đánh giá. |
+| Sinh hiệu và cảnh báo | `GET /api/training-sessions/pending-vitals`, `POST /api/training-sessions/{sessionId}/vital-signs`, `GET /api/threshold-alerts`, `PUT /api/threshold-alerts/{id}/handle` | Thú y nhập sinh hiệu trong khu y tế. HLV phụ trách và thú y xử lý cảnh báo theo quyền. |
+| Groom | `PUT /api/training-sessions/{id}/groom` | Endpoint có trong Swagger. Phạm vi Flow 2 đã chốt loại thao tác Groom khỏi giao diện. |
+
+Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. API tạo buổi tập hiện chỉ cho `HEAD_TRAINER` phụ trách ngựa gọi. Endpoint đánh giá lưu điểm, nhận xét và video. Backend còn cần phát sinh thông báo cho Owner sau khi lưu đánh giá.
+
 ## Endpoint còn thiếu hoặc chưa tích hợp
 
 Cập nhật Flow 1 theo BE `main` (`de9ca47`). Khi hẹn hoặc đổi lịch khám, gửi `arrivalDate` và `shiftType`. Bỏ trống `vetId` để BE tự chọn bác sĩ đang trực. Xem [đối chiếu Flow 1](../docs/FLOW_1_ENDPOINT_GAPS.md). Màn hình xếp chuồng chọn ô qua `GET /api/stalls/available` và nhận ngựa qua `POST /api/admissions/{id}/admit`.

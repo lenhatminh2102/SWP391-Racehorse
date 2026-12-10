@@ -6,6 +6,7 @@ import { createServer } from 'vite'
 const baseUrl = 'http://training.example.test'
 let server
 let training
+let horseService
 
 before(async () => {
   // Load the same API client as the browser, with Vite supplying import.meta.env.
@@ -17,6 +18,7 @@ before(async () => {
     server: { middlewareMode: true, watch: null, ws: false },
   })
   training = await server.ssrLoadModule('/api/trainingService.js')
+  horseService = await server.ssrLoadModule('/api/horseService.js')
 })
 
 after(async () => {
@@ -30,7 +32,6 @@ const sessionBody = {
   sessionDate: '2026-12-07', startTime: '07:30', distanceM: 600,
   intensity: 'LIGHT', surface: 'TURF', volume: 'Hai lượt', groomId: 33,
 }
-const groomBody = { groomId: 33 }
 const evaluation = { rating: 4, comment: 'Đạt mục tiêu', videoUrls: ['https://example.test/review'] }
 const cancellation = { reason: 'Sân chưa sẵn sàng' }
 const vitals = { heartRateBpm: 80, temperatureC: 38.5, respiratoryRate: 24, speedKmh: 25, weightKg: 480 }
@@ -51,7 +52,6 @@ const cases = [
   ['getTrainingSession', 'GET', '/api/training-sessions/15', { id: 15 }],
   ['createTrainingSession', 'POST', '/api/training-plans/12/sessions', { planId: 12, body: sessionBody }, sessionBody],
   ['updateTrainingSession', 'PUT', '/api/training-sessions/15', { id: 15, body: sessionBody }, sessionBody],
-  ['assignTrainingGroom', 'PUT', '/api/training-sessions/15/groom', { id: 15, body: groomBody }, groomBody],
   ['completeTrainingSession', 'POST', '/api/training-sessions/15/complete', { id: 15 }],
   ['evaluateTrainingSession', 'POST', '/api/training-sessions/15/evaluate', { id: 15, body: evaluation }, evaluation],
   ['cancelTrainingSession', 'POST', '/api/training-sessions/15/cancel', { id: 15, body: cancellation }, cancellation],
@@ -89,5 +89,49 @@ test('a rejected write preserves the backend message and status without retrying
     status: 409,
     message,
   })
+  assert.equal(fetch.mock.callCount(), 1)
+})
+
+test('the club roster includes approved active horses from later pages', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url) => {
+    const query = new URL(url).searchParams
+    assert.equal(query.get('status'), 'ACTIVE')
+    assert.equal(query.get('registrationStatus'), 'APPROVED')
+    const page = Number(query.get('page'))
+    return Response.json({ items: [{ id: page + 11 }], totalPages: 2 })
+  })
+  assert.deepEqual(await training.listAllClubTrainingHorses({ token: 'test-token' }), [{ id: 11 }, { id: 12 }])
+  assert.equal(fetch.mock.callCount(), 2)
+})
+
+test('staff assignment confirms the saved horse after a 500 without sending another PUT', async (t) => {
+  const persisted = { id: 7, trainerId: 3, vetId: 5 }
+  const fetch = t.mock.method(globalThis, 'fetch', async (_, request) => request.method === 'PUT'
+    ? Response.json({ message: 'Lỗi hệ thống' }, { status: 500 })
+    : Response.json(persisted))
+
+  assert.deepEqual(await horseService.assignHorseStaff({ id: 7, token: 'test-token', body: { trainerId: 3, vetId: null } }), persisted)
+  assert.deepEqual(fetch.mock.calls.map(({ arguments: [url, request] }) => [url, request.method ?? 'GET']), [
+    [baseUrl + '/api/horses/7/responsible-staff', 'PUT'],
+    [baseUrl + '/api/horses/7', 'GET'],
+  ])
+  assert.equal(fetch.mock.calls[1].arguments[1].cache, 'no-store')
+})
+
+test('staff assignment preserves errors when the requested staff cannot be confirmed', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (_, request) => request.method === 'PUT'
+    ? Response.json({ message: 'Lỗi hệ thống' }, { status: 500 })
+    : Response.json({ id: 7, trainerId: 3, vetId: 1 }))
+
+  await assert.rejects(horseService.assignHorseStaff({ id: 7, token: 'test-token', body: { trainerId: 3, vetId: 5 } }), {
+    status: 500, message: 'Lỗi hệ thống',
+  })
+  assert.equal(fetch.mock.callCount(), 2)
+})
+
+test('staff assignment returns permission errors without reading the horse', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ message: 'Không có quyền' }, { status: 403 }))
+
+  await assert.rejects(horseService.assignHorseStaff({ id: 7, token: 'test-token', body: { trainerId: 3 } }), { status: 403 })
   assert.equal(fetch.mock.callCount(), 1)
 })

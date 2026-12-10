@@ -6,7 +6,6 @@ import {
   getTrainingPlan,
   listTrainingPlans,
   listTrainingTemplates,
-  listUncoveredHorses,
 } from '../../../api/trainingService.js'
 import { exerciseLabels, formatTime, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
@@ -43,24 +42,24 @@ function PlanStatus({ plan }) {
   return <span className="training-plans-status" data-active={plan.status === 'ACTIVE'}>{plan.statusName || planStatuses[plan.status] || plan.status}</span>
 }
 
-function CreatePlan({ token, onCancel, onSaved }) {
+function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }) {
   const templates = useApiQuery(listTrainingTemplates, token)
-  const horses = useApiQuery(listUncoveredHorses, token)
-  const [horseChoice, setHorseChoice] = useState('')
+  const horses = assignedHorses?.filter((horse) => !trainingRestriction(horse))
+  const [horseChoice, setHorseChoice] = useState(initialHorseId == null ? '' : String(initialHorseId))
   const [templateId, setTemplateId] = useState('')
   const [startDate, setStartDate] = useState(getOwnerToday)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const posting = useRef(false)
   const template = templates.data?.find((item) => String(item.id) === templateId)
+  const selectedHorse = horses?.find((horse) => sameTrainingId(horse.id, horseChoice))
 
   async function submit(event) {
     event.preventDefault()
     if (posting.current) return
     const fields = new FormData(event.currentTarget)
-    const horseId = Number(horseChoice === 'manual' ? fields.get('manualHorseId') : horseChoice)
     const endDate = fields.get('endDate')
-    if (!Number.isSafeInteger(horseId) || horseId < 1 || !template || !startDate || !endDate || endDate < startDate) {
+    if (!selectedHorse || !template || !startDate || !endDate || endDate < startDate) {
       setError('Chọn ngựa, mẫu giáo án và ngày kết thúc bằng hoặc sau ngày bắt đầu.')
       return
     }
@@ -68,12 +67,12 @@ function CreatePlan({ token, onCancel, onSaved }) {
     setPending(true)
     setError('')
     try {
-      const fitness = await getHorseFitness({ token, id: horseId })
+      const fitness = await getHorseFitness({ token, id: selectedHorse.id })
       const restriction = trainingRestriction(fitness)
       if (restriction) throw new Error(restriction)
       const result = await createTrainingPlan({
         token,
-        body: { horseId, templateId: template.id, startDate, endDate, goal: fields.get('goal').trim() },
+        body: { horseId: selectedHorse.id, templateId: template.id, startDate, endDate, goal: fields.get('goal').trim() },
       })
       onSaved(result)
     } catch (requestError) {
@@ -90,21 +89,17 @@ function CreatePlan({ token, onCancel, onSaved }) {
         <div><h2 id="create-plan-title">Tạo giáo án</h2><p>Chọn ngựa phụ trách và mẫu phù hợp với giai đoạn tập.</p></div>
         <button type="button" className="training-button" onClick={onCancel} disabled={pending}>Quay lại danh sách</button>
       </header>
-      <QueryMessage query={horses} loading="Đang tải ngựa chưa có giáo án…" />
       <QueryMessage query={templates} loading="Đang tải giáo án mẫu…" />
+      {horses?.length === 0 && <p className="training-plans-empty">Chưa có ngựa bạn phụ trách đủ điều kiện lập giáo án.</p>}
       <form className="training-plans-form" onSubmit={submit}>
         <fieldset disabled={pending}>
           <label className="training-field">
             Ngựa phụ trách
             <select required value={horseChoice} onChange={(event) => setHorseChoice(event.target.value)}>
               <option value="">Chọn ngựa</option>
-              {(horses.data || []).map((horse) => <option key={horse.horseId} value={horse.horseId}>{horse.horseName} ({horse.horseCode})</option>)}
-              <option value="manual">Nhập ID ngựa</option>
+              {horses?.map((horse) => <option key={horse.id} value={horse.id}>{horse.name} ({horse.code})</option>)}
             </select>
           </label>
-          {horseChoice === 'manual' && (
-            <label className="training-field">ID ngựa <input name="manualHorseId" type="number" required min="1" step="1" /></label>
-          )}
           <label className="training-field">
             Mẫu giáo án
             <select required value={templateId} onChange={(event) => setTemplateId(event.target.value)} disabled={!templates.data?.length}>
@@ -133,7 +128,7 @@ function CreatePlan({ token, onCancel, onSaved }) {
         {templates.data?.length === 0 && <p className="training-plans-empty">Hiện chưa có mẫu giáo án.</p>}
         {error && <p className="training-error" role="alert">{error}</p>}
         <div className="training-plans-actions">
-          <button className="training-button training-button-primary" type="submit" disabled={pending || !templates.data?.length}>{pending ? 'Đang tạo…' : 'Lưu giáo án'}</button>
+          <button className="training-button training-button-primary" type="submit" disabled={pending || !selectedHorse || !template}>{pending ? 'Đang tạo…' : 'Lưu giáo án'}</button>
         </div>
       </form>
     </section>
@@ -174,10 +169,11 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const detail = useApiQuery(getTrainingPlan, token, { id })
   const plan = detail.data
   const responsible = role === 'HEAD_TRAINER' && sameTrainingId(plan?.trainerId, userId)
-  const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
-  const showScheduleAction = responsible && plan?.status === 'ACTIVE' && Boolean(onAddSession)
+  const canClose = responsible && plan?.status === 'ACTIVE'
+  const today = getOwnerToday()
+  const showScheduleAction = canClose && plan.endDate >= today && Boolean(onAddSession)
   const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: showScheduleAction })
-  const restriction = fitness.data ? trainingRestriction(fitness.data) : ''
+  const restriction = fitness.data ? trainingRestriction(fitness.data, 'LIGHT') : ''
 
   async function close() {
     if (posting.current) return
@@ -197,7 +193,6 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
     }
   }
 
-  const today = getOwnerToday()
   const upcoming = plan?.sessions?.filter((session) => session.status === 'PLANNED' && session.sessionDate >= today) ?? []
   const history = plan?.sessions?.filter((session) => session.status !== 'PLANNED' || session.sessionDate < today) ?? []
   const completedCount = history.filter((session) => session.status === 'DONE').length
@@ -249,22 +244,23 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   )
 }
 
-export default function TrainingPlans({ token, role, userId, ownerHorse, selectedPlanId, onPlanChange, onSession, onAddSession, onHorse, refreshKey = 0 }) {
+export default function TrainingPlans({ token, role, userId, filterTrainerId, assignedHorses, availableHorses, initialCreateHorseId, ownerHorse, selectedPlanId, onPlanChange, onSession, onAddSession, onHorse, refreshKey = 0 }) {
   const owner = role === 'HORSE_OWNER'
   const trainer = role === 'HEAD_TRAINER'
   const [status, setStatus] = useState('')
   const [phase, setPhase] = useState('')
+  const [filterHorseId, setFilterHorseId] = useState('')
   const [page, setPage] = useState(0)
   const [localPlanId, setLocalPlanId] = useState(null)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(initialCreateHorseId != null)
   const [notice, setNotice] = useState('')
   const [notes, setNotes] = useState([])
   const planId = selectedPlanId === undefined ? localPlanId : selectedPlanId
   const setPlanId = onPlanChange || setLocalPlanId
-  const horseId = ownerHorse?.apiId
+  const horseId = ownerHorse?.apiId ?? filterHorseId
   const request = useCallback(
-    (options) => listTrainingPlans({ ...options, horseId, phase, status }),
-    [horseId, phase, status],
+    (options) => listTrainingPlans({ ...options, horseId, trainerId: filterTrainerId, phase, status }),
+    [horseId, filterTrainerId, phase, status],
   )
   const plans = useApiQuery(request, token, { enabled: Boolean(!creating && !planId && (!owner || horseId)), page, size: 12 })
 
@@ -286,7 +282,7 @@ export default function TrainingPlans({ token, role, userId, ownerHorse, selecte
   return (
     <div className="training-plans">
       {notice && <div className="training-notice" role="status"><p>{notice}</p>{notes.map((note) => <p key={note}>{note}</p>)}</div>}
-      {creating ? <CreatePlan token={token} onCancel={back} onSaved={created} /> : planId != null ? (
+      {creating ? <CreatePlan token={token} assignedHorses={assignedHorses} initialHorseId={initialCreateHorseId} onCancel={back} onSaved={created} /> : planId != null ? (
         <PlanDetail
           key={`${planId}:${refreshKey}`}
           id={planId}
@@ -306,6 +302,12 @@ export default function TrainingPlans({ token, role, userId, ownerHorse, selecte
             {trainer && <button type="button" className="training-button training-button-primary" onClick={() => setCreating(true)}>Tạo giáo án</button>}
           </header>
           <div className="training-plans-filters">
+            {trainer && availableHorses?.length > 0 && <label className="training-field">Ngựa
+              <select value={filterHorseId} onChange={(event) => { setFilterHorseId(event.target.value); setPage(0) }}>
+                <option value="">Tất cả ngựa trong phạm vi</option>
+                {availableHorses.map((horse) => <option key={horse.id} value={horse.id}>{horse.name} · {horse.code}</option>)}
+              </select>
+            </label>}
             {(!owner || horseId) && (
               <>
                 <label className="training-field">
@@ -328,7 +330,7 @@ export default function TrainingPlans({ token, role, userId, ownerHorse, selecte
           <QueryMessage query={plans} loading="Đang tải giáo án…" />
           {plans.data?.items?.length === 0 && <div className="training-plans-empty">
             <p>{!phase && !status && owner ? 'Ngựa chưa có giáo án huấn luyện.' : 'Không có giáo án phù hợp.'}</p>
-            {(phase || status) && <button type="button" className="training-button" onClick={() => { setPhase(''); setStatus(''); setPage(0) }}>Xóa bộ lọc</button>}
+            {(phase || status || filterHorseId) && <button type="button" className="training-button" onClick={() => { setPhase(''); setStatus(''); setFilterHorseId(''); setPage(0) }}>Xóa bộ lọc</button>}
           </div>}
           {plans.data?.items?.length > 0 && (
             <ul className="training-plans-rows">
