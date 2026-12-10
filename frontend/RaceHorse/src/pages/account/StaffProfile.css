@@ -1,0 +1,69 @@
+.account-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: .2rem .35rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: .6rem;
+}
+
+.account-profile-link:hover,
+.account-profile-link[aria-current="page"] { background: rgba(125, 85, 54, .1); }
+.account-profile-link:focus-visible, .staff-profile-actions button:focus-visible { outline: 2px solid #875337; outline-offset: 3px; }
+
+.staff-profile-page { width: min(100%, 52rem); }
+.staff-profile-card {
+  margin-top: 1.25rem;
+  min-width: 0;
+  background: #fffaf4;
+  color: #35241c;
+  border: 1px solid #ddcaba;
+  border-radius: .85rem;
+  overflow: hidden;
+}
+.staff-profile-header, .staff-profile-facts, .staff-profile-actions { padding: clamp(1rem, 3vw, 1.75rem); }
+.staff-profile-identity { display: flex; align-items: center; gap: 1rem; min-width: 0; overflow-wrap: anywhere; }
+.staff-profile-identity h2 { margin: 0; font-size: clamp(1.25rem, 3vw, 1.6rem); }
+.staff-profile-identity p { margin: .25rem 0 0; color: #6e5141; }
+.staff-profile-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(3rem, 8vw, 4rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #edddcc;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.staff-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.staff-profile-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  border-block: 1px solid #eadacc;
+}
+.staff-profile-facts dt { color: #6e5141; font-size: .875rem; }
+.staff-profile-facts dd { margin: .3rem 0 0; overflow-wrap: anywhere; font-weight: 600; }
+.staff-profile-actions button {
+  min-height: 44px;
+  padding: .65rem 1rem;
+  border: 1px solid #cdb49f;
+  border-radius: .55rem;
+  color: inherit;
+  background: #fffaf4;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.staff-profile-actions button:hover:not(:disabled) { background: #f2e6d9; }
+.staff-profile-actions button:disabled { opacity: .65; cursor: wait; }
+
+@media (max-width: 42rem) {
+  .account-profile-link .training-account-name { display: none; }
+}
