@@ -172,6 +172,7 @@ export default function App() {
   if (profileRole) {
     if (!user) return <Redirect to={`/login?${new URLSearchParams({ next: path })}`} />
     if (user.role !== profileRole) return <Redirect to={getLoginDestination(user.role) || '/'} />
+    if (profileRole === 'VETERINARIAN') return <VetLayout user={user} session={session} page="profile" />
     return <ManagerLayout user={user} token={token} page="profile"><StaffProfile user={user} /></ManagerLayout>
   }
 

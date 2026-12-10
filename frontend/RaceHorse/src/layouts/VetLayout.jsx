@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { logout } from '../../api/authService.js'
+import StaffProfile from '../pages/account/StaffProfile.jsx'
 import AdmissionNotifications from '../components/common/AdmissionNotifications.jsx'
 import TrainingWorkspace from '../features/training/TrainingWorkspace.jsx'
 import VetDashboard from '../pages/veterinarian/Dashboard/VetDashboard.jsx'
 import DashboardShell from './DashboardShell.jsx'
-import { VetIcon } from '../components/ui/VetControls.jsx'
 import AdmissionExams from '../pages/veterinarian/AdmissionExams/AdmissionExams.jsx'
 import { medicalPaths } from '../routes/workspaceRoutes.js'
 import './VetLayout.css'
@@ -15,9 +14,8 @@ const navigation = [
   { key: 'training', href: medicalPaths.training, label: 'Sinh hiệu sau tập', icon: 'activity' },
 ]
 
-function VetAccount({ user, token }) {
+function VetAccount({ user, token, page }) {
   const [openMenu, setOpenMenu] = useState('')
-  const [loggingOut, setLoggingOut] = useState(false)
 
   const account = useRef(null)
   const name = user.fullName?.trim() || 'Bác sĩ thú y'
@@ -40,15 +38,6 @@ function VetAccount({ user, token }) {
     setOpenMenu((current) => current === menu ? '' : menu)
   }
 
-  async function signOut() {
-    setLoggingOut(true)
-    try {
-      await logout()
-    } finally {
-      window.location.replace('/')
-    }
-  }
-
   return (
     <div className="vet-account" ref={account} onKeyDown={(event) => {
       if (event.key === 'Escape' && openMenu) {
@@ -57,33 +46,24 @@ function VetAccount({ user, token }) {
       }
     }}>
       <AdmissionNotifications token={token} role={user.role} open={openMenu === 'notifications'} toggle={() => toggle('notifications')} />
-      <div className="vet-menu">
-        <button className="vet-header-button vet-profile" type="button" aria-label="Tài khoản bác sĩ thú y" aria-expanded={openMenu === 'profile'} onClick={() => toggle('profile')}>
-          <span className="vet-avatar" aria-hidden="true">{initials}</span>
-          <strong className="vet-profile-text">{name}</strong>
-          <VetIcon name="chevronDown" />
-        </button>
-        {openMenu === 'profile' && (
-          <section className="vet-popover vet-profile-popover" aria-label="Tài khoản">
-            <strong>{user?.fullName || 'Bác sĩ thú y'}</strong>
-            <a href="/">Về trang chủ</a>
-            <button className="vet-button" type="button" onClick={signOut} disabled={loggingOut}><VetIcon name="logout" /> Đăng xuất</button>
-          </section>
-        )}
-      </div>
+      <a className="account-profile-link" href={medicalPaths.profile} aria-label={`Hồ sơ cá nhân · ${name}`} aria-current={page === 'profile' ? 'page' : undefined}>
+        <span className="vet-avatar" aria-hidden="true">{initials}</span>
+        <strong className="vet-profile-text">{name}</strong>
+      </a>
     </div>
   )
 }
 
 export default function VetLayout({ user, session, page = 'dashboard', admissionId }) {
-  const title = navigation.find((item) => item.key === page)?.label
+  const title = page === 'profile' ? 'Hồ sơ cá nhân' : navigation.find((item) => item.key === page)?.label
   useEffect(() => { document.title = `${title} | HorseMaster Thú y` }, [title])
 
   return (
     <DashboardShell className="vet-app" role="Bác sĩ thú y" home={medicalPaths.dashboard} navigation={navigation} page={page}
-      mainId="vet-main" actions={<VetAccount user={user} token={session.token} />}>
+      mainId="vet-main" actions={<VetAccount user={user} token={session.token} page={page} />}>
       {page === 'dashboard' && <VetDashboard token={session.token} />}
       {page === 'admissions' && <AdmissionExams session={session} admissionId={admissionId} />}
+      {page === 'profile' && <StaffProfile user={user} />}
       {page === 'training' && <TrainingWorkspace user={user} token={session.token} />}
     </DashboardShell>
   )

@@ -2,6 +2,7 @@ export const medicalPaths = {
   dashboard: '/medical',
   admissions: '/medical/admissions',
   training: '/medical/training',
+  profile: '/medical/profile',
   health: '/medical/health',
   care: '/medical/care',
   prescriptions: '/medical/prescriptions',
@@ -19,6 +20,7 @@ const workspacePaths = {
 
 const staffProfilePaths = {
   CLUB_MANAGER: '/manager/profile',
+  VETERINARIAN: medicalPaths.profile,
 }
 
 export function getStaffProfilePath(role) {
