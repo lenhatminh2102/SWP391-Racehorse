@@ -1,7 +1,6 @@
 .training-staff { font: .875rem/1.5 var(--font-reading); }
 .training-staff :focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 3px; }
 .training-account-name { max-width: 12rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.training-account .training-logout { width: 2.75rem; padding: 0; }
 
 .training-workspace, .training-account {
   --training-ink: var(--dashboard-ink);
@@ -12,7 +11,7 @@
   --training-wash: var(--dashboard-wash);
   --training-radius: var(--dashboard-radius);
   --training-focus: var(--dashboard-focus);
-  --training-green: #3b674f;
+  --training-green: var(--hm-green);
   color: var(--training-ink);
 }
 
@@ -29,6 +28,9 @@
 }
 
 .training-workspace { display: grid; gap: 1.25rem; min-width: 0; }
+.training-workspace .dashboard-heading[data-featured='true'] .training-field { max-width: 100%; color: #fff2e6; }
+.training-workspace .dashboard-heading[data-featured='true'] .training-field select { min-width: min(12rem, 100%); }
+.training-workspace .dashboard-heading[data-featured='true'] .training-field select:focus-visible { outline-color: var(--hm-copper-light); }
 .training-workspace :is(h1, h2, h3, p) { margin-block: 0; }
 .training-workspace :is(h2, h3) { font-family: var(--dashboard-title); line-height: 1.25; }
 .training-nav { display: flex; flex-wrap: wrap; column-gap: 1.25rem; border-bottom: 1px solid var(--training-line); }
@@ -41,8 +43,8 @@
 .training-button-primary:hover:not(:disabled) { background: var(--color-bay-dark); }
 .training-button:disabled { opacity: .57; cursor: not-allowed; }
 .training-workspace :focus-visible { outline: 2px solid var(--training-focus); outline-offset: 3px; }
-.training-panel { display: grid; align-content: start; gap: 1rem; min-width: 0; border: 1px solid var(--training-line); border-radius: var(--training-radius); padding: clamp(.9rem, 2.2vw, 1.35rem); background: var(--training-paper); }
-.training-panel h2 { font-size: 1.25rem; font-weight: 730; }
+.training-panel { display: grid; align-content: start; gap: 1rem; min-width: 0; border: 1px solid var(--training-line); border-radius: var(--training-radius); padding: clamp(.9rem, 2.2vw, 1.35rem); background: var(--training-paper); box-shadow: var(--hm-shadow); }
+.training-panel h2 { font-size: clamp(1.25rem, 2.2vw, 1.55rem); font-weight: 760; letter-spacing: -.018em; }
 .training-panel-heading, .training-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .training-panel-heading { justify-content: space-between; }
 .training-placeholder, .training-overview-date { color: var(--training-muted); }

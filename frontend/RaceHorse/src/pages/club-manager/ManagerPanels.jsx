@@ -11,13 +11,12 @@ const titleByPage = {
   access: ['Vai trò và quyền hạn', 'Kiểm soát quyền truy cập của từng nhóm người dùng.'],
 }
 
-export function PageHeading({ page, user, action }) {
+export function PageHeading({ page, action }) {
   const [title, description] = titleByPage[page]
   return (
     <header className="mgr-page-heading">
       <div>
-        <p className="mgr-eyebrow">KHÔNG GIAN QUẢN LÝ</p>
-        <h1>{page === 'dashboard' ? `Xin chào, ${user?.fullName?.split(' ').at(-1) || 'Quản lý'}` : title}</h1>
+        <h1>{title}</h1>
         <p>{description}</p>
       </div>
       {action}

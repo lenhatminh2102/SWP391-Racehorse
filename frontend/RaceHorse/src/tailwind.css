@@ -1,0 +1,7 @@
+@layer theme, utilities;
+@import 'tailwindcss/theme.css' layer(theme) prefix(tw);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(tw) source(none);
+
+/* Generate utilities for the dashboards that use Tailwind. */
+@source './pages/horse-owner/Dashboard/OwnerDashboard.jsx';
+@source './pages/club-manager/ManagerDashboard.jsx';

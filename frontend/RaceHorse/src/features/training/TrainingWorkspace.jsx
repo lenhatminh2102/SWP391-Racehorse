@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import StaffProfile from '../../pages/account/StaffProfile.jsx'
+import stablePhoto from '../../assets/images/horsemaster-stable.webp'
 import { listOwnerClubHorses } from '../../../api/ownerService.js'
 import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listThresholdAlerts, listUncoveredHorses } from '../../../api/trainingService.js'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
@@ -430,9 +431,11 @@ export default function TrainingWorkspace({ user, token, profile = false }) {
   const needsRoster = personal && ['overview', 'schedule'].includes(view)
   const scopeReady = !needsRoster || Boolean(assignedHorses)
 
+  const showOverviewPhoto = trainer && view === 'overview'
   const workspace = (
     <div className={owner ? 'training-workspace owner-training' : 'training-workspace'}>
-      <DashboardHeading title={trainer && view === 'overview' ? 'Tổng quan huấn luyện' : title} description={description}
+      <DashboardHeading title={showOverviewPhoto ? 'Tổng quan huấn luyện' : title} description={description}
+        image={showOverviewPhoto ? stablePhoto : undefined} featured={showOverviewPhoto}
         controls={scopedView ? <label className="training-field">Phạm vi
           <select value={showClub ? 'club' : 'mine'} onChange={(event) => setShowClub(event.target.value === 'club')}>
             <option value="mine">Phần việc của tôi</option>

@@ -1,7 +1,7 @@
 import { horseHealthStatuses } from '../../../../api/horseService.js'
 import { listOwnerAdmissions } from '../../../../api/admissionService.js'
 import { isAdmittedOwnerHorse, latestOwnerAdmissions } from '../../../../api/horseForm.js'
-import stablePhoto from '../../../assets/images/home-horse-groom.jpg'
+import stablePhoto from '../../../assets/images/horsemaster-stable.webp'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
@@ -12,17 +12,20 @@ import './OwnerDashboard.css'
 
 const admissionDateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' })
 
-function AdmittedHorses({ horses, admissions, latestAdmissions }) {
-  const rows = horses.flatMap((horse) => {
+function admittedRows(horses, latestAdmissions) {
+  return horses.flatMap((horse) => {
     const dossier = latestAdmissions.get(horse.apiId)
-    return isAdmittedOwnerHorse(horse, dossier) ? [{ horse, date: dossier?.horse.admittedAt || dossier?.decidedAt?.slice(0, 10) }] : []
+    return isAdmittedOwnerHorse(horse, dossier) ? [{ horse, date: (dossier?.horse?.admittedAt || dossier?.decidedAt)?.slice(0, 10) }] : []
   }).sort((first, second) => (second.date || '').localeCompare(first.date || '') || second.horse.apiId - first.horse.apiId)
+}
 
+function AdmittedHorses({ rows, admissions, overview }) {
   return (
-    <section className="dashboard-panel" aria-labelledby="owner-admitted-horses">
+    <section className="dashboard-panel owner-admitted-panel" aria-labelledby="owner-admitted-horses">
       <header className="dashboard-panel-header">
         <h2 id="owner-admitted-horses">Ngựa đã được nhận vào CLB</h2>
-        {admissions.data && <span className="owner-admitted-count">{rows.length} ngựa</span>}
+        {overview && <a href="/owner/club-horses" className="dashboard-link">Xem tất cả <VetIcon name="arrowRight" /></a>}
+        {!overview && admissions.data && <span className="owner-admitted-count">{rows.length} ngựa</span>}
       </header>
       {admissions.loading ? <p className="dashboard-panel-note" role="status">Đang tải danh sách ngựa đã được nhận…</p>
         : admissions.error ? <div className="dashboard-panel-note">
@@ -57,19 +60,33 @@ export default function OwnerDashboard({ user, session, page = 'overview' }) {
   const drafts = horses.filter((horse) => horse.registrationStatus === 'DRAFT')
   const submitted = horses.filter((horse) => horse.registrationStatus === 'SUBMITTED')
   const rejected = horses.filter((horse) => horse.registrationStatus === 'REJECTED')
+  const rows = admittedRows(horses, latestAdmissions)
   const pending = [...drafts, ...submitted, ...rejected].slice(0, 5)
   const loaded = !loading && !error
   const overview = page === 'overview'
 
   return (
     <OwnerLayout user={user} page={page}>
-      <div className="dashboard-overview">
+      <div className="dashboard-overview owner-overview">
         {overview ? <>
-          <DashboardHeading title="Tổng quan chủ ngựa" description="Xem hồ sơ nào cần hoàn thiện và theo dõi tiến độ nhập chuồng của từng ngựa." image={stablePhoto}>
-            <a className="owner-primary-button" href="/owner/horses?new=1"><VetIcon name="plus" />Thêm ngựa</a>
-          </DashboardHeading>
+          <header className="owner-overview-hero tw:isolate tw:grid tw:min-h-[clamp(16rem,25vw,22rem)] tw:min-w-0
+            tw:grid-cols-[minmax(0,43fr)_minmax(0,57fr)] tw:overflow-hidden tw:rounded-2xl tw:bg-[#2a1d17] tw:text-[#fff9f1]
+            tw:max-[49rem]:grid-cols-[minmax(0,47fr)_minmax(0,53fr)] tw:max-[36rem]:min-h-0 tw:max-[36rem]:grid-cols-1">
+            <div className="tw:z-[1] tw:grid tw:min-w-0 tw:content-center tw:justify-items-start tw:gap-[.9rem]
+              tw:p-[clamp(1.4rem,3.9vw,3.5rem)] tw:max-[49rem]:p-6 tw:max-[36rem]:gap-[.65rem]
+              tw:max-[36rem]:px-[1.15rem] tw:max-[36rem]:py-[1.3rem]">
+              <h1 className="tw:font-(family-name:--owner-display) tw:text-[clamp(2.35rem,4.7vw,4.45rem)] tw:font-[720]
+                tw:leading-[1.02] tw:tracking-[-.04em] tw:max-[36rem]:text-[clamp(2rem,9.25vw,3rem)]">Tổng quan chủ ngựa</h1>
+              <p className="tw:max-w-[31ch] tw:text-[.92rem] tw:text-[#e7d4c3]">Theo dõi hồ sơ nhập chuồng, lịch tập và sức khỏe của đàn ngựa.</p>
+              <a className="owner-primary-button tw:mt-[.3rem]" href="/owner/horses?new=1"><VetIcon name="plus" />Thêm ngựa</a>
+            </div>
+            <img className="tw:block tw:h-full tw:min-h-0 tw:w-full tw:object-cover tw:object-[center_53%]
+              tw:max-[36rem]:h-[clamp(8rem,34vw,12rem)] tw:max-[36rem]:object-[center_47%]"
+              src={stablePhoto} alt="" fetchPriority="high" />
+          </header>
           <DashboardMetrics label="Tổng hợp hồ sơ ngựa" items={[
             { title: 'Ngựa của tôi', value: loaded ? horses.length : null, icon: 'horse' },
+            { title: 'Trong CLB', value: loaded && admissions.data ? rows.length : null, icon: 'check' },
             { title: 'Bản nháp', value: loaded ? drafts.length : null, icon: 'edit' },
             { title: 'Đang xử lý', value: loaded ? submitted.length : null, icon: 'clipboard', tone: 'attention' },
           ]} />
@@ -79,9 +96,9 @@ export default function OwnerDashboard({ user, session, page = 'overview' }) {
           <p role="alert">{error}</p>
           <button className="owner-secondary-button" type="button" onClick={() => refresh().catch(() => {})}>Tải lại danh sách</button>
         </div>}
-        {loaded && <AdmittedHorses horses={horses} admissions={admissions} latestAdmissions={latestAdmissions} />}
-        {overview && loaded && <div className="dashboard-columns">
-          <section className="dashboard-panel" aria-labelledby="owner-dashboard-admissions">
+        {loaded && <AdmittedHorses rows={rows} admissions={admissions} overview={overview} />}
+        {overview && loaded && <div className="tw:grid tw:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] tw:items-start tw:gap-[1.05rem] tw:max-[49rem]:grid-cols-1">
+          <section className="dashboard-panel owner-overview-admissions" aria-labelledby="owner-dashboard-admissions">
             <header className="dashboard-panel-header">
               <h2 id="owner-dashboard-admissions">Tiến độ hồ sơ</h2>
               <a className="dashboard-link" href="/owner/horses">Xem danh sách <VetIcon name="arrowRight" /></a>
