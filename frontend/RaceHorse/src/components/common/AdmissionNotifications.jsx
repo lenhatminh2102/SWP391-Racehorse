@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { getUnreadNotificationCount, listNotifications, markNotificationRead } from '../../../api/notificationService.js'
-import { getAdmissionRoute } from '../../routes/workspaceRoutes.js'
+import { getAdmissionRoute, getMedicalNotificationPath } from '../../routes/workspaceRoutes.js'
 import { trainingNotificationPath } from '../../features/training/trainingRules.js'
 import { VetIcon, VetPagination } from '../ui/VetControls.jsx'
 import '../../layouts/VetLayout.css'
@@ -99,12 +99,14 @@ export default function AdmissionNotifications({ token, role, open: controlledOp
           {visible?.data && (visible.data.items.length === 0 ? <p>Chưa có thông báo.</p> : (
             <ul>{visible.data.items.map((notice) => {
               const trainingPath = trainingNotificationPath(notice.link, role)
+              const medicalPath = getMedicalNotificationPath(notice.link, role)
               return (
                 <li className="vet-live-notice" data-unread={!notice.read} key={notice.id}>
                   <strong>{notice.title}</strong>
                   <span>{notice.content}</span>
                   {getAdmissionRoute(notice.link)?.role === role && <a className="admission-notification-link" href={notice.link}>Mở hồ sơ</a>}
                   {trainingPath && <a className="admission-notification-link" href={trainingPath}>Mở huấn luyện</a>}
+                  {medicalPath && <a className="admission-notification-link" href={medicalPath}>Mở lịch thú y</a>}
                   {!notice.read && <button className="vet-text-button" type="button" onClick={() => markRead(notice)} disabled={marking}>Đánh dấu đã đọc</button>}
                 </li>
               )

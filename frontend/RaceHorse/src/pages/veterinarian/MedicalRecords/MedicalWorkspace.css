@@ -1,0 +1,22 @@
+.vet-medical-workspace, .vet-medical-detail { display: grid; gap: 1rem; min-width: 0; }
+.vet-medical-columns { display: grid; gap: 1rem; align-items: start; min-width: 0; }
+.vet-medical-columns[data-detail="true"] { grid-template-columns: minmax(18rem, .9fr) minmax(0, 1.1fr); }
+.vet-medical-stack { display: grid; gap: .85rem; min-width: 0; padding: 1rem; }
+.vet-medical-stack:empty, .vet-medical-list:empty { display: none; }
+.vet-medical-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .7rem; align-items: end; }
+.vet-medical-stack .vet-empty { padding: 0; }
+.vet-medical-list { list-style: none; display: grid; margin: 0; padding: 0; gap: .55rem; }
+.vet-medical-row, .vet-medical-slot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; width: 100%; min-width: 0; padding: .7rem .85rem; border: 1px solid var(--vet-line); border-radius: var(--vet-radius); background: var(--vet-paper); text-align: start; }
+.vet-medical-row:hover, .vet-medical-row[aria-pressed="true"] { background: var(--vet-tint); }
+.vet-medical-row small, .vet-medical-slot small { display: block; color: var(--vet-muted); }
+.vet-medical-slot > div { flex: 1 1 auto; }
+.vet-medical-muted { color: var(--vet-muted); }
+.vet-medical-entry { padding: .65rem .8rem; border: 1px solid var(--vet-line); border-radius: var(--vet-radius); }
+.vet-medical-entry summary { cursor: pointer; }
+.vet-medical-entry-facts { display: grid; gap: .55rem; margin: .7rem 0 0; }
+.vet-medical-entry-facts dt { font-size: .8rem; color: var(--vet-muted); }
+.vet-medical-entry-facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vet-medical-form { display: grid; gap: .75rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+@media (max-width: 68rem) {
+  .vet-medical-columns[data-detail="true"] { grid-template-columns: minmax(0, 1fr); }
+}

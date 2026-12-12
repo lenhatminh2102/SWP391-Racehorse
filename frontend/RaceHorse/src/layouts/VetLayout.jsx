@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import StaffProfile from '../pages/account/StaffProfile.jsx'
 import AdmissionNotifications from '../components/common/AdmissionNotifications.jsx'
 import TrainingWorkspace from '../features/training/TrainingWorkspace.jsx'
@@ -8,9 +8,16 @@ import AdmissionExams from '../pages/veterinarian/AdmissionExams/AdmissionExams.
 import { medicalPaths } from '../routes/workspaceRoutes.js'
 import './VetLayout.css'
 
+const MedicalWorkspace = lazy(() => import('../pages/veterinarian/MedicalRecords/MedicalWorkspace.jsx'))
+const CareSchedule = lazy(() => import('../pages/veterinarian/PreventiveCare/CareSchedule.jsx'))
+const TrainingLockWorkspace = lazy(() => import('../pages/veterinarian/TrainingLocks/TrainingLockWorkspace.jsx'))
+
 const navigation = [
   { key: 'dashboard', href: medicalPaths.dashboard, label: 'Tổng quan', icon: 'dashboard' },
   { key: 'admissions', href: medicalPaths.admissions, label: 'Khám nhập chuồng', icon: 'clipboard' },
+  { key: 'health', href: medicalPaths.health, label: 'Khám và điều trị', icon: 'cross' },
+  { key: 'care', href: medicalPaths.care, label: 'Chăm sóc dự phòng', icon: 'vaccine' },
+  { key: 'locks', href: medicalPaths.locks, label: 'Khóa huấn luyện', icon: 'lock' },
   { key: 'training', href: medicalPaths.training, label: 'Sinh hiệu sau tập', icon: 'activity' },
 ]
 
@@ -54,7 +61,7 @@ function VetAccount({ user, token, page }) {
   )
 }
 
-export default function VetLayout({ user, session, page = 'dashboard', admissionId }) {
+export default function VetLayout({ user, session, page = 'dashboard', admissionId, horseId }) {
   const title = page === 'profile' ? 'Hồ sơ cá nhân' : navigation.find((item) => item.key === page)?.label
   useEffect(() => { document.title = `${title} | HorseMaster Thú y` }, [title])
 
@@ -65,6 +72,13 @@ export default function VetLayout({ user, session, page = 'dashboard', admission
       {page === 'admissions' && <AdmissionExams session={session} admissionId={admissionId} />}
       {page === 'profile' && <StaffProfile user={user} />}
       {page === 'training' && <TrainingWorkspace user={user} token={session.token} />}
+      {['health', 'care', 'locks'].includes(page) && (
+        <Suspense fallback={<p role="status">Đang mở màn hình thú y…</p>}>
+          {page === 'health' && <MedicalWorkspace token={session.token} horseId={horseId} />}
+          {page === 'care' && <CareSchedule token={session.token} />}
+          {page === 'locks' && <TrainingLockWorkspace token={session.token} horseId={horseId} />}
+        </Suspense>
+      )}
     </DashboardShell>
   )
 }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as rules from '../src/features/training/trainingRules.js'
-import { getTrainingRole } from '../src/routes/workspaceRoutes.js'
+import { getMedicalNotificationPath, getTrainingRole } from '../src/routes/workspaceRoutes.js'
 
 test('a training plan covers at least seven calendar days including both dates', () => {
   assert.equal(rules.getEarliestTrainingPlanEndDate('2026-12-10'), '2026-12-16')
@@ -70,6 +70,8 @@ test('only the responsible trainer can complete a session on or after its date',
 
 test('training notification destinations open the correct role workspace', () => {
   assert.equal(rules.trainingNotificationPath('/horses/42', 'HEAD_TRAINER'), '/training?view=fitness&horse=42')
+  assert.equal(rules.trainingNotificationPath('/training/horses/42', 'HEAD_TRAINER'), '/training?view=fitness&horse=42')
+  assert.equal(rules.trainingNotificationPath('/training/horses/42', 'VETERINARIAN'), null)
   assert.equal(rules.trainingNotificationPath('/horses/42?edit=1', 'HEAD_TRAINER'), null)
   assert.equal(rules.trainingNotificationPath('/horses/42', 'GROOM'), null)
   assert.equal(rules.trainingNotificationPath('/training/schedule', 'GROOM'), null)
@@ -82,6 +84,15 @@ test('training notification destinations open the correct role workspace', () =>
   assert.deepEqual(['HEAD_TRAINER', 'CLUB_MANAGER', 'GROOM'].map((role) => rules.trainingNotificationPath('/training/plans', role)), [
     '/training?view=plans', '/manager/training', null,
   ])
+})
+
+test('legacy medical reminders open only internal veterinarian pages', () => {
+  const routine = '/horse-workflow.html?routineDate=2026-12-14&areaId=2'
+  assert.equal(getMedicalNotificationPath(routine, 'VETERINARIAN'), '/medical/health?routineDate=2026-12-14&areaId=2')
+  assert.equal(getMedicalNotificationPath(routine, 'HORSE_OWNER'), null)
+  assert.equal(getMedicalNotificationPath('/vet/preventive-care/12', 'VETERINARIAN'), '/medical/care?careId=12')
+  assert.equal(getMedicalNotificationPath('/vet/preventive-care/0', 'VETERINARIAN'), null)
+  assert.equal(getMedicalNotificationPath('https://example.test/vet/preventive-care/12', 'VETERINARIAN'), null)
 })
 
 test('only manager, trainer, and owner have Flow 2 routes', () => {

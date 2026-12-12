@@ -93,7 +93,7 @@ export function canCompleteTrainingSession(session, role, userId, trainerId, tod
 }
 
 export function trainingNotificationPath(path, role) {
-  const assignedHorse = /^\/horses\/([1-9]\d*)$/.exec(path)?.[1]
+  const assignedHorse = /^\/(?:training\/)?horses\/([1-9]\d*)$/.exec(path)?.[1]
   if (role === 'HEAD_TRAINER' && assignedHorse) return '/training?view=fitness&horse=' + assignedHorse
   if (role === 'HORSE_OWNER' && /^\/owner\/training\?view=fitness&horse=[1-9]\d*$/.test(path)) return path
   if (path === '/training/pending-vitals' && role === 'VETERINARIAN') return '/medical/training?view=pending'

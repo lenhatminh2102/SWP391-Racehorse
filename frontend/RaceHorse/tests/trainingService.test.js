@@ -7,6 +7,7 @@ const baseUrl = 'http://training.example.test'
 let server
 let training
 let horseService
+let trainingLockService
 
 before(async () => {
   // Load the same API client as the browser, with Vite supplying import.meta.env.
@@ -19,6 +20,7 @@ before(async () => {
   })
   training = await server.ssrLoadModule('/api/trainingService.js')
   horseService = await server.ssrLoadModule('/api/horseService.js')
+  trainingLockService = await server.ssrLoadModule('/api/trainingLockService.js')
 })
 
 after(async () => {
@@ -80,6 +82,18 @@ for (const [name, method, path, options, body] of cases) {
     assert.equal(request.body, body === undefined ? undefined : JSON.stringify(body))
   })
 }
+
+test('place and lift send the reason to the matching training lock endpoint', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ horseId: 11 }))
+  await trainingLockService.updateTrainingLock({ id: 11, locked: true, reason: 'Cần theo dõi', token: 'vet-token' })
+  await trainingLockService.updateTrainingLock({ id: 11, locked: false, reason: 'Đã đánh giá lại', token: 'vet-token' })
+  assert.deepEqual(fetch.mock.calls.map(({ arguments: [url, request] }) => [
+    url, request.method, request.headers.get('authorization'), JSON.parse(request.body),
+  ]), [
+    [baseUrl + '/api/horses/11/training-lock', 'POST', 'Bearer vet-token', { reason: 'Cần theo dõi' }],
+    [baseUrl + '/api/horses/11/training-lock/lift', 'POST', 'Bearer vet-token', { reason: 'Đã đánh giá lại' }],
+  ])
+})
 
 test('a rejected write preserves the backend message and status without retrying', async (t) => {
   const message = 'Ngựa đang khóa huấn luyện.'

@@ -1,5 +1,6 @@
 import { getAdmissionExamQueue } from '../../../../api/admissionService.js'
 import { getTrainingDashboard } from '../../../../api/trainingService.js'
+import stablePortrait from '../../../assets/images/horsemaster-portrait.webp'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { DashboardHeading, DashboardMetrics } from '../../../layouts/DashboardShell.jsx'
@@ -29,9 +30,11 @@ export default function VetDashboard({ token }) {
 
   return (
     <div className="dashboard-overview">
-      <DashboardHeading title="Tổng quan thú y" description="Xem các ca khám nhập chuồng và cảnh báo sức khỏe cần xử lý sau buổi tập."
+      <DashboardHeading title="Tổng quan thú y" description="Theo dõi ca khám nhập chuồng, hồ sơ điều trị và các cảnh báo sức khỏe sau buổi tập." image={stablePortrait} featured
         controls={<div className="dashboard-date"><VetIcon name="calendar" /><div><span>Hôm nay</span><time dateTime={today}>{formatExamDay(today)}</time></div></div>}>
         <a className="vet-button vet-primary" href={medicalPaths.admissions}><VetIcon name="clipboard" />Mở hàng chờ khám</a>
+        <a className="vet-button" href={medicalPaths.health}><VetIcon name="cross" />Khám và điều trị</a>
+        <a className="vet-button" href={`${medicalPaths.training}?view=pending`}>Xem sinh hiệu</a>
       </DashboardHeading>
       <DashboardMetrics label="Tổng hợp công việc thú y" items={[
         { title: 'Hồ sơ cần xử lý', value: queue.data?.totalItems, icon: 'clipboard' },

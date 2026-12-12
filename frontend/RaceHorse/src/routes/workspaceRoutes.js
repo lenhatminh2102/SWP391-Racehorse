@@ -9,6 +9,24 @@ export const medicalPaths = {
   locks: '/medical/training-locks',
 }
 
+export function readMedicalId(value) {
+  return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? value : null
+}
+
+export function getMedicalNotificationPath(link, role) {
+  if (role !== 'VETERINARIAN' || typeof link !== 'string') return null
+  const careId = readMedicalId(/^\/vet\/preventive-care\/([1-9]\d*)$/.exec(link)?.[1])
+  if (careId) return medicalPaths.care + '?careId=' + careId
+
+  const prefix = '/horse-workflow.html?'
+  if (!link.startsWith(prefix)) return null
+  const query = new URLSearchParams(link.slice(prefix.length))
+  const routineDate = query.get('routineDate')
+  const areaId = readMedicalId(query.get('areaId'))
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(routineDate) || !areaId) return null
+  return medicalPaths.health + '?' + new URLSearchParams({ routineDate, areaId })
+}
+
 export const ownerClubHorsesPath = '/owner/club-horses'
 
 const workspacePaths = {

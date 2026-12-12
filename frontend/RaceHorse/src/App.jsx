@@ -18,7 +18,7 @@ import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
 import ManagerTraining from './pages/club-manager/ManagerTraining.jsx'
 import TrainingWorkspace from './features/training/TrainingWorkspace.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
-import { getAdmissionRoute, getLoginDestination, getStaffProfileRole, getTrainingRole, medicalPaths, ownerClubHorsesPath } from './routes/workspaceRoutes.js'
+import { getAdmissionRoute, getLoginDestination, getMedicalPage, getStaffProfileRole, getTrainingRole, medicalPaths, ownerClubHorsesPath, readMedicalId } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
 
 const ownerPages = {
@@ -203,9 +203,11 @@ export default function App() {
       return <Redirect to={`/login?${query}`} />
     }
     if (user.role !== 'VETERINARIAN') return <Redirect to="/" />
-    const page = Object.keys(medicalPaths).find((key) => medicalPaths[key] === path)
-    return ['dashboard', 'admissions', 'training'].includes(page)
-      ? <VetLayout key={page} page={page} user={user} session={session} />
+    const page = getMedicalPage(path)
+    if (page === 'prescriptions') return <Redirect to={medicalPaths.health + window.location.search} />
+    const horseId = readMedicalId(new URLSearchParams(window.location.search).get('horseId'))
+    return page
+      ? <VetLayout key={`${page}-${horseId ?? ''}`} page={page} user={user} session={session} horseId={horseId} />
       : <Redirect to={medicalPaths.dashboard} />
   }
 

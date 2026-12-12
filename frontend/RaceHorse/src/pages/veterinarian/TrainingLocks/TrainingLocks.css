@@ -49,3 +49,14 @@
     width: 100%;
   }
 }
+
+.vet-lock-workspace { display: grid; width: min(100%, 62rem); gap: 1rem; }
+.vet-lock-body { display: grid; min-width: 0; gap: 1rem; padding: clamp(1rem, 2vw, 1.35rem); }
+.vet-lock-body > .vet-field { max-width: 28rem; min-width: 0; }
+.vet-lock-body-feedback { display: grid; justify-items: start; gap: .6rem; min-width: 0; }
+.vet-lock-body-feedback .vet-message { width: 100%; }
+.vet-lock-body-feedback .vet-message ul { margin-block: .15rem .45rem; padding-inline-start: 1.25rem; }
+.vet-lock-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .7rem; margin: 0; }
+.vet-lock-facts > div { min-width: 0; padding: .75rem; border: 1px solid var(--vet-line); border-radius: var(--vet-radius); background: var(--vet-tint); }
+.vet-lock-facts dt { color: var(--vet-muted); font-size: .78rem; }
+.vet-lock-facts dd { margin: .25rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
