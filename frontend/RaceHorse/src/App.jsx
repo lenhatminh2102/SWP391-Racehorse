@@ -38,6 +38,7 @@ const managerPages = {
   '/manager': 'dashboard',
   '/manager/dashboard': 'dashboard',
   '/manager/horses': 'horses',
+  '/manager/stalls': 'stalls',
   '/manager/staff': 'staff',
   '/manager/vet-shifts': 'vet-shifts',
   '/manager/inventory': 'inventory',

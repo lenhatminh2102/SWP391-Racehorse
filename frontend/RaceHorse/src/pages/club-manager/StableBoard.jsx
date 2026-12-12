@@ -1,0 +1,282 @@
+import { useEffect, useRef, useState } from 'react'
+import { horseHealthStatuses } from '../../../api/horseService.js'
+import { assignHorseToStall, listCheckedAdmissions, listManagedStalls, listStableAreas, listStallAssignments, updateStallStatus } from '../../../api/managerService.js'
+import { listAllClubTrainingHorses } from '../../../api/trainingService.js'
+import { useApiQuery } from '../../hooks/useApiQuery.js'
+import { QueryFeedback } from './ManagerPanels.jsx'
+import StableAdmission from './StableAdmission.jsx'
+import { stallChoices } from './stallRules.js'
+import './StableBoard.css'
+
+const statuses = {
+  AVAILABLE: 'Trống',
+  RESERVED: 'Đã giữ chỗ',
+  OCCUPIED: 'Có ngựa',
+  MAINTENANCE: 'Bảo trì',
+  CLOSED: 'Đóng',
+  UNAVAILABLE: 'Chưa thể xếp',
+}
+
+const formatDateTime = new Intl.DateTimeFormat('vi-VN', {
+  dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
+})
+
+function dateTime(value) {
+  const time = new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : value + '+07:00')
+  return Number.isFinite(time.getTime()) ? formatDateTime.format(time) : '—'
+}
+
+function AssignmentHistory({ token, horseId }) {
+  const history = useApiQuery(listStallAssignments, token, { id: horseId })
+  return (
+    <section className="stable-history" aria-labelledby="stable-history-title">
+      <h3 id="stable-history-title">Lịch sử xếp ô</h3>
+      <QueryFeedback query={history} loadingLabel="Đang tải lịch sử…" />
+      {history.data?.length === 0 && <p>Chưa có lần xếp ô được ghi nhận.</p>}
+      {history.data?.length > 0 && <ol>
+        {history.data.map((entry) => (
+          <li key={entry.id}>
+            <strong>{entry.stallCode ?? 'Ô chuồng'}</strong>
+            <span>{dateTime(entry.movedInAt)} → {entry.movedOutAt ? dateTime(entry.movedOutAt) : 'Hiện tại'}</span>
+            {entry.reason && <p>{entry.reason}</p>}
+          </li>
+        ))}
+      </ol>}
+    </section>
+  )
+}
+
+function PlacementForm({ token, stall, available, ready, onSaved, onBusy, onConflict }) {
+  const moving = Boolean(stall.horse)
+  const horses = useApiQuery(listAllClubTrainingHorses, token, { enabled: !moving })
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const submitting = useRef(false)
+  const activeHorses = horses.data?.filter((horse) => horse.lifeStatus === 'ACTIVE') ?? []
+  const canSubmit = moving ? available.length > 0 : activeHorses.length > 0
+
+  async function submit(event) {
+    event.preventDefault()
+    if (submitting.current || !ready) return
+    const form = new FormData(event.currentTarget)
+    const horse = moving ? stall.horse : activeHorses.find((item) => String(item.id) === form.get('horseId'))
+    const target = moving ? available.find((item) => String(item.id) === form.get('stallId')) : stall
+    const reason = form.get('reason').trim()
+    if (!horse || !target || !available.includes(target) || !reason) {
+      setError('Chọn ngựa, ô đích còn trống và nhập lý do.')
+      return
+    }
+
+    submitting.current = true
+    setSaving(true)
+    onBusy(true)
+    setError('')
+    try {
+      await assignHorseToStall({ token, id: horse.id, stallId: target.id, reason })
+      onSaved(target, horse)
+    } catch (requestError) {
+      if (requestError.status === 409) onConflict(requestError.message)
+      else setError(requestError.message)
+    } finally {
+      submitting.current = false
+      setSaving(false)
+      onBusy(false)
+    }
+  }
+
+  return (
+    <form className="stable-placement" onSubmit={submit}>
+      <fieldset disabled={saving || !ready || !canSubmit}>
+        <legend>{moving ? 'Chuyển ô' : 'Xếp ngựa vào ô'}</legend>
+        {moving ? <label>Ô đích
+          <select name="stallId" required defaultValue="">
+            <option value="" disabled>Chọn ô trống</option>
+            {available.map((target) => (
+              <option key={target.id} value={target.id}>{target.area.name} / {target.code}{target.area.quarantine ? ' (cách ly)' : ''}</option>
+            ))}
+          </select>
+        </label> : <label>Ngựa đang ở CLB
+          <select name="horseId" required defaultValue="">
+            <option value="" disabled>Chọn ngựa</option>
+            {activeHorses.map((horse) => (
+              <option key={horse.id} value={horse.id}>{horse.name} ({horse.code}){horse.stallCode ? ` / Ô ${horse.stallCode}` : ' / Chưa xếp ô'}</option>
+            ))}
+          </select>
+        </label>}
+        <label>Lý do<textarea name="reason" maxLength={200} rows={2} required /></label>
+        <button className="mgr-primary-button" type="submit">{saving ? 'Đang lưu…' : moving ? 'Xác nhận chuyển ô' : 'Xác nhận xếp ô'}</button>
+      </fieldset>
+      {!moving && <QueryFeedback query={horses} loadingLabel="Đang tải ngựa đã nhập CLB…" />}
+      {moving && available.length === 0 && <p role="status">Hiện chưa có ô đích còn trống.</p>}
+      {!moving && horses.data && !activeHorses.length && <p role="status">CLB chưa có ngựa đủ điều kiện xếp ô.</p>}
+      {error && <p className="stable-error" role="alert">{error}</p>}
+    </form>
+  )
+}
+
+export default function StableBoard({ token }) {
+  const board = useApiQuery(listManagedStalls, token, { keepPreviousData: true })
+  const admissions = useApiQuery(listCheckedAdmissions, token)
+  const areas = useApiQuery(listStableAreas, token)
+  const [areaId, setAreaId] = useState('')
+  const [status, setStatus] = useState('')
+  const [search, setSearch] = useState('')
+  const [selectedId, setSelectedId] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [placementError, setPlacementError] = useState('')
+  const detailHeading = useRef(null)
+  const stalls = board.data ?? []
+  const available = stallChoices(stalls)
+  const disabled = busy || board.loading || Boolean(board.error)
+  const selected = stalls.find((stall) => stall.id === selectedId)
+  const visibleAreas = areas.data?.filter((area) => !area.medicineStore) ?? []
+  const filters = Object.entries(statuses).filter(([value]) =>
+    value !== 'UNAVAILABLE' || status === value || stalls.some((stall) => stall.status === value))
+  const areaStalls = stalls.filter((stall) => !areaId || String(stall.area.id) === areaId)
+  const term = search.trim().toLocaleLowerCase('vi')
+  const visible = areaStalls.filter((stall) => (!status || stall.status === status)
+    && [stall.code, stall.horse?.name, stall.horse?.code].some((value) => value?.toLocaleLowerCase('vi').includes(term)))
+  const groups = visible.reduce((byArea, stall) => {
+    const group = byArea.get(stall.area.id)
+    if (group) group.stalls.push(stall)
+    else byArea.set(stall.area.id, { area: stall.area, stalls: [stall] })
+    return byArea
+  }, new Map())
+
+  useEffect(() => {
+    if (selectedId != null) detailHeading.current?.focus()
+  }, [selectedId])
+
+  function refresh() {
+    setPlacementError('')
+    setNotice('')
+    board.reload()
+    admissions.reload()
+    areas.reload()
+  }
+
+  async function changeStatus(event) {
+    event.preventDefault()
+    const status = new FormData(event.currentTarget).get('status')
+    if (disabled || !status || status === selected.status) return
+    setBusy(true)
+    try {
+      await updateStallStatus({ token, id: selected.id, status })
+      setPlacementError('')
+      setNotice(`Ô ${selected.code} đã chuyển sang trạng thái “${statuses[status]}”.`)
+      setStatus('')
+      board.reload()
+    } catch (error) {
+      handleConflict(error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function handleSaved(target, horse, warnings = []) {
+    setPlacementError('')
+    setNotice([`Đã xếp ${horse.name} vào ô ${target.code}.`, ...warnings].join(' '))
+    admissions.reload()
+    setAreaId(String(target.area.id))
+    setStatus('')
+    setSearch('')
+    setSelectedId(target.id)
+    board.reload()
+  }
+
+  function handleConflict(message) {
+    setNotice('')
+    setPlacementError(message)
+    admissions.reload()
+    board.reload()
+  }
+
+  return (
+    <div className="stable-board">
+      <header className="mgr-page-heading">
+        <div><h1>Chuồng trại</h1><p>Tiếp nhận ngựa đã khám, chuyển ô và theo dõi tình trạng chuồng.</p></div>
+        <button className="mgr-secondary-button" type="button" disabled={busy || board.loading || admissions.loading} onClick={refresh}>Làm mới</button>
+      </header>
+      <StableAdmission token={token} admissions={admissions} stalls={stalls} disabled={disabled}
+        onBusy={setBusy} onSaved={handleSaved} onConflict={handleConflict} />
+      {notice && <p className="stable-notice" role="status">{notice}</p>}
+      {placementError && <p className="stable-error" role="alert">{placementError}</p>}
+      <div className="stable-filters">
+        <label>Khu chuồng<select value={areaId} onChange={(event) => setAreaId(event.target.value)}>
+          <option value="">Tất cả khu</option>
+          {visibleAreas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+        </select></label>
+        <label>Tìm ô hoặc ngựa<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Mã ô, mã ngựa hoặc tên ngựa" /></label>
+      </div>
+      <QueryFeedback query={areas} loadingLabel="Đang tải các khu chuồng…" />
+      <QueryFeedback query={board} loadingLabel="Đang tải ô chuồng…" />
+      {board.data && <div className="stable-counts" role="group" aria-label="Lọc theo trạng thái ô">
+        {[['', 'Tất cả ô'], ...filters].map(([value, label]) => (
+          <button key={value} type="button" data-status={value} aria-pressed={status === value} onClick={() => setStatus(value)}>
+            <strong>{value ? areaStalls.filter((stall) => stall.status === value).length : areaStalls.length}</strong>
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>}
+      <div className="stable-layout">
+        <div className="stable-groups">
+          {board.data && groups.size === 0 && <p className="mgr-empty">Không có ô chuồng phù hợp với bộ lọc.</p>}
+          {[...groups.values()].map(({ area, stalls: groupStalls }) => (
+            <section className="stable-area" key={area.id} aria-labelledby={`stable-area-${area.id}`}>
+              <div className="stable-area-title">
+                <h2 id={`stable-area-${area.id}`}>{area.name}</h2>
+                <span>{groupStalls.length} ô{area.quarantine ? ' · Cách ly' : ''}</span>
+              </div>
+              <ul className="stable-stalls">
+                {groupStalls.map((stall) => (
+                  <li key={stall.id}>
+                    <button className="stable-stall" type="button" data-status={stall.status}
+                      aria-pressed={selectedId === stall.id} aria-controls="stable-inspector" disabled={disabled}
+                      onClick={() => { setPlacementError(''); setSelectedId(stall.id) }}>
+                      <strong>{stall.code}</strong>
+                      <span>{statuses[stall.status] ?? stall.status}</span>
+                      {stall.horse && <small>{stall.horse.name}</small>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <aside className="stable-inspector" id="stable-inspector" aria-labelledby="stable-inspector-title">
+          <header>
+            <h2 id="stable-inspector-title" tabIndex={-1} ref={detailHeading}>{selected?.code ?? 'Chi tiết ô chuồng'}</h2>
+            <p>{selected ? `${selected.area.name} · ${statuses[selected.status] ?? selected.status}` : 'Chọn một ô để xem thông tin và thao tác.'}</p>
+          </header>
+          {selected && <>
+            <dl className="stable-facts">
+              <div><dt>Người chăm sóc</dt><dd>{selected.groomName || 'Chưa phân công'}</dd></div>
+              <div><dt>Ngựa đang ở</dt><dd>{selected.horse ? <a className="mgr-link" href={`/manager/horses?horseId=${selected.horse.id}`}>{selected.horse.name}</a> : '—'}</dd></div>
+              {selected.horse?.healthStatus && <div><dt>Sức khỏe</dt><dd>{horseHealthStatuses[selected.horse.healthStatus] ?? selected.horse.healthStatus}</dd></div>}
+            </dl>
+            {(selected.horse || available.includes(selected)) && <PlacementForm key={`${selected.id}-${selected.horse?.id ?? 'empty'}`} token={token}
+              stall={selected} available={available} ready={!disabled}
+              onBusy={setBusy} onSaved={handleSaved} onConflict={handleConflict} />}
+            {!selected.horse && ['AVAILABLE', 'MAINTENANCE', 'CLOSED'].includes(selected.status) &&
+              <form key={`status-${selected.id}-${selected.status}`} className="stable-placement" onSubmit={changeStatus}>
+                <fieldset disabled={disabled}>
+                  <legend>Tình trạng ô</legend>
+                  <label>Chuyển trạng thái
+                    <select name="status" defaultValue="" required>
+                      <option value="" disabled>Chọn trạng thái mới</option>
+                      {['AVAILABLE', 'MAINTENANCE', 'CLOSED'].filter((value) => value !== selected.status).map((value) =>
+                        <option key={value} value={value}>{value === 'MAINTENANCE' ? 'Hư hỏng · Bảo trì' : statuses[value]}</option>)}
+                    </select>
+                  </label>
+                  <button type="submit" className="mgr-secondary-button">Cập nhật trạng thái</button>
+                </fieldset>
+              </form>}
+            {selected.status === 'RESERVED' && <a className="mgr-link" href="/manager/horses">Mở danh sách hồ sơ nhập chuồng</a>}
+            {selected.horse && <AssignmentHistory key={selected.horse.id} token={token} horseId={selected.horse.id} />}
+          </>}
+        </aside>
+      </div>
+    </div>
+  )
+}
