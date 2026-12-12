@@ -1,24 +1,39 @@
+import { useId, useState } from 'react'
 import horseMasterLogo from '../assets/images/horsemaster-logo.svg'
 import { VetIcon } from '../components/ui/VetControls.jsx'
 import './DashboardShell.css'
 
+function Brand({ home, mobile = false }) {
+  return (
+    <a className={`dashboard-brand${mobile ? ' dashboard-brand-mobile' : ''}`} href={home} aria-label="HorseMaster, tổng quan">
+      <img src={horseMasterLogo} alt="" width="36" height="36" />
+      <span translate="no">HorseMaster</span>
+    </a>
+  )
+}
+
 export default function DashboardShell({ className, role, home, navigation, page, actions, mainId, children }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const navigationId = useId()
   const current = navigation.flatMap((item) => [item, ...(item.children ?? [])]).find((item) => item.key === page)
+
+  function selectLink(event, handler) {
+    handler?.(event)
+    if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setMenuOpen(false)
+  }
 
   return (
     <div className={`dashboard-shell ${className}`}>
       <a className="dashboard-skip" href={`#${mainId}`}>Đến nội dung chính</a>
-      <div className="dashboard-sidebar">
+      <aside className="dashboard-sidebar" data-open={menuOpen}>
         <div className="dashboard-sidebar-inner">
-          <a className="dashboard-brand" href={home} aria-label="HorseMaster, tổng quan">
-            <img src={horseMasterLogo} alt="" width="36" height="36" />
-            <span translate="no">HorseMaster</span>
-          </a>
-          <nav className="dashboard-navigation" aria-label={`Điều hướng ${role.toLowerCase()}`}>
+          <Brand home={home} />
+          <nav id={navigationId} className="dashboard-navigation" aria-label={`Điều hướng ${role.toLowerCase()}`}>
             {navigation.map(({ key, label, href, icon, onClick, children: subItems }) => {
               const activeChild = subItems?.some((item) => item.key === page)
               const expanded = subItems && (key === page || activeChild)
-              const link = <a key={key} href={href} onClick={onClick} aria-current={key === page ? 'page' : undefined} data-active-child={activeChild || undefined}>
+              const link = <a key={key} href={href} onClick={(event) => selectLink(event, onClick)}
+                aria-current={key === page ? 'page' : undefined} data-active-child={activeChild || undefined}>
                 <VetIcon name={icon} /><span>{label}</span>
                 {subItems && <span className="dashboard-nav-chevron"><VetIcon name={expanded ? 'chevronDown' : 'chevronRight'} /></span>}
               </a>
@@ -26,7 +41,8 @@ export default function DashboardShell({ className, role, home, navigation, page
                 {link}
                 {expanded && <div className="dashboard-nav-children" role="group" aria-label={label}>
                   {subItems.map((item) => (
-                    <a key={item.key} href={item.href} aria-current={item.key === page ? 'page' : undefined}>
+                    <a key={item.key} href={item.href} aria-current={item.key === page ? 'page' : undefined}
+                      onClick={(event) => selectLink(event, item.onClick)}>
                       <VetIcon name={item.icon} /><span>{item.label}</span>
                     </a>
                   ))}
@@ -35,8 +51,15 @@ export default function DashboardShell({ className, role, home, navigation, page
             })}
           </nav>
         </div>
-      </div>
+      </aside>
       <header className="dashboard-topbar">
+        <div className="dashboard-mobile-brand">
+          <button className="dashboard-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls={navigationId}
+            aria-label={menuOpen ? 'Đóng điều hướng' : 'Mở điều hướng'} onClick={() => setMenuOpen((open) => !open)}>
+            <span aria-hidden="true" />
+          </button>
+          <Brand home={home} mobile />
+        </div>
         <div className="dashboard-topbar-path"><span>{role}</span>{current && <><VetIcon name="chevronRight" /><strong>{current.label}</strong></>}</div>
         {actions}
       </header>
@@ -45,9 +68,9 @@ export default function DashboardShell({ className, role, home, navigation, page
   )
 }
 
-export function DashboardHeading({ title, description, children, controls, image }) {
+export function DashboardHeading({ title, description, children, controls, image, featured = false }) {
   return (
-    <header className={`dashboard-heading${image ? ' dashboard-heading-with-photo' : ''}`}>
+    <header className={`dashboard-heading${image ? ' dashboard-heading-with-photo' : ''}`} data-featured={featured || undefined}>
       <div className="dashboard-heading-copy">
         <h1>{title}</h1>
         {description && <p>{description}</p>}

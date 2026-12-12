@@ -2,8 +2,7 @@ import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
 import { login, logout, registerOwner, requestAuthCode } from '../../../api/authService.js'
 import { changePassword } from '../../../api/accountSessionService.js'
-import loginHorsePhoto from '../../assets/images/login-horse-profile.webp'
-import registerHorsePhoto from '../../assets/images/register-white-horse.jpg'
+import authHorsePhoto from '../../assets/images/horsemaster-portrait.webp'
 import { getLoginDestination } from '../../routes/workspaceRoutes.js'
 import './AuthPage.css'
 
@@ -144,40 +143,26 @@ export default function AuthPage({ mode }) {
 
   return (
     <main className="auth-page">
-      <section className="auth-story" aria-label="Giới thiệu HorseMaster">
-        <img
-          className={isRegister ? 'auth-story-image auth-story-image-register' : 'auth-story-image auth-story-image-login'}
-          src={isRegister ? registerHorsePhoto : loginHorsePhoto}
-          alt={isRegister ? 'Ngựa trắng đang chạy giữa nền cây xanh' : 'Ngựa nâu nhìn qua hàng rào ở trang trại Donamire'}
-        />
-        <div className="auth-story-shade" />
+      <aside className="auth-story" aria-label="HorseMaster">
+        <img className="auth-story-image" src={authHorsePhoto} alt="Chân dung ngựa đua" fetchPriority="high" />
         <div className="auth-story-content">
           <BrandMark />
-          <div className="auth-story-copy">
-            <span className="auth-eyebrow">CHĂM SÓC TỪNG BƯỚC CHẠY</span>
-            <h1>Hành trình của<br />những chiến mã<br />bắt đầu từ sự tận tâm.</h1>
-            <p>Hồ sơ, huấn luyện và sức khỏe — cùng đồng hành trên một nền tảng.</p>
-          </div>
-          <div className="auth-story-bottom">
-            <span className="auth-story-line" />
-            <span>Quản lý và huấn luyện ngựa đua</span>
-          </div>
+          <p className="auth-story-copy">Công việc{' '}<br /><em>của câu lạc bộ.</em></p>
         </div>
-      </section>
+      </aside>
 
       <section className="auth-panel" aria-labelledby="auth-title">
         <div className="auth-panel-inner">
           <div className="auth-mobile-brand"><BrandMark /></div>
-          {!isChangePassword && <a className="auth-back-home auth-back-home-top" href="/">← Trở về trang chủ</a>}
-          <div className="auth-heading">
-            {!isChangePassword && <span className="auth-eyebrow auth-eyebrow-dark">{isRegister ? 'THAM GIA CÙNG HORSEMASTER' : 'CHÀO MỪNG TRỞ LẠI'}</span>}
-            <h2 id="auth-title">{title}</h2>
+          {!isChangePassword && <a className="auth-back-home auth-back-home-top" href="/"><span aria-hidden="true">←</span> Trang chủ</a>}
+          <div className="auth-heading" data-enter>
+            <h1 id="auth-title">{title}</h1>
             <p>
-              {isVerify ? 'Nhập mã 6 chữ số đã gửi tới email đăng ký.'
+              {isVerify ? 'Nhập mã 6 chữ số trong thư gửi đến địa chỉ đăng ký.'
                 : isForgot ? 'Dùng mã qua email để đặt mật khẩu mới.'
                   : isChangePassword ? 'Đặt mật khẩu mới để tiếp tục sử dụng tài khoản.'
-                : isRegister ? 'Đăng ký tài khoản chủ ngựa để nộp và theo dõi hồ sơ.'
-                  : 'Đăng nhập để tiếp tục quản lý và theo dõi hành trình của những chiến mã.'}
+                    : isRegister ? 'Tạo tài khoản chủ ngựa để nộp hồ sơ nhập chuồng và theo dõi ngựa của bạn.'
+                      : 'Đăng nhập vào không gian làm việc HorseMaster.'}
             </p>
           </div>
 
@@ -185,20 +170,20 @@ export default function AuthPage({ mode }) {
             <form className="auth-form" onSubmit={handleCode} aria-busy={isSubmitting}>
               {codeStep !== 3 && <>
                 <label className="auth-field"><span>Địa chỉ email</span><input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} readOnly={isForgot && codeStep > 0} required /></label>
-                {(isVerify || codeStep === 1) && <label className="auth-field"><span>Mã 6 chữ số</span><input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required /></label>}
+                {(isVerify || codeStep === 1) && <label className="auth-field"><span>Mã 6 chữ số</span><input className="auth-code-input" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required /></label>}
                 {isForgot && codeStep === 2 && <>
                   <label className="auth-field"><span>Mật khẩu mới</span><input name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /></label>
                   <label className="auth-field"><span>Nhập lại mật khẩu</span><input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={72} required /></label>
                 </>}
                 <button className="auth-submit" type="submit" disabled={isSubmitting}>{isVerify ? 'Xác minh email' : ['Gửi mã', 'Kiểm tra mã', 'Lưu mật khẩu mới'][codeStep]}</button>
-                {isVerify && <button type="submit" name="intent" value="resend" formNoValidate className="auth-back-home" disabled={isSubmitting}>Gửi lại mã</button>}
-                {isForgot && codeStep > 0 && <button type="button" className="auth-back-home" disabled={isSubmitting} onClick={() => { setCodeStep(0); setAuthCode(''); setError(''); setMessage('') }}>Nhập lại email hoặc gửi mã mới</button>}
+                {isVerify && <button type="submit" name="intent" value="resend" formNoValidate className="auth-form-link" disabled={isSubmitting}>Gửi lại mã</button>}
+                {isForgot && codeStep > 0 && <button type="button" className="auth-form-link" disabled={isSubmitting} onClick={() => { setCodeStep(0); setAuthCode(''); setError(''); setMessage('') }}>Nhập lại email hoặc gửi mã mới</button>}
               </>}
               {error && <p className="auth-feedback auth-feedback-error" role="alert">{error}</p>}
-              {message && <p role="status">{message}</p>}
+              {message && <p className="auth-feedback auth-feedback-status" role="status">{message}</p>}
               <p className="auth-switch"><a href="/login">Quay lại đăng nhập</a></p>
             </form>
-          ) : <form className="auth-form" onSubmit={handleSubmit} aria-busy={isSubmitting}>
+          ) : <form className={isRegister ? 'auth-form auth-form-register' : 'auth-form'} onSubmit={handleSubmit} aria-busy={isSubmitting}>
             {isRegister && (
               <label className="auth-field">
                 <span>Họ và tên</span>
@@ -270,10 +255,10 @@ export default function AuthPage({ mode }) {
           </form>}
 
           {isChangePassword && (
-            <p className="auth-switch"><button className="auth-back-home" type="button" disabled={isSubmitting} onClick={signOut}>Đăng xuất</button></p>
+            <p className="auth-switch"><button className="auth-form-link" type="button" disabled={isSubmitting} onClick={signOut}>Đăng xuất</button></p>
           )}
           {!isRegister && !isChangePassword && !isVerify && !isForgot && (
-            <p className="auth-switch"><a href="/forgot-password">Quên mật khẩu?</a> · <a href="/verify-email">Xác minh email</a></p>
+            <nav className="auth-help-links" aria-label="Hỗ trợ tài khoản"><a href="/forgot-password">Quên mật khẩu?</a><a href="/verify-email">Xác minh email</a></nav>
           )}
           {!isChangePassword && !isVerify && !isForgot && (
             <p className="auth-switch">
@@ -282,14 +267,7 @@ export default function AuthPage({ mode }) {
             </p>
           )}
         </div>
-        <footer className="auth-copyright">
-          © {new Date().getFullYear()} HorseMaster. Bảo lưu mọi quyền.
-          <p>
-            <a href="https://www.flickr.com/photos/50965924@N00/4914170407/">A Handsome Profile — David Paul Ohmer</a>
-            {' · '}
-            <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>
-          </p>
-        </footer>
+        <footer className="auth-copyright">© {new Date().getFullYear()} HorseMaster</footer>
       </section>
     </main>
   )

@@ -1,66 +1,111 @@
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
+import stablePhoto from '../../assets/images/horsemaster-stable.webp'
 import { useEffect, useState } from 'react'
 import { logout as logoutUser } from '../../../api/authService.js'
-// Photo by Tom Fisk: https://www.pexels.com/photo/13106979/
-import groomPhoto from '../../assets/images/home-horse-groom.jpg'
 import { getWorkspacePath } from '../../routes/workspaceRoutes.js'
 import './Home.css'
 
 const sections = [
   { id: 'gioi-thieu', label: 'Giới thiệu' },
   { id: 'tinh-nang', label: 'Tính năng' },
-  { id: 'loi-ich', label: 'Lợi ích' },
+  { id: 'loi-ich', label: 'Vai trò' },
 ]
 
-const features = [
+const previewViews = [
   {
-    title: 'Nắm rõ hồ sơ từng ngựa',
-    description: 'Tra cứu thông tin lý lịch, dòng dõi và lịch sử theo dõi của từng ngựa.',
+    id: 'admissions',
+    nav: 'Nhập chuồng',
+    title: 'Hồ sơ nhập chuồng',
+    detail: 'Theo dõi từ lúc nộp giấy tờ đến khi ngựa vào câu lạc bộ.',
+    columns: ['Bước xử lý', 'Trạng thái'],
+    rows: [
+      ['Giấy tờ đăng ký', 'Đã nộp', 'ready'],
+      ['Khám nhập chuồng', 'Đã hẹn ngày đến', 'pending'],
+      ['Xếp ô chuồng', 'Chờ xử lý', 'neutral'],
+    ],
   },
   {
-    title: 'Chủ động kế hoạch huấn luyện',
-    description: 'Sắp xếp lịch tập, theo dõi giáo án và ghi nhận kết quả qua từng giai đoạn.',
+    id: 'training',
+    nav: 'Huấn luyện',
+    title: 'Lịch buổi tập',
+    detail: 'Xem giáo án đang áp dụng, lịch tập và kết quả từng buổi.',
+    columns: ['Buổi tập', 'Trạng thái'],
+    rows: [
+      ['Tập sức bền', 'Đã hoàn thành', 'ready'],
+      ['Tập tốc độ', 'Đã lên lịch', 'pending'],
+      ['Chạy thử', 'Tạm chặn', 'neutral'],
+    ],
   },
   {
-    title: 'Theo sát sức khỏe và phục hồi',
-    description: 'Theo dõi kết quả thăm khám, thông tin chấn thương và quá trình phục hồi.',
-  },
-  {
-    title: 'Kết nối đội ngũ chăm sóc',
-    description: 'Giúp các thành viên tiếp cận thông tin phù hợp với trách nhiệm để phối hợp rõ ràng hơn.',
+    id: 'health',
+    nav: 'Sức khỏe',
+    title: 'Theo dõi sức khỏe',
+    detail: 'Xem lịch sử khám, cân nặng và tình trạng huấn luyện của ngựa.',
+    columns: ['Thông tin', 'Kết quả'],
+    rows: [
+      ['Tình trạng sức khỏe', 'Cần theo dõi', 'pending'],
+      ['Hồ sơ khám', 'Đã cập nhật', 'ready'],
+      ['Huấn luyện', 'Đang khóa', 'neutral'],
+    ],
   },
 ]
 
-const benefits = [
-  {
-    title: 'Bớt tìm kiếm, dễ nắm bắt',
-    description: 'Thuận tiện tra cứu hồ sơ và lịch sử của ngựa mà không phải đối chiếu thông tin từ nhiều nguồn.',
-  },
-  {
-    title: 'Hạn chế bỏ sót khi bàn giao',
-    description: 'Giúp các thành viên nắm được những cập nhật cần thiết để tiếp nối công việc.',
-  },
-  {
-    title: 'Có cơ sở cho kế hoạch tiếp theo',
-    description: 'Dễ dàng xem lại kết quả huấn luyện và thông tin sức khỏe trước khi điều chỉnh kế hoạch.',
-  },
+const roles = [
+  { role: 'Chủ ngựa', detail: 'Nộp hồ sơ nhập chuồng và theo dõi ngựa của mình.' },
+  { role: 'Quản lý câu lạc bộ', detail: 'Tiếp nhận hồ sơ, bố trí chuồng và quản lý nhân sự.' },
+  { role: 'Bác sĩ thú y', detail: 'Khám nhập chuồng và ghi sinh hiệu sau buổi tập.' },
+  { role: 'Huấn luyện viên trưởng', detail: 'Lập giáo án, xếp lịch và đánh giá kết quả tập luyện.' },
 ]
 
-function scrollToSection(id) {
-  const section = document.getElementById(id)
-  section?.focus({ preventScroll: true })
-  section?.scrollIntoView({ block: 'start' })
+function HomeArrow({ diagonal = false }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      {diagonal ? <path d="M5 15 15 5M7 5h8v8" /> : <path d="M3.5 10h12.75M11 4.75 16.25 10 11 15.25" />}
+    </svg>
+  )
 }
 
 function HomeNavigation({ label, className }) {
   return (
     <nav aria-label={label} className={className}>
       {sections.map(({ id, label: sectionLabel }) => (
-        <button key={id} type="button" onClick={() => scrollToSection(id)}>
-          {sectionLabel}
-        </button>
+        <a key={id} href={`#${id}`}>{sectionLabel}</a>
       ))}
     </nav>
+  )
+}
+
+function ProductPreview() {
+  const [viewId, setViewId] = useState(previewViews[0].id)
+  const view = previewViews.find(({ id }) => id === viewId)
+
+  return (
+    <div className="home-preview" role="group" aria-label="Bản xem trước giao diện HorseMaster">
+      <div className="home-preview-bar">
+        <img src={horseMasterLogo} alt="" width="26" height="26" />
+        <strong>HorseMaster</strong>
+        <span>Xem trước</span>
+      </div>
+      <div className="home-preview-layout">
+        <div className="home-preview-nav" role="group" aria-label="Chọn nội dung xem trước">
+          {previewViews.map(({ id, nav }) => (
+            <button key={id} type="button" aria-pressed={id === viewId} onClick={() => setViewId(id)}>{nav}</button>
+          ))}
+        </div>
+        <div className="home-preview-content" key={view.id} aria-live="polite">
+          <h3>{view.title}</h3>
+          <p>{view.detail}</p>
+          <table>
+            <thead><tr>{view.columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+            <tbody>
+              {view.rows.map(([name, status, tone]) => (
+                <tr key={name}><th scope="row">{name}</th><td><span data-tone={tone}>{status}</span></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -72,13 +117,11 @@ export default function Home({ user = null }) {
   useEffect(() => {
     const { hash, pathname, search } = window.location
     const query = new URLSearchParams(search)
-    const cleanSearch = query.get('login') === 'success' ? '' : search
     const sectionId = hash.slice(1)
-    if (sectionId && document.getElementById(sectionId)) {
-      scrollToSection(sectionId)
-    }
-    if (cleanSearch !== search) {
-      window.history.replaceState(window.history.state, '', pathname + cleanSearch + hash)
+    if (sectionId) document.getElementById(sectionId)?.scrollIntoView({ block: 'start' })
+    if (query.get('login') === 'success') {
+      query.delete('login')
+      window.history.replaceState(window.history.state, '', pathname + (query.size ? `?${query}` : '') + hash)
     }
   }, [])
 
@@ -92,126 +135,82 @@ export default function Home({ user = null }) {
   }
 
   return (
-    <div className="home" id="trang-chu" tabIndex={-1}>
-      <button className="home-skip" type="button" onClick={() => scrollToSection('noi-dung')}>
-        Đến nội dung chính
-      </button>
-
+    <div className="home" id="trang-chu">
+      <a className="home-skip" href="#noi-dung">Đến nội dung chính</a>
       <header className="home-header">
         <div className="home-shell home-header-inner">
-          <button
-            className="home-wordmark"
-            type="button"
-            aria-label="HorseMaster, về đầu trang"
-            onClick={() => scrollToSection('trang-chu')}
-          >
-            <img className="home-brand-mark" src={horseMasterLogo} alt="" />
+          <a className="home-wordmark" href="/" aria-label="HorseMaster, về trang chủ">
+            <img src={horseMasterLogo} alt="" width="40" height="40" />
             <span>HorseMaster</span>
-          </button>
+          </a>
           <HomeNavigation label="Điều hướng chính" className="home-nav" />
           {user ? (
             <div className="home-account">
-              {workspacePath && (
-                <a className="home-login-button" href={workspacePath}>Khu vực của tôi</a>
-              )}
-              <span className="home-greeting">Xin chào, {user.fullName}!</span>
-              <button className="home-logout-button" type="button" onClick={handleLogout} disabled={isLoggingOut}>
+              {workspacePath && <a className="home-header-action" href={workspacePath}>Khu vực của tôi</a>}
+              <button className="home-logout" type="button" onClick={handleLogout} disabled={isLoggingOut}>
                 {isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
               </button>
             </div>
-          ) : (
-            <a className="home-login-button" href="/login">Đăng nhập</a>
-          )}
+          ) : <a className="home-header-action" href="/login">Đăng nhập <HomeArrow diagonal /></a>}
         </div>
       </header>
 
-      {user && loginNotice && (
-        <div className="home-shell home-login-notice" role="status">
-          Đăng nhập thành công.
-        </div>
-      )}
+      {user && loginNotice && <div className="home-shell home-login-notice" role="status">Đăng nhập thành công.</div>}
 
       <main id="noi-dung" tabIndex={-1}>
-        <section className="home-shell home-hero" aria-labelledby="home-title">
-          <figure className="home-hero-photo" data-slot="racehorse-photo">
-            <img
-              src={groomPhoto}
-              alt="Hai người tắm cho ngựa nâu tại chuồng"
-              width={1800}
-              height={1200}
-              fetchPriority="high"
-            />
-          </figure>
-          <div className="home-hero-copy">
-            <p className="home-hero-label">Nền tảng quản lý ngựa đua</p>
-            <h1 id="home-title">
-              <span>Quản lý toàn diện.</span>{' '}
-              <span>Vững bước trên đường đua.</span>
-            </h1>
-            <p className="home-hero-description">
-              Quản lý hồ sơ, tổ chức huấn luyện và theo dõi sức khỏe ngựa đua trên một nền tảng — giúp đội ngũ phối hợp chủ động mỗi ngày.
-            </p>
-            <a className="home-action" href={workspacePath || '/login'}>
-              {workspacePath ? 'Mở khu vực của tôi' : 'Đăng nhập HorseMaster'}
-            </a>
-          </div>
-        </section>
-
-        <section id="gioi-thieu" className="home-shell home-intro" aria-labelledby="intro-title" tabIndex={-1}>
-          <h2 id="intro-title">Nắm bắt từng ngựa. Kết nối cả đội&nbsp;ngũ.</h2>
-          <p>
-            Khi hồ sơ ngựa, lịch tập và kết quả thăm khám nằm ở nhiều nơi, việc tra cứu và bàn giao dễ mất thời gian.
-            HorseMaster tập trung những thông tin quan trọng để đội ngũ thuận tiện theo dõi và phối hợp trong công việc hằng ngày.
-          </p>
-        </section>
-
-        <section id="tinh-nang" className="home-features" aria-labelledby="features-title" tabIndex={-1}>
-          <div id="nghiep-vu" className="home-shell home-feature-layout">
-            <div className="home-feature-intro">
-              <h2 id="features-title">Mọi thông tin quan trọng trong một hệ thống.</h2>
-              <p>Các tính năng HorseMaster được thiết kế để hỗ trợ đội ngũ mỗi ngày.</p>
+        <section id="gioi-thieu" className="home-hero" aria-labelledby="home-title" data-enter>
+          <div className="home-shell home-hero-inner">
+            <div className="home-hero-copy">
+              <p className="home-kicker">Dành cho câu lạc bộ ngựa đua</p>
+              <h1 id="home-title">Quản lý{' '}<br /><em>ngựa đua.</em></h1>
+              <p className="home-hero-description">
+                Từ hồ sơ nhập chuồng đến lịch tập và sức khỏe. HorseMaster giúp cả đội theo sát từng ngựa mỗi ngày.
+              </p>
+              <div className="home-hero-actions">
+                <a className="home-action home-action-primary" href={workspacePath || '/login'}>
+                  {workspacePath ? 'Mở khu vực của tôi' : 'Đăng nhập'} <HomeArrow diagonal />
+                </a>
+                {!user && <a className="home-action home-action-secondary" href="/register">Đăng ký chủ ngựa</a>}
+              </div>
             </div>
-            <ul className="home-feature-list">
-              {features.map(({ title, description }) => (
-                <li key={title}>
-                  <h3>{title}</h3>
-                  <p>{description}</p>
-                </li>
+            <figure className="home-hero-photo">
+              <img src={stablePhoto} alt="Ngựa đua tại chuồng" fetchPriority="high" />
+            </figure>
+          </div>
+        </section>
+
+        <section id="tinh-nang" className="home-product" aria-labelledby="home-product-title">
+          <div id="nghiep-vu" className="home-shell home-product-inner">
+            <div className="home-section-heading">
+              <h2 id="home-product-title">Hồ sơ, lịch tập{' '}<br />và sức khỏe.</h2>
+              <p>Chọn một mục để xem cách thông tin được trình bày trong không gian làm việc.</p>
+            </div>
+            <ProductPreview />
+          </div>
+        </section>
+
+        <section id="loi-ich" className="home-roles" aria-labelledby="home-roles-title">
+          <div id="vai-tro" className="home-shell home-roles-inner">
+            <div className="home-section-heading">
+              <h2 id="home-roles-title">Công việc{' '}<br />theo từng vai trò.</h2>
+            </div>
+            <dl className="home-role-list">
+              {roles.map(({ role, detail }) => (
+                <div key={role}><dt>{role}</dt><dd>{detail}</dd></div>
               ))}
-            </ul>
+            </dl>
           </div>
-        </section>
-
-        <section id="loi-ich" className="home-shell home-benefits" aria-labelledby="benefits-title" tabIndex={-1}>
-          <div id="vai-tro" className="home-benefit-intro">
-            <h2 id="benefits-title">Dành thêm thời gian cho chăm sóc và huấn luyện.</h2>
-          </div>
-          <ul className="home-benefit-list">
-            {benefits.map(({ title, description }) => (
-              <li key={title}>
-                <h3>{title}</h3>
-                <p>{description}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="home-shell home-close" aria-labelledby="close-title">
-          <h2 id="close-title">Một nền tảng chung cho hành trình phát triển của từng ngựa đua.</h2>
-          <p>Kết nối thông tin, phối hợp đội ngũ và theo sát quá trình chăm sóc, huấn luyện mỗi ngày.</p>
         </section>
       </main>
 
       <footer className="home-footer">
         <div className="home-shell home-footer-inner">
-          <div className="home-footer-main">
-            <div className="home-footer-brand">
-              <p className="home-footer-wordmark">HorseMaster</p>
-              <p>Nền tảng quản lý hồ sơ, huấn luyện và sức khỏe ngựa đua.</p>
-            </div>
-            <HomeNavigation label="Điều hướng cuối trang" className="home-nav home-footer-nav" />
-          </div>
-          <p className="home-footer-meta">© HorseMaster. Bảo lưu mọi quyền.</p>
+          <a className="home-wordmark" href="#trang-chu" aria-label="HorseMaster, về đầu trang">
+            <img src={horseMasterLogo} alt="" width="34" height="34" />
+            <span>HorseMaster</span>
+          </a>
+          <HomeNavigation label="Điều hướng cuối trang" className="home-nav home-footer-nav" />
+          <p>© {new Date().getFullYear()} HorseMaster</p>
         </div>
       </footer>
     </div>

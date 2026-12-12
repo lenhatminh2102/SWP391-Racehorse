@@ -1,15 +1,15 @@
 /* Hallmark v2.0.0 | scope: app | theme: RaceHorse | signature: stable map and care queue */
 /* Critique: the schedule table stays dominant, with the month and reminders aligned beside it. */
 :root {
-  --vet-bg: #f5f3f0;
-  --vet-paper: #fefdfc;
-  --vet-ink: #261913;
-  --vet-muted: #665950;
-  --vet-line: #e5ddd4;
-  --vet-brand: #332119;
+  --vet-bg: var(--hm-paper);
+  --vet-paper: var(--hm-surface);
+  --vet-ink: var(--hm-ink);
+  --vet-muted: var(--hm-muted);
+  --vet-line: var(--hm-line);
+  --vet-brand: var(--hm-chocolate);
   --vet-brand-hover: #4d3428;
   --vet-accent: #eabd95;
-  --vet-tint: #f2e9df;
+  --vet-tint: var(--hm-tint);
   --vet-subtle: #f9f7f5;
   --vet-header-text: #d7c8be;
   --vet-focus: #9c592e;
@@ -20,10 +20,10 @@
   --vet-warning: #795010;
   --vet-warning-bg: #f9efda;
   --vet-scrim: #25170f66;
-  --vet-radius: .55rem;
+  --vet-radius: var(--hm-radius);
   --vet-gutter: clamp(1rem, 2.5vw, 3rem);
-  --vet-body: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
-  --vet-title: 'Bricolage Grotesque', 'Segoe UI', sans-serif;
+  --vet-body: var(--hm-font-body);
+  --vet-title: var(--hm-font-display);
 }
 
 .vet-app {

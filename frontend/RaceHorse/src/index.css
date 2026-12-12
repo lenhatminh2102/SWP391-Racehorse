@@ -1,18 +1,51 @@
-/* Hallmark · v2.0.0 · racehorse base */
-/* Hallmark · pre-emit critique: shared reset only */
+:root {
+  --hm-font-body: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  --hm-font-display: 'Bricolage Grotesque', 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  --hm-heading-font: var(--hm-font-display);
+  --hm-ink: #2b1e16;
+  --hm-muted: #69574a;
+  --hm-paper: #f7f1e8;
+  --hm-surface: #fffdf8;
+  --hm-tint: #f1e6d7;
+  --hm-line: #e6d8c9;
+  --hm-espresso: #251a15;
+  --hm-chocolate: #38261c;
+  --hm-copper: #9b5934;
+  --hm-copper-light: #edbd94;
+  --hm-green: #315947;
+  --hm-shadow: 0 10px 28px rgb(55 32 19 / 7%);
+  --hm-radius: .85rem;
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+  /* Shared names used by the existing forms and application routes. */
+  --font-reading: var(--hm-font-body);
+  --font-display: var(--hm-font-display);
+  --color-paper: var(--hm-paper);
+  --color-paper-deep: var(--hm-tint);
+  --color-ink: var(--hm-ink);
+  --color-muted: var(--hm-muted);
+  --color-rule: var(--hm-line);
+  --color-bay: var(--hm-chocolate);
+  --color-bay-dark: var(--hm-espresso);
+  --color-on-dark: #fff5e9;
+  --color-on-dark-muted: #e5d2c0;
+  --color-copper: var(--hm-copper-light);
+  --color-copper-hover: #f4d0af;
+  --color-focus: var(--hm-copper);
 }
 
-html,
-body {
-  overflow-x: clip;
-}
+*, *::before, *::after { box-sizing: border-box; }
 
 body {
   min-inline-size: 0;
   margin: 0;
+  background: var(--hm-paper);
+  color: var(--hm-ink);
+  font: 400 .9375rem/1.55 var(--hm-font-body);
+}
+
+button, input, select, textarea { font: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--hm-copper);
+  outline-offset: 3px;
 }
