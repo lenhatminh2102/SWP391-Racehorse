@@ -21,6 +21,7 @@ const stallStages = [
   { status: 'RESERVED', label: 'Đã giữ chỗ', tone: 'reserved' },
   { status: 'MAINTENANCE', label: 'Bảo trì', tone: 'maintenance' },
   { status: 'CLOSED', label: 'Đóng', tone: 'closed' },
+  { status: 'UNAVAILABLE', label: 'Chưa thể xếp', tone: 'unavailable' },
 ]
 
 const number = new Intl.NumberFormat('vi-VN')
@@ -76,7 +77,7 @@ function StallsChart({ query }) {
   const parts = stalls && stallStages.map((stage) => ({
     ...stage,
     count: stalls.filter((stall) => stall.status === stage.status).length,
-  }))
+  })).filter((part) => part.status !== 'UNAVAILABLE' || part.count > 0)
   const total = parts?.reduce((sum, part) => sum + part.count, 0) ?? 0
   let offset = 0
   const stops = parts?.filter((part) => part.count > 0).map((part) => {
@@ -164,7 +165,7 @@ export default function ManagerDashboard({ token }) {
   const metrics = [
     { icon: 'horse', label: 'Ngựa đang ở CLB', value: horses.data?.filter((horse) => horse.lifeStatus === 'ACTIVE').length, query: horses, href: '/manager/horses', link: 'Xem đàn ngựa' },
     { icon: 'list', label: 'Hồ sơ đang xử lý', value: admissions.data?.reduce((sum, stage) => sum + stage.count, 0), query: admissions, href: '#mgr-overview-admissions', link: 'Xem trạng thái', tone: 'amber' },
-    { icon: 'box', label: 'Ô chuồng trống', value: stalls.data?.filter((stall) => stall.status === 'AVAILABLE').length, query: stalls, href: '#mgr-overview-stalls', link: 'Xem tình trạng ô chuồng', tone: 'green' },
+    { icon: 'box', label: 'Ô chuồng trống', value: stalls.data?.filter((stall) => stall.status === 'AVAILABLE').length, query: stalls, href: '/manager/stalls', link: 'Xem tình trạng ô chuồng', tone: 'green' },
     { icon: 'users', label: 'Tài khoản nhân sự', value: staff.data?.totalItems, query: staff, href: '/manager/staff', link: 'Xem nhân sự' },
   ]
 

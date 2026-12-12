@@ -6,6 +6,7 @@
   --chart-available: #4b7864;
   --chart-reserved: #bc8245;
   --chart-maintenance: #9f6267;
+  --chart-unavailable: #645a71;
   --chart-closed: #a0988f;
 }
 
@@ -108,6 +109,7 @@
 .mgr-stall-legend [data-tone='available'] { background: var(--chart-available); }
 .mgr-stall-legend [data-tone='reserved'] { background: var(--chart-reserved); }
 .mgr-stall-legend [data-tone='maintenance'] { background: var(--chart-maintenance); }
+.mgr-stall-legend [data-tone='unavailable'] { background: var(--chart-unavailable); }
 .mgr-stall-legend [data-tone='closed'] { background: var(--chart-closed); }
 .mgr-stall-legend dd { margin: 0; font-size: .84rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
 .mgr-stall-legend dd small { display: inline-block; min-width: 2.45rem; color: var(--overview-muted); font-size: .74rem; font-weight: 500; }
