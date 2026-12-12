@@ -21,6 +21,8 @@ const icons = {
   cross: <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z" />,
   close: <path d="m6 6 12 12M6 18 18 6" />,
   arrowRight: <path d="M4 12h16m-6-6 6 6-6 6" />,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
+  phone: <path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a13 13 0 0 1-7-7l2-2-2-5Z" />,
   logout: <><path d="M10 17l5-5-5-5m5 5H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
 }
 
