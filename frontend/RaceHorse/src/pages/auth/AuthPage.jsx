@@ -2,7 +2,8 @@ import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
 import { useState } from 'react'
 import { login, logout, registerOwner, requestAuthCode } from '../../../api/authService.js'
 import { changePassword } from '../../../api/accountSessionService.js'
-import authHorsePhoto from '../../assets/images/horsemaster-portrait.webp'
+import loginPhoto from '../../assets/images/pexels-1996337.jpg'
+import registerPhoto from '../../assets/images/pexels-1996332.jpg'
 import { getLoginDestination } from '../../routes/workspaceRoutes.js'
 import './AuthPage.css'
 
@@ -144,16 +145,15 @@ export default function AuthPage({ mode }) {
   return (
     <main className="auth-page">
       <aside className="auth-story" aria-label="HorseMaster">
-        <img className="auth-story-image" src={authHorsePhoto} alt="Chân dung ngựa đua" fetchPriority="high" />
+        <img className="auth-story-image" src={isRegister ? registerPhoto : loginPhoto} alt="" fetchPriority="high" />
         <div className="auth-story-content">
           <BrandMark />
-          <p className="auth-story-copy">Công việc{' '}<br /><em>của câu lạc bộ.</em></p>
+          <p className="auth-story-copy">{isRegister ? 'Gia nhập' : 'Chào bạn'}<br /><em>{isRegister ? 'câu lạc bộ.' : 'trở lại.'}</em></p>
         </div>
       </aside>
 
       <section className="auth-panel" aria-labelledby="auth-title">
         <div className="auth-panel-inner">
-          <div className="auth-mobile-brand"><BrandMark /></div>
           {!isChangePassword && <a className="auth-back-home auth-back-home-top" href="/"><span aria-hidden="true">←</span> Trang chủ</a>}
           <div className="auth-heading" data-enter>
             <h1 id="auth-title">{title}</h1>
@@ -162,7 +162,7 @@ export default function AuthPage({ mode }) {
                 : isForgot ? 'Dùng mã qua email để đặt mật khẩu mới.'
                   : isChangePassword ? 'Đặt mật khẩu mới để tiếp tục sử dụng tài khoản.'
                     : isRegister ? 'Tạo tài khoản chủ ngựa để nộp hồ sơ nhập chuồng và theo dõi ngựa của bạn.'
-                      : 'Đăng nhập vào không gian làm việc HorseMaster.'}
+                      : 'Dùng email đã đăng ký với HorseMaster.'}
             </p>
           </div>
 
@@ -187,7 +187,7 @@ export default function AuthPage({ mode }) {
             {isRegister && (
               <label className="auth-field">
                 <span>Họ và tên</span>
-                <input name="fullName" autoComplete="name" maxLength={150} required />
+                <input name="fullName" placeholder="Họ và tên của bạn" autoComplete="name" maxLength={150} required />
               </label>
             )}
             {isChangePassword ? (
@@ -205,7 +205,7 @@ export default function AuthPage({ mode }) {
             {isRegister && (
               <label className="auth-field">
                 <span>Số điện thoại</span>
-                <input name="phone" type="tel" autoComplete="tel" required />
+                <input name="phone" type="tel" placeholder="Số điện thoại liên hệ" autoComplete="tel" required />
               </label>
             )}
             <label className="auth-field">
@@ -267,7 +267,7 @@ export default function AuthPage({ mode }) {
             </p>
           )}
         </div>
-        <footer className="auth-copyright">© {new Date().getFullYear()} HorseMaster</footer>
+        <footer className="auth-copyright">© {new Date().getFullYear()} HorseMaster · <a href={isRegister ? 'https://www.pexels.com/photo/1996332/' : 'https://www.pexels.com/photo/1996337/'}>Ảnh Pexels</a></footer>
       </section>
     </main>
   )

@@ -1,12 +1,14 @@
 import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
-import stablePhoto from '../../assets/images/horsemaster-stable.webp'
+import rolePhoto from '../../assets/images/pexels-1996338.jpg'
+import stablePhoto from '../../assets/images/pexels-1996333.jpg'
+import liquidType from '../../assets/liquidType.mjs'
 import { useEffect, useState } from 'react'
 import { logout as logoutUser } from '../../../api/authService.js'
 import { getWorkspacePath } from '../../routes/workspaceRoutes.js'
 import './Home.css'
 
 const sections = [
-  { id: 'gioi-thieu', label: 'Giới thiệu' },
+  { id: 'gioi-thieu', label: 'Trang chủ' },
   { id: 'tinh-nang', label: 'Tính năng' },
   { id: 'loi-ich', label: 'Vai trò' },
 ]
@@ -75,12 +77,11 @@ function HomeNavigation({ label, className }) {
   )
 }
 
-function ProductPreview() {
-  const [viewId, setViewId] = useState(previewViews[0].id)
+function ProductPreview({ viewId, setViewId }) {
   const view = previewViews.find(({ id }) => id === viewId)
 
   return (
-    <div className="home-preview" role="group" aria-label="Bản xem trước giao diện HorseMaster">
+    <div className="home-preview app-frame" data-visual="" role="group" aria-label="Bản xem trước giao diện HorseMaster">
       <div className="home-preview-bar">
         <img src={horseMasterLogo} alt="" width="26" height="26" />
         <strong>HorseMaster</strong>
@@ -110,6 +111,7 @@ function ProductPreview() {
 }
 
 export default function Home({ user = null }) {
+  const [viewId, setViewId] = useState(previewViews[0].id)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const workspacePath = getWorkspacePath(user?.role)
   const loginNotice = new URLSearchParams(window.location.search).get('login') === 'success'
@@ -125,6 +127,15 @@ export default function Home({ user = null }) {
     }
   }, [])
 
+  useEffect(() => {
+    const effect = liquidType(document.getElementById('home-title'), { strength: 0.35 }, {
+      reduced: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      coarse: () => window.matchMedia('(pointer: coarse)').matches,
+      clamp: (value, min = 0, max = 1) => Math.min(max, Math.max(min, value)),
+    })
+    return effect.destroy
+  }, [])
+
   async function handleLogout() {
     setIsLoggingOut(true)
     try {
@@ -137,8 +148,8 @@ export default function Home({ user = null }) {
   return (
     <div className="home" id="trang-chu">
       <a className="home-skip" href="#noi-dung">Đến nội dung chính</a>
-      <header className="home-header">
-        <div className="home-shell home-header-inner">
+      <header className="home-header nav">
+        <div className="wrap home-shell home-header-inner">
           <a className="home-wordmark" href="/" aria-label="HorseMaster, về trang chủ">
             <img src={horseMasterLogo} alt="" width="40" height="40" />
             <span>HorseMaster</span>
@@ -155,62 +166,76 @@ export default function Home({ user = null }) {
         </div>
       </header>
 
-      {user && loginNotice && <div className="home-shell home-login-notice" role="status">Đăng nhập thành công.</div>}
+      {user && loginNotice && <div className="wrap home-shell home-login-notice" role="status">Đăng nhập thành công.</div>}
 
       <main id="noi-dung" tabIndex={-1}>
-        <section id="gioi-thieu" className="home-hero" aria-labelledby="home-title" data-enter>
-          <div className="home-shell home-hero-inner">
+        <section id="gioi-thieu" className="home-hero hero" aria-labelledby="home-title" data-enter>
+          <figure className="home-hero-photo">
+            <img src={stablePhoto} alt="Ngựa trắng sải bước trên bãi cỏ" fetchPriority="high" />
+          </figure>
+          <div className="wrap home-shell home-hero-inner">
             <div className="home-hero-copy">
-              <p className="home-kicker">Dành cho câu lạc bộ ngựa đua</p>
-              <h1 id="home-title">Quản lý{' '}<br /><em>ngựa đua.</em></h1>
+              <p className="home-kicker">Quản lý ngựa đua</p>
+              <h1 id="home-title" data-moment="liquid-type">Theo sát<br /><em>từng bước chạy.</em></h1>
               <p className="home-hero-description">
-                Từ hồ sơ nhập chuồng đến lịch tập và sức khỏe. HorseMaster giúp cả đội theo sát từng ngựa mỗi ngày.
+                Theo dõi ngựa tại câu lạc bộ qua 3 mục chính gồm hồ sơ nhập chuồng, lịch huấn luyện và sức khỏe.
               </p>
-              <div className="home-hero-actions">
-                <a className="home-action home-action-primary" href={workspacePath || '/login'}>
-                  {workspacePath ? 'Mở khu vực của tôi' : 'Đăng nhập'} <HomeArrow diagonal />
+              <div className="home-hero-actions tw:flex tw:flex-wrap tw:items-center tw:gap-5">
+                <a className="home-action" href={workspacePath || '/register'}>
+                  {workspacePath ? 'Mở khu vực của tôi' : 'Đăng ký chủ ngựa'} <HomeArrow diagonal />
                 </a>
-                {!user && <a className="home-action home-action-secondary" href="/register">Đăng ký chủ ngựa</a>}
+                <a className="home-discover" href="#tinh-nang">Khám phá <HomeArrow /></a>
               </div>
             </div>
-            <figure className="home-hero-photo">
-              <img src={stablePhoto} alt="Ngựa đua tại chuồng" fetchPriority="high" />
-            </figure>
+            <nav className="home-shortcuts tw:grid tw:grid-cols-3" aria-label="Xem trước tính năng">
+              {previewViews.map(({ id, nav }) => (
+                <a key={id} href="#tinh-nang" onClick={() => setViewId(id)}>
+                  <svg className="home-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {id === 'admissions' && <path d="M3 21V9l9-6 9 6v12H3ZM7 21V11h10v10M7 11l10 10M7 21l10-10" />}
+                    {id === 'training' && <path d="M9 2h6m-3 0v3m6 2 2-2m-8 9 4-5M20.5 13.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0Z" />}
+                    {id === 'health' && <path d="M3 10C1 4 8 1 12 6c4-5 11-2 9 4m-17 5 8 6 8-6M2 12h6l2-4 4 8 2-4h6" />}
+                  </svg>
+                  {nav}<HomeArrow diagonal />
+                </a>
+              ))}
+            </nav>
           </div>
         </section>
 
         <section id="tinh-nang" className="home-product" aria-labelledby="home-product-title">
-          <div id="nghiep-vu" className="home-shell home-product-inner">
+          <div id="nghiep-vu" className="wrap home-shell home-product-inner">
             <div className="home-section-heading">
               <h2 id="home-product-title">Hồ sơ, lịch tập{' '}<br />và sức khỏe.</h2>
-              <p>Chọn một mục để xem cách thông tin được trình bày trong không gian làm việc.</p>
+              <p>Chọn một trong 3 mục để xem thử cách theo dõi ngựa tại câu lạc bộ.</p>
             </div>
-            <ProductPreview />
+            <ProductPreview viewId={viewId} setViewId={setViewId} />
           </div>
         </section>
 
         <section id="loi-ich" className="home-roles" aria-labelledby="home-roles-title">
-          <div id="vai-tro" className="home-shell home-roles-inner">
+          <div id="vai-tro" className="wrap home-shell home-roles-inner">
+            <img className="home-role-photo" src={rolePhoto} alt="Ngựa trắng chạy trên thảm cỏ dưới nắng" loading="lazy" />
             <div className="home-section-heading">
-              <h2 id="home-roles-title">Công việc{' '}<br />theo từng vai trò.</h2>
+              <h2 id="home-roles-title">Ai chăm sóc ngựa của bạn?</h2>
+              <dl className="home-role-list">
+                {roles.map(({ role, detail }) => (
+                  <div key={role}><dt>{role}</dt><dd>{detail}</dd></div>
+                ))}
+              </dl>
+              <a className="home-action" href={workspacePath || '/register'}>{workspacePath ? 'Mở khu vực của tôi' : 'Đăng ký chủ ngựa'} <HomeArrow diagonal /></a>
             </div>
-            <dl className="home-role-list">
-              {roles.map(({ role, detail }) => (
-                <div key={role}><dt>{role}</dt><dd>{detail}</dd></div>
-              ))}
-            </dl>
           </div>
         </section>
       </main>
 
-      <footer className="home-footer">
-        <div className="home-shell home-footer-inner">
+      <footer className="home-footer closing">
+        <div className="wrap home-shell home-footer-inner">
           <a className="home-wordmark" href="#trang-chu" aria-label="HorseMaster, về đầu trang">
             <img src={horseMasterLogo} alt="" width="34" height="34" />
             <span>HorseMaster</span>
           </a>
           <HomeNavigation label="Điều hướng cuối trang" className="home-nav home-footer-nav" />
-          <p>© {new Date().getFullYear()} HorseMaster</p>
+          <p>© {new Date().getFullYear()} HorseMaster · <a href="https://www.pexels.com/photo/1996333/">Ảnh Pexels</a></p>
         </div>
       </footer>
     </div>
