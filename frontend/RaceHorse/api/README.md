@@ -114,6 +114,11 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 | GET | `/api/staff-accounts/{id}/handover` | `getStaffHandover` |
 | POST | `/api/staff-accounts/{id}/reset-password` | `resetStaffPassword` |
 | GET | `/api/stalls/available` | `listHorseStalls` |
+| GET | `/api/stalls` | `listManagedStalls` đối chiếu danh sách ô trống để loại ô còn lượt xếp chưa kết thúc |
+| GET | `/api/stable-areas` | `listStableAreas` |
+| PATCH | `/api/stalls/{id}/status` | `updateStallStatus` chuyển ô trống sang bảo trì, đóng hoặc mở lại |
+| GET / POST | `/api/horses/{id}/stall-assignments` | `listStallAssignments` và `assignHorseToStall` cho ngựa đã nhập CLB |
+| GET | `/api/admissions?status=SCHEDULED&status=WAITING_STALL` | `listCheckedAdmissions` tải thêm chi tiết hồ sơ đã đối chiếu giấy tờ để kiểm tra kết luận của bác sĩ |
 | POST | `/api/horses/{id}/{refer-to-vet,reject}` | `reviewHorse` cho ngựa chưa có hồ sơ nhập chuồng |
 
 `listStaff()` chuyển tham số `search` thành query `q` của backend. Có thể gửi thêm `role`, `active`, `page`, `size`. `reviewHorse()` nhận ID ngựa.
@@ -176,7 +181,7 @@ FE gửi thuốc cùng phiếu khám. API phụ trách trừ kho, ghi chi phí, 
 
 ## Endpoint còn thiếu hoặc chưa tích hợp
 
-Cập nhật Flow 1 theo BE `main` (`de9ca47`). Khi hẹn hoặc đổi lịch khám, gửi `arrivalDate` và `shiftType`. Bỏ trống `vetId` để BE tự chọn bác sĩ đang trực. Xem [đối chiếu Flow 1](../docs/FLOW_1_ENDPOINT_GAPS.md). Màn hình xếp chuồng chọn ô qua `GET /api/stalls/available` và nhận ngựa qua `POST /api/admissions/{id}/admit`.
+Cập nhật Flow 1 theo BE `main` (`de9ca47`). Khi hẹn hoặc đổi lịch khám, gửi `arrivalDate` và `shiftType`. Bỏ trống `vetId` để BE tự chọn bác sĩ đang trực. Xem [đối chiếu Flow 1](../docs/FLOW_1_ENDPOINT_GAPS.md). Sau khi bác sĩ xác nhận đủ điều kiện, manager chọn ô trống còn hoạt động hoặc ô trống giữ riêng cho hồ sơ. Gửi `stallId` đã chọn qua `POST /api/admissions/{id}/admit`.
 
 ### Đối chiếu lịch sử với BE `637d253`
 
