@@ -50,7 +50,7 @@ export function checkSchedule(sessions, { id, horseId, startTime, endTime }) {
     throw new Error('Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.')
   }
   for (const session of sessions) {
-    if (sameTrainingId(id, session.id) || !['PLANNED', 'DONE'].includes(session.status)) continue
+    if (sameTrainingId(id, session.id) || !['PLANNED', 'IN_PROGRESS', 'DONE'].includes(session.status)) continue
     const otherStart = formatTime(session.startTime)
     if (!otherStart) continue
     const otherEnd = readSessionVolume(session.volume).endTime
@@ -88,7 +88,7 @@ export function canEvaluateTrainingSession(session, now) {
 }
 
 export function canCompleteTrainingSession(session, role, userId, trainerId, today) {
-  return session?.status === 'PLANNED' && session.sessionDate <= today
+  return ['PLANNED', 'IN_PROGRESS'].includes(session?.status) && session.sessionDate <= today
     && role === 'HEAD_TRAINER' && sameTrainingId(trainerId, userId)
 }
 

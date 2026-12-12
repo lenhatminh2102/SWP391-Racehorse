@@ -71,6 +71,10 @@ export function updateTrainingSession({ id, token, signal, body }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { method: 'PUT', token, signal, body })
 }
 
+export function startTrainingSession({ id, token, signal }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/start`, { method: 'POST', token, signal })
+}
+
 export function completeTrainingSession({ id, token, signal }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/complete`, { method: 'POST', token, signal })
 }

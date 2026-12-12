@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react'
-import { getHorse, horseHealthStatuses } from '../../../../api/horseService.js'
+import { getHorse, getHorseMedicalHistory, horseHealthStatuses } from '../../../../api/horseService.js'
 import { getHorseFitness, listAllClubTrainingHorses } from '../../../../api/trainingService.js'
-import { updateTrainingLock } from '../../../../api/trainingLockService.js'
+import { getTrainingLockHistory, updateTrainingLock } from '../../../../api/trainingLockService.js'
 import { VetDialog, VetIcon } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { medicalPaths } from '../../../routes/workspaceRoutes.js'
+import { LockImpact, MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
+import { LockHistoryRows } from '../../../features/medical/MedicalReadViews.jsx'
+import { canLiftTrainingLock } from '../../../features/medical/medicalRules.js'
 import './TrainingLocks.css'
 
 async function loadLockDetails(options) {
@@ -15,41 +18,52 @@ async function loadLockDetails(options) {
 
 function LockDetails({ token, horseId }) {
   const query = useApiQuery(loadLockDetails, token, { id: horseId, keepPreviousData: true })
+  const history = useApiQuery(getTrainingLockHistory, token, { id: horseId, keepPreviousData: true })
+  const exams = useApiQuery(getHorseMedicalHistory, token, { id: horseId, keepPreviousData: true })
   const [action, setAction] = useState(null)
   const [result, setResult] = useState(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
   const { horse, fitness } = query.data ?? {}
   const locked = query.loading || query.error ? result?.trainingLocked ?? fitness?.trainingLocked : fitness?.trainingLocked
+  const activeLock = history.data?.find((entry) => !entry.liftedAt)
+  const readyToLift = !!history.data && !!exams.data && !history.loading && !exams.loading && !history.error && !exams.error
+    && canLiftTrainingLock(fitness, activeLock, exams.data?.items[0])
   const placing = action === 'place'
   const actionLabel = placing ? 'Đặt khóa tập' : 'Gỡ khóa tập'
 
   function closeDialog() {
     if (submitting.current) return
     setAction(null)
-    setError('')
+    setError(null)
   }
 
   async function save(event) {
     event.preventDefault()
-    if (submitting.current) return
+    if (submitting.current || (!placing && !readyToLift)) return
     const reason = new FormData(event.currentTarget).get('reason').trim()
     if (!reason) {
-      setError('Vui lòng nhập lý do.')
+      setError(new Error('Vui lòng nhập lý do.'))
       return
     }
     submitting.current = true
     setPending(true)
-    setError('')
+    setError(null)
     try {
       const saved = await updateTrainingLock({ id: horseId, locked: placing, reason, token })
       setResult(saved)
       setAction(null)
       query.reload()
+      history.reload()
+      exams.reload()
     } catch (err) {
-      setError(err.message)
-      if (err.status === 409) query.reload()
+      setError(err)
+      if (err.status === 409 || !err.status || err.status >= 500) {
+        query.reload()
+        history.reload()
+        exams.reload()
+      }
     } finally {
       submitting.current = false
       setPending(false)
@@ -80,7 +94,7 @@ function LockDetails({ token, horseId }) {
             <div className="vet-actions">
               {!query.error && typeof locked === 'boolean' && (locked || horse.lifeStatus === 'ACTIVE') && (
                 <button type="button" className={`vet-button ${locked ? 'vet-primary' : 'vet-danger-button'}`}
-                  onClick={() => { setError(''); setAction(locked ? 'lift' : 'place') }} disabled={query.loading}>
+                  onClick={() => { setError(null); setAction(locked ? 'lift' : 'place') }} disabled={query.loading || (locked && !readyToLift)}>
                   <VetIcon name={locked ? 'unlock' : 'lock'} />{locked ? 'Gỡ khóa tập' : 'Đặt khóa tập'}
                 </button>
               )}
@@ -88,19 +102,13 @@ function LockDetails({ token, horseId }) {
             </div>
           </>
         )}
-        {result && (
-          <div className="vet-lock-body-feedback">
-            <p className="vet-message" role="status">{result.trainingLocked
-              ? `Đã đặt khóa tập. Số buổi được tạm chặn: ${result.blockedSessions ?? 0}.`
-              : 'Đã gỡ khóa tập.'}</p>
-            {(result.warnings?.length > 0 || result.inProgressSessionIds?.length > 0) && (
-              <div className="vet-message vet-error" role="alert">
-                {result.warnings?.length > 0 && <ul>{result.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
-                {result.inProgressSessionIds?.length > 0 && <p>Buổi tập đang diễn ra: {result.inProgressSessionIds.map((id) => `#${id}`).join(', ')}. Hãy kiểm tra với HLV phụ trách.</p>}
-              </div>
-            )}
-          </div>
-        )}
+        {locked && !readyToLift && <p>Để gỡ khóa, phiếu mới nhất phải xác nhận hồi phục sau lần đặt khóa hiện tại.</p>}
+        {locked && <QueryNotice query={exams} />}
+        {result?.trainingLocked === false && <p role="status">Đã gỡ khóa tập.</p>}
+        <LockImpact result={result} />
+        <h3>Lịch sử khóa tập</h3>
+        <QueryNotice query={history} empty={!history.data?.length && 'Chưa có lịch sử khóa.'} />
+        <LockHistoryRows locks={history.data ?? []} />
       </div>
       {action && <VetDialog title={actionLabel} onClose={closeDialog}>
         <form onSubmit={save}>
@@ -109,7 +117,7 @@ function LockDetails({ token, horseId }) {
             <span>{placing ? 'Lý do đặt khóa' : 'Lý do gỡ khóa'}</span>
             <textarea name="reason" required maxLength={500} rows={4} autoFocus disabled={pending} />
           </label>
-          {error && <p className="vet-message vet-error" role="alert">{error}</p>}
+          <MedicalError error={error} />
           <div className="vet-actions">
             <button type="button" className="vet-button" onClick={closeDialog} disabled={pending}>Hủy</button>
             <button type="submit" className={`vet-button ${placing ? 'vet-danger-button' : 'vet-primary'}`} disabled={pending}>

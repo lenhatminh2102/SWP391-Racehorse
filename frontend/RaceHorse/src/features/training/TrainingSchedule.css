@@ -85,7 +85,8 @@
 
 .training-session-status[data-status="DONE"] { background: #e3eee3; color: #285238; }
 .training-session-status[data-status="CANCELED"] { background: #f9e7e3; color: #822f28; }
-.training-session-status[data-status="MISSED"] { background: #f5ebcc; color: #655019; }
+.training-session-status:is([data-status="MISSED"], [data-status="BLOCKED"]) { background: #f5ebcc; color: #655019; }
+.training-session-status[data-status="IN_PROGRESS"] { background: #e8eef5; color: #2f4d6b; }
 
 .training-session-details {
   display: grid;

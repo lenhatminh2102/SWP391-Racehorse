@@ -7,6 +7,8 @@ import { ownerClubHorsesPath } from '../../../routes/workspaceRoutes.js'
 import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
 import HorsePortrait from '../HorsePortrait.jsx'
 import { HorseMedicalHistory } from '../MyHorses/HorseRecords.jsx'
+import { LockHistory, MedicalCosts } from '../../../features/medical/MedicalReadViews.jsx'
+import { HorseRaceEntries } from '../../../features/medical/RaceEntryView.jsx'
 import './HealthTracking.css'
 
 const healthTone = { ELIGIBLE: 'ready', MONITORING: 'watch', INJURED: 'danger', QUARANTINE: 'danger' }
@@ -65,7 +67,10 @@ export default function HealthTracking({ user, session }) {
               <a className="owner-care-text-link" href={'/owner/training?view=fitness&horse=' + encodeURIComponent(horse.apiId)}>Xem thể trạng qua các buổi tập <span aria-hidden="true">→</span></a>
             </div>
             <div className="owner-care-history">
-              <HorseMedicalHistory key={horse.apiId} id={horse.apiId} token={session.token} buttonClass="owner-secondary-button" />
+              <HorseMedicalHistory key={horse.apiId} id={horse.apiId} token={session.token} />
+              <LockHistory key={`lock-${horse.apiId}`} horseId={horse.apiId} token={session.token} />
+              <HorseRaceEntries key={`race-${horse.apiId}`} horseId={horse.apiId} token={session.token} />
+              <MedicalCosts key={`cost-${horse.apiId}`} horseId={horse.apiId} token={session.token} />
             </div>
           </div>
         </article>}

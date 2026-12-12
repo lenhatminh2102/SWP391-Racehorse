@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  cancelTrainingSession, completeTrainingSession, createTrainingSession,
+  cancelTrainingSession, completeTrainingSession, createTrainingSession, startTrainingSession,
   evaluateTrainingSession, getHorseFitness, getTrainingDashboard, getTrainingPlan, getTrainingSession, listTrainingSessions,
   recordTrainingVitals, updateTrainingSession,
 } from '../../../api/trainingService.js'
@@ -11,10 +11,11 @@ import './TrainingSchedule.css'
 
 const surfaceLabels = { TURF: 'Cỏ', DIRT: 'Đất', SYNTHETIC: 'Tổng hợp', SAND: 'Cát' }
 const intensityLabels = { LIGHT: 'Nhẹ', MEDIUM: 'Vừa', HEAVY: 'Nặng' }
-const statusLabels = { PLANNED: 'Đã lên lịch', DONE: 'Đã hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Bỏ lỡ' }
+const statusLabels = { PLANNED: 'Đã lên lịch', BLOCKED: 'Tạm chặn', IN_PROGRESS: 'Đang thực hiện', DONE: 'Đã hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Bỏ lỡ' }
 const actionLabels = {
   edit: 'Dời hoặc sửa lịch',
   cancel: 'Hủy buổi tập',
+  start: 'Bắt đầu buổi tập',
   complete: 'Xác nhận đã tập',
   evaluate: 'Ghi đánh giá',
   vitals: 'Nhập sinh hiệu',
@@ -66,6 +67,13 @@ function SessionStatus({ session }) {
 function SessionList({ token, horseIds, date, onDate, onSession, refreshKey }) {
   const board = useApiQuery(loadDay, token, { search: date, size: refreshKey })
   const restrictions = useApiQuery(getTrainingDashboard, token, { size: refreshKey })
+  const { reload: reloadBoard } = board
+  const { reload: reloadRestrictions } = restrictions
+  useEffect(() => {
+    function refresh() { reloadBoard(); reloadRestrictions() }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [reloadBoard, reloadRestrictions])
   const sessions = horseIds ? board.data?.filter((session) => horseIds.has(String(session.horseId))) : board.data
   const restrictedHorses = new Map(restrictions.data?.restrictedHorses?.map((horse) => [horse.id, horse]))
 
@@ -214,6 +222,9 @@ async function sessionOperation(action, token, session, plan, form) {
       if (!reason) throw new Error('Vui lòng nhập lý do hủy buổi tập.')
       return cancelTrainingSession({ ...options, body: { reason } })
     }
+    case 'start':
+      await checkHorse(token, session.horseId, session.intensity)
+      return startTrainingSession(options)
     case 'complete':
       await checkHorse(token, session.horseId, session.intensity)
       return completeTrainingSession(options)
@@ -271,6 +282,7 @@ function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
         <legend>{action === 'create' ? 'Thông tin buổi tập' : actionLabels[action]}</legend>
         {(action === 'create' || action === 'edit') && <SessionFields key={plan?.id} session={session} plan={plan} />}
         {action === 'cancel' && <label className="training-field"><span>Lý do hủy</span><textarea name="reason" rows="3" maxLength="500" required /></label>}
+        {action === 'start' && <p>Bắt đầu buổi tập của {session.horseName}.</p>}
         {action === 'complete' && <p>Xác nhận {session.horseName} đã hoàn thành buổi tập ngày {formatDate(session.sessionDate)}.</p>}
         {action === 'evaluate' && <EvaluationFields />}
         {action === 'vitals' && <VitalsFields />}
@@ -280,7 +292,7 @@ function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
           <button className="training-button training-button-primary" type="submit">
             {pending ? 'Đang lưu…' : {
               create: 'Lên lịch buổi tập', edit: 'Lưu lịch tập',
-              complete: 'Xác nhận hoàn thành', cancel: 'Xác nhận hủy', evaluate: 'Lưu đánh giá', vitals: 'Lưu sinh hiệu',
+              start: 'Xác nhận bắt đầu', complete: 'Xác nhận hoàn thành', cancel: 'Xác nhận hủy', evaluate: 'Lưu đánh giá', vitals: 'Lưu sinh hiệu',
             }[action]}
           </button>
         </div>
@@ -298,18 +310,28 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
   const detail = useApiQuery(getTrainingSession, token, { id: sessionId, size: refreshKey, keepPreviousData: true })
   const [action, setAction] = useState(initialAction)
   const [saved, setSaved] = useState(null)
-  const session = detail.data ?? saved?.session
+  const session = (detail.loading ? saved?.session : null) ?? detail.data ?? saved?.session
+  const planned = session?.status === 'PLANNED'
+  const temporarilyBlocked = session?.status === 'BLOCKED'
+  const inProgress = session?.status === 'IN_PROGRESS'
+  const done = session?.status === 'DONE'
   const canCheckPlan = role === 'HEAD_TRAINER' && !readOnly && session?.planId != null
-    && (session.status === 'PLANNED' || (session.status === 'DONE' && !session.evaluatedAt))
+    && (planned || temporarilyBlocked || inProgress || (done && !session.evaluatedAt))
   const plan = useApiQuery(getTrainingPlan, token, { enabled: canCheckPlan, id: session?.planId, size: refreshKey })
   const trainerId = plan.data?.trainerId
   const responsible = canCheckPlan && sameTrainingId(trainerId, userId)
-  const planned = session?.status === 'PLANNED'
-  const done = session?.status === 'DONE'
-  const health = useApiQuery(getHorseFitness, token, { enabled: planned || done, id: session?.horseId, size: refreshKey, keepPreviousData: true })
+  const health = useApiQuery(getHorseFitness, token, { enabled: planned || temporarilyBlocked || inProgress || done, id: session?.horseId, size: refreshKey, keepPreviousData: true })
+  const { reload: reloadHealth } = health
+  const { reload: reloadSession } = detail
+  useEffect(() => {
+    function refresh() { reloadSession(); reloadHealth() }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [reloadSession, reloadHealth])
   const blocked = health.data ? trainingRestriction(health.data, session?.intensity) : ''
   const today = getOwnerToday()
-  const canComplete = !readOnly && !detail.error && Boolean(health.data) && !blocked && !health.error
+  const canComplete = !readOnly && !detail.loading && !health.loading && !detail.error && Boolean(health.data) && !blocked && !health.error
+    && !(inProgress && health.data.trainingLocked)
     && canCompleteTrainingSession(session, role, userId, trainerId, today)
   const { exercise, endTime, load } = readSessionVolume(session?.volume)
   const vitals = saved?.type === 'vitals' ? saved.result : health.data?.recentSessions?.find((item) => sameTrainingId(item.sessionId, sessionId))
@@ -317,9 +339,10 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
   const canEvaluate = responsible && canEvaluateTrainingSession(session)
   const canRecordVitals = done && !readOnly && role === 'VETERINARIAN' && (session.intensity === 'LIGHT' || isWithinSessionHours(session, 24))
   const actions = [
-    planned && responsible && !blocked && plan.data?.status === 'ACTIVE' && session.sessionDate >= today && 'edit',
+    (planned || (temporarilyBlocked && health.data && !health.data.trainingLocked)) && responsible && !blocked && plan.data?.status === 'ACTIVE' && (temporarilyBlocked || session.sessionDate >= today) && 'edit',
+    planned && responsible && health.data && !health.loading && !health.error && !blocked && session.sessionDate === today && 'start',
     canComplete && 'complete',
-    planned && responsible && 'cancel',
+    (planned || temporarilyBlocked || (inProgress && health.data?.trainingLocked && !health.error)) && responsible && 'cancel',
     canEvaluate && 'evaluate',
     canRecordVitals && saved?.type !== 'vitals' && 'vitals',
   ].filter(Boolean)
@@ -357,7 +380,7 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
             {session.completedAt && <div><dt>Hoàn thành lúc</dt><dd>{dateTime(session.completedAt)}</dd></div>}
             {session.rating != null && <div><dt>Điểm đánh giá</dt><dd>{session.rating} / 5</dd></div>}
             {session.trainerComment && <div className="training-session-wide"><dt>Nhận xét của HLV</dt><dd>{session.trainerComment}</dd></div>}
-            {session.cancelReason && <div className="training-session-wide"><dt>Lý do hủy</dt><dd>{session.cancelReason}</dd></div>}
+            {session.cancelReason && <div className="training-session-wide"><dt>{temporarilyBlocked ? 'Lý do tạm chặn' : 'Lý do hủy'}</dt><dd>{session.cancelReason}</dd></div>}
             {videos.length > 0 && <div className="training-session-wide"><dt>Video buổi tập</dt><dd><ul>{videos.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{'Video ' + (index + 1)}</a></li>)}</ul></dd></div>}
           </dl>
           {done && (vitals?.heartRateBpm != null || vitals?.temperatureC != null) && (
@@ -378,6 +401,7 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
           {canCheckPlan && <QueryFeedback query={plan} loadingText="Đang tải thông tin giáo án…" />}
           {((planned && !health.data) || health.error) && <QueryFeedback query={health} loadingText="Đang kiểm tra điều kiện tập…" />}
           {planned && blocked && <p className="training-error" role="alert">{blocked}</p>}
+          {inProgress && health.data?.trainingLocked && <p className="training-error" role="alert">Ngựa đang bị khóa tập. HLV phụ trách cần dừng buổi và ghi lý do hủy.</p>}
           {planned && responsible && session.sessionDate > today && <p className="training-session-feedback">Có thể xác nhận đã tập từ ngày tập.</p>}
           {done && responsible && !session.evaluatedAt && !canEvaluate && <p className="training-session-feedback">Đã quá hạn 48 giờ để ghi đánh giá.</p>}
           {done && role === 'VETERINARIAN' && !readOnly && !canRecordVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi Vừa hoặc Nặng.</p>}
@@ -385,7 +409,7 @@ function SessionDetail({ token, sessionId, role, userId, readOnly, onBack, onDon
             <SessionActionForm key={action} action={action} session={session} plan={plan.data} token={token} onClose={() => setAction('')} onSaved={handleSaved} />
           ) : (actions.length > 0 || onHorse) && (
             <div className="training-session-actions training-session-footer">
-              {actions.map((item) => <button type="button" className="training-button" key={item} onClick={() => setAction(item)}>{actionLabels[item]}</button>)}
+              {actions.map((item) => <button type="button" className="training-button" key={item} onClick={() => setAction(item)}>{item === 'cancel' && inProgress ? 'Dừng và hủy buổi' : actionLabels[item]}</button>)}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(session.horseId)}>Xem thể trạng</button>}
             </div>
           )}

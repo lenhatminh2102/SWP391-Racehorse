@@ -83,9 +83,9 @@ function CareDialog({ action, item, horses, token, onClose, onSaved }) {
           {scheduled && <>
             <label className="vet-field">Ngày thực hiện<input type="date" name="dueDate" min={today} required
               defaultValue={item?.dueDate >= today ? item.dueDate : today} /></label>
-            <label className="vet-field">Lặp sau bao nhiêu ngày
+            {item?.standardInterval ? <p>Giữ chu kỳ chuẩn của câu lạc bộ.</p> : <label className="vet-field">Lặp sau bao nhiêu ngày
               <input type="number" name="repeatEveryDays" min="1" max="3650" step="1" defaultValue={item?.repeatEveryDays ?? ''} placeholder="Để trống nếu làm một lần" />
-            </label>
+            </label>}
             <label className="vet-field">Ghi chú<textarea name="note" maxLength={500} rows={3} defaultValue={item?.note ?? ''} /></label>
           </>}
           {action === 'complete' && item.repeatEveryDays && <p>Hệ thống sẽ tạo lần chăm sóc tiếp theo sau {item.repeatEveryDays} ngày.</p>}
@@ -105,6 +105,7 @@ function CareDialog({ action, item, horses, token, onClose, onSaved }) {
 export default function CareSchedule({ token }) {
   const query = useApiQuery(listPreventiveCare, token, { keepPreviousData: true })
   const roster = useApiQuery(listAllClubTrainingHorses, token)
+  const [horseFilter, setHorseFilter] = useState('')
   const [status, setStatus] = useState('')
   const [type, setType] = useState('')
   const [date, setDate] = useState('')
@@ -112,8 +113,7 @@ export default function CareSchedule({ token }) {
   const [message, setMessage] = useState('')
   const noticeId = readMedicalId(new URLSearchParams(window.location.search).get('careId'))
   const all = query.data ?? []
-  const today = getOwnerToday()
-  const records = all.filter((item) => (!type || item.type === type) && (!status || item.status === status) && (!date || item.dueDate === date))
+  const records = all.filter((item) => (!horseFilter || String(item.horseId) === horseFilter) && (!type || item.type === type) && (!status || item.status === status) && (!date || item.dueDate === date))
   const horses = roster.data ?? []
 
   function start(action, item) {
@@ -140,6 +140,10 @@ export default function CareSchedule({ token }) {
         <header className="vet-panel-header"><h2 id="live-care-title">Lịch chăm sóc</h2></header>
         <div className="vet-live-care-body">
           <div className="vet-live-care-filters">
+            <label className="vet-field">Ngựa<select value={horseFilter} onChange={(event) => setHorseFilter(event.target.value)}>
+              <option value="">Tất cả</option>
+              {[...new Map(all.map((item) => [item.horseId, item.horseName]))].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select></label>
             <label className="vet-field">Loại chăm sóc<select value={type} onChange={(event) => setType(event.target.value)}>
               <option value="">Tất cả</option>{Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
@@ -156,18 +160,22 @@ export default function CareSchedule({ token }) {
           </div>}
           {query.data && noticeId && !all.some((item) => String(item.id) === noticeId) && <p>Không tìm thấy lịch trong thông báo.</p>}
           {query.data && records.length === 0 && <p>Không có lịch chăm sóc phù hợp.</p>}
-          {records.length > 0 && <ul className="vet-live-care-list">
-            {records.map((item) => {
+          {Object.entries(statuses).map(([value, label]) => {
+            const group = records.filter((record) => record.status === value)
+            if (!group.length) return null
+            return <section key={value}>
+              <h3>{label}</h3>
+              <ul className="vet-live-care-list">{group.map((item) => {
               const scheduled = item.status === 'SCHEDULED'
-              const overdue = scheduled && item.dueDate < today
+              const overdue = item.overdue === true
               return <li key={item.id} className="vet-live-care-item" data-selected={String(item.id) === noticeId}>
                 <div className="vet-live-care-info">
                   <div><strong>{types[item.type] || item.type} · {item.horseName}</strong>
-                    <p>Ngày hẹn {formatDay(item.dueDate)}{item.repeatEveryDays ? ` · Lặp mỗi ${item.repeatEveryDays} ngày` : ''}</p>
+                    <p>Ngày hẹn {formatDay(item.dueDate)}{item.standardInterval ? ' · Chu kỳ chuẩn' : item.repeatEveryDays ? ` · Lặp mỗi ${item.repeatEveryDays} ngày` : ''}</p>
                     {item.note && <p className="vet-live-care-note">{item.note}</p>}
                     {item.completedAt && <p>Đã thực hiện ngày {formatDay(item.completedAt)}</p>}
                   </div>
-                  <span className="vet-badge" data-tone={overdue ? 'watch' : item.status === 'COMPLETED' ? 'ready' : 'neutral'}>{overdue ? 'Quá hạn' : statuses[item.status] || item.status}</span>
+                  <span className="vet-badge" data-tone={overdue ? 'injured' : item.status === 'COMPLETED' ? 'ready' : 'neutral'}>{overdue ? 'Quá hạn' : statuses[item.status] || item.status}</span>
                 </div>
                 {scheduled && <div className="vet-actions">
                   <button className="vet-button" type="button" onClick={() => start('edit', item)} disabled={query.loading}>Sửa lịch</button>
@@ -175,8 +183,9 @@ export default function CareSchedule({ token }) {
                   <button className="vet-button vet-delete-button" type="button" onClick={() => start('cancel', item)} disabled={query.loading}>Hủy lịch</button>
                 </div>}
               </li>
-            })}
-          </ul>}
+              })}</ul>
+            </section>
+          })}
         </div>
       </section>
       {operation && <CareDialog action={operation.action} item={operation.item} horses={horses} token={token} onClose={() => setOperation(null)} onSaved={saved} />}

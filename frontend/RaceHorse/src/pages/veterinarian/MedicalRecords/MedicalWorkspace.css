@@ -20,3 +20,8 @@
 @media (max-width: 68rem) {
   .vet-medical-columns[data-detail="true"] { grid-template-columns: minmax(0, 1fr); }
 }
+
+.vet-incident-photos { display: flex; flex-wrap: wrap; gap: .75rem; }
+.vet-incident-photos img { width: 7rem; aspect-ratio: 1; object-fit: cover; border-radius: .5rem; }
+.vet-medical-entry p { overflow-wrap: anywhere; }
+.vet-medical-entry > label + label { margin-top: .65rem; }

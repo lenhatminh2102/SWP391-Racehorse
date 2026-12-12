@@ -47,3 +47,19 @@ export function recordRoutineExam(options) {
 export function recordTreatmentExam(options) {
   return recordExam('treatment-exams', options)
 }
+
+export function listInjuryLocations({ token, signal }) {
+  return apiRequest('/api/treatment/injury-locations', { token, signal })
+}
+
+export function getHealthMap({ token, signal }) {
+  return apiRequest('/api/treatment/health-map', { token, signal })
+}
+
+export function updateMedicalRecord({ id, token, body }) {
+  return apiRequest(`/api/medical-records/${encodeURIComponent(id)}`, { token, body, method: 'PATCH' })
+}
+
+export function addMedicalNote({ id, token, body }) {
+  return apiRequest(`/api/medical-records/${encodeURIComponent(id)}/notes`, { token, body, method: 'POST' })
+}

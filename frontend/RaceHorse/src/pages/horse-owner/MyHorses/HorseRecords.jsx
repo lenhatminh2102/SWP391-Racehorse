@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { downloadAdmissionDocument, saveDocumentDownload } from '../../../../api/admissionService.js'
 import { apiAssetUrl, apiRequest } from '../../../../api/apiClient.js'
-import { getHorseMedicalHistory, horseHealthStatuses } from '../../../../api/horseService.js'
-import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import MedicalHistory from '../../../features/medical/MedicalHistory.jsx'
 
 function requestDocument(file, token, signal) {
   if (file.source === 'ADMISSION') return downloadAdmissionDocument(file.admissionId, file.id, token, signal)
@@ -59,32 +58,7 @@ export function HorseDocumentLink({ file, token, className, missingFileMessage, 
   </>
 }
 
-const examType = { ADMISSION: 'Khám nhập chuồng', ROUTINE: 'Khám định kỳ', FOLLOW_UP: 'Tái khám', INCIDENT: 'Khám sự cố' }
 
-export function HorseMedicalHistory({ id, token, buttonClass }) {
-  const [page, setPage] = useState(0)
-  const [weightsOnly, setWeightsOnly] = useState(false)
-  const history = useApiQuery(getHorseMedicalHistory, token, { id, page, weightsOnly })
-  const items = history.data?.items ?? []
-  return (
-    <section>
-      <h3>Lịch sử khám và cân nặng</h3>
-      <label><input type="checkbox" checked={weightsOnly} onChange={(event) => { setWeightsOnly(event.target.checked); setPage(0) }} /> Chỉ xem lần có cân nặng</label>
-      {history.loading && <p role="status">Đang tải lịch sử khám…</p>}
-      {history.error && <p role="alert">{history.error.message} <button className={buttonClass} type="button" onClick={history.reload}>Thử lại</button></p>}
-      {history.data && (items.length ? <ul>
-        {items.map((entry) => <li key={entry.id}>
-          <strong>{entry.examDate?.slice(0, 10).split('-').reverse().join('/')} · {examType[entry.examType] || 'Khám thú y'}</strong>
-          {entry.weightKg != null && <> · {entry.weightKg} kg</>}
-          {entry.vetName && <> · {entry.vetName}</>}
-          {entry.healthStatus && <> · {horseHealthStatuses[entry.healthStatus]}</>}
-          {entry.diagnosis && <div>{entry.diagnosis}</div>}
-        </li>)}
-      </ul> : <p>Chưa có lần khám phù hợp.</p>)}
-      {history.data?.totalPages > 1 && <>
-        <button className={buttonClass} type="button" onClick={() => setPage(page - 1)} disabled={page === 0}>Trang trước</button>
-        <button className={buttonClass} type="button" onClick={() => setPage(page + 1)} disabled={page + 1 >= history.data.totalPages}>Trang sau</button>
-      </>}
-    </section>
-  )
+export function HorseMedicalHistory({ id, token }) {
+  return <MedicalHistory horseId={id} token={token} title="Lịch sử khám và cân nặng" allowWeightFilter />
 }

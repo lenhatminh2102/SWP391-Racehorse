@@ -9,6 +9,7 @@ import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { medicalPaths } from '../../../routes/workspaceRoutes.js'
 import { formatExamDay, getExamStatus } from './examStatus.js'
 import './AdmissionExams.css'
+import '../MedicalRecords/MedicalWorkspace.css'
 
 const feeFormat = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
 const weightFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
@@ -60,6 +61,12 @@ function ExamForm({ busy, onSubmit }) {
       healthStatus: fields.get('healthStatus'),
       fitForTraining: fields.get('fitForTraining') === 'true',
       weightKg: fields.get('weightKg') === '' ? null : Number(fields.get('weightKg')),
+      heartRateBpm: Number(fields.get('heartRateBpm')),
+      respiratoryRate: Number(fields.get('respiratoryRate')),
+      temperatureC: Number(fields.get('temperatureC')),
+      lastVaccinationDate: fields.get('lastVaccinationDate') || null,
+      lastDewormingDate: fields.get('lastDewormingDate') || null,
+      lastFarrierDate: fields.get('lastFarrierDate') || null,
       examFee: fields.get('examFee') === '' ? null : Number(fields.get('examFee')),
       approvedForAdmission: decision === '' ? null : decision === 'true',
     })
@@ -84,7 +91,15 @@ function ExamForm({ busy, onSubmit }) {
           <option value="false">Không</option>
         </select>
       </label>
-      <label className="vet-field">Cân nặng đo khi khám (kg)<input type="number" name="weightKg" min={50} max={1500} step="0.1" /></label>
+      <label className="vet-field">Cân nặng đo khi khám (kg)<input type="number" name="weightKg" min={50} max={1500} step="0.1" required /></label>
+      <div className="vet-medical-fields">
+        <label className="vet-field">Nhịp tim (bpm)<input type="number" name="heartRateBpm" min="20" max="250" step="1" required /></label>
+        <label className="vet-field">Nhịp thở (lần/phút)<input type="number" name="respiratoryRate" min="4" max="150" step="1" required /></label>
+        <label className="vet-field">Thân nhiệt (°C)<input type="number" name="temperatureC" min="35" max="42" step=".1" required /></label>
+        <label className="vet-field">Tiêm phòng gần nhất<input type="date" name="lastVaccinationDate" max={getOwnerToday()} /></label>
+        <label className="vet-field">Tẩy giun gần nhất<input type="date" name="lastDewormingDate" max={getOwnerToday()} /></label>
+        <label className="vet-field">Chăm sóc móng gần nhất<input type="date" name="lastFarrierDate" max={getOwnerToday()} /></label>
+      </div>
       <label className="vet-field">Phí khám (VNĐ)<input type="number" name="examFee" min={0} step="1" /></label>
       <AdmissionDecisionField disabled={busy} />
       <div className="vet-actions"><button className="vet-button vet-primary" type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu kết quả khám'}</button></div>
@@ -102,6 +117,15 @@ function ExamResult({ busy, exam, canDecide, awaitingAdmission, onDecide }) {
         <div><dt>Chẩn đoán</dt><dd>{exam.diagnosis}</dd></div>
         <div><dt>Tình trạng sức khỏe</dt><dd>{healthLabels[exam.healthStatus] || 'Chưa cập nhật'}</dd></div>
         <div><dt>Có thể tập luyện</dt><dd>{exam.fitForTraining ? 'Có' : 'Không'}</dd></div>
+        {exam.weightKg != null && <div><dt>Cân nặng</dt><dd>{weightFormat.format(exam.weightKg)} kg</dd></div>}
+        {exam.admissionHealth?.heartRateBpm != null && <div><dt>Sinh hiệu</dt><dd>
+          {exam.admissionHealth.heartRateBpm} bpm · {exam.admissionHealth.respiratoryRate} lần/phút · {exam.admissionHealth.temperatureC} °C
+        </dd></div>}
+        {[
+          ['Tiêm phòng gần nhất', exam.admissionHealth?.lastVaccinationDate],
+          ['Tẩy giun gần nhất', exam.admissionHealth?.lastDewormingDate],
+          ['Chăm sóc móng gần nhất', exam.admissionHealth?.lastFarrierDate],
+        ].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         {exam.examFee != null && <div><dt>Phí khám</dt><dd>{feeFormat.format(exam.examFee)}</dd></div>}
         <div><dt>Kết luận nhập chuồng</dt><dd>{decisionLabel(exam.approvedForAdmission)}</dd></div>
       </dl>

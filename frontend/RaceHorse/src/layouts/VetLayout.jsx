@@ -8,6 +8,7 @@ import AdmissionExams from '../pages/veterinarian/AdmissionExams/AdmissionExams.
 import { medicalPaths } from '../routes/workspaceRoutes.js'
 import './VetLayout.css'
 
+const IncidentWorkspace = lazy(() => import('../features/medical/IncidentWorkspace.jsx'))
 const MedicalWorkspace = lazy(() => import('../pages/veterinarian/MedicalRecords/MedicalWorkspace.jsx'))
 const CareSchedule = lazy(() => import('../pages/veterinarian/PreventiveCare/CareSchedule.jsx'))
 const TrainingLockWorkspace = lazy(() => import('../pages/veterinarian/TrainingLocks/TrainingLockWorkspace.jsx'))
@@ -15,6 +16,7 @@ const TrainingLockWorkspace = lazy(() => import('../pages/veterinarian/TrainingL
 const navigation = [
   { key: 'dashboard', href: medicalPaths.dashboard, label: 'Tổng quan', icon: 'dashboard' },
   { key: 'admissions', href: medicalPaths.admissions, label: 'Khám nhập chuồng', icon: 'clipboard' },
+  { key: 'incidents', href: medicalPaths.incidents, label: 'Hộp thư sự cố', icon: 'bell' },
   { key: 'health', href: medicalPaths.health, label: 'Khám và điều trị', icon: 'cross' },
   { key: 'care', href: medicalPaths.care, label: 'Chăm sóc dự phòng', icon: 'vaccine' },
   { key: 'locks', href: medicalPaths.locks, label: 'Khóa huấn luyện', icon: 'lock' },
@@ -72,9 +74,10 @@ export default function VetLayout({ user, session, page = 'dashboard', admission
       {page === 'admissions' && <AdmissionExams session={session} admissionId={admissionId} />}
       {page === 'profile' && <StaffProfile user={user} />}
       {page === 'training' && <TrainingWorkspace user={user} token={session.token} />}
-      {['health', 'care', 'locks'].includes(page) && (
+      {['incidents', 'health', 'care', 'locks'].includes(page) && (
         <Suspense fallback={<p role="status">Đang mở màn hình thú y…</p>}>
-          {page === 'health' && <MedicalWorkspace token={session.token} horseId={horseId} />}
+          {page === 'incidents' && <IncidentWorkspace user={user} token={session.token} />}
+          {page === 'health' && <MedicalWorkspace user={user} token={session.token} horseId={horseId} />}
           {page === 'care' && <CareSchedule token={session.token} />}
           {page === 'locks' && <TrainingLockWorkspace token={session.token} horseId={horseId} />}
         </Suspense>

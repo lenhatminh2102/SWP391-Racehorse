@@ -154,11 +154,25 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 | --- | --- | --- |
 | Tổng quan | `GET /api/training/dashboard`, `GET /api/horses/{id}/fitness` | Dashboard Trainer và thể trạng từng ngựa |
 | Giáo án | `GET/POST /api/training-plans`, `GET /api/training-plans/{id}`, `PUT /api/training-plans/{id}/close`, `GET /api/training-templates`, `GET /api/training-plans/uncovered-horses` | Trainer lập và đóng giáo án của ngựa phụ trách. Owner xem theo ngựa sở hữu. |
-| Lịch tập | `GET /api/training-sessions`, `GET/PUT /api/training-sessions/{id}`, `POST /api/training-plans/{planId}/sessions`, `POST /api/training-sessions/{id}/{cancel,complete,evaluate}` | Lịch theo ngày và chi tiết buổi tập. HLV phụ trách lưu lịch, xác nhận đã tập và đánh giá. |
+| Lịch tập | `GET /api/training-sessions`, `GET/PUT /api/training-sessions/{id}`, `POST /api/training-plans/{planId}/sessions`, `POST /api/training-sessions/{id}/{start,cancel,complete,evaluate}` | HLV phụ trách bắt đầu buổi vào ngày tập, xác nhận hoàn thành và đánh giá. Lịch hiển thị cả buổi đang thực hiện và buổi tạm chặn. |
 | Sinh hiệu và cảnh báo | `GET /api/training-sessions/pending-vitals`, `POST /api/training-sessions/{sessionId}/vital-signs`, `GET /api/threshold-alerts`, `PUT /api/threshold-alerts/{id}/handle` | Thú y nhập sinh hiệu trong khu y tế. HLV phụ trách và thú y xử lý cảnh báo theo quyền. |
 | Groom | `PUT /api/training-sessions/{id}/groom` | Endpoint có trong Swagger. Phạm vi Flow 2 đã chốt loại thao tác Groom khỏi giao diện. |
 
 Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. API tạo buổi tập hiện chỉ cho `HEAD_TRAINER` phụ trách ngựa gọi. Endpoint đánh giá lưu điểm, nhận xét và video. Backend còn cần phát sinh thông báo cho Owner sau khi lưu đánh giá.
+
+### Flow 3 — Sự cố, khám và khóa huấn luyện
+
+| Nhóm | API đang dùng | Service |
+| --- | --- | --- |
+| Sự cố | `GET/POST /api/incidents`, `GET /api/incidents/reportable-horses`, `GET /api/incidents/{id}`, `POST /api/incidents/{id}/{acknowledge,exam,close}` | `incidentService.js` |
+| Khám và điều trị | `GET /api/treatment/{queue,injury-locations,health-map}`, `GET /api/routine-exams/schedule`, `POST /api/horses/{id}/{routine-exams,treatment-exams}` | `medicalRecordsService.js` |
+| Lịch sử bệnh án | `GET /api/horses/{id}/medical-history`, `PATCH /api/medical-records/{id}`, `POST /api/medical-records/{id}/notes` | `horseService.js`, `medicalRecordsService.js` |
+| Thuốc và chi phí | `GET /api/supplies?category=MEDICINE`, `GET /api/supplies/stocks`, `GET /api/horses/{id}/costs?month=YYYY-MM` | `medicalInventoryService.js` |
+| Khóa tập | `GET/POST /api/horses/{id}/training-lock`, `POST /api/horses/{id}/training-lock/lift` | `trainingLockService.js` |
+| Dự phòng | `GET/POST /api/preventive-care`, `PUT /api/preventive-care/{id}`, `POST /api/preventive-care/{id}/{complete,cancel}` | `medicalCareService.js` |
+| Đăng ký đua bị ảnh hưởng | `GET /api/race-entries?horseId={id}`, `GET /api/race-entries/{id}` | `raceEntryService.js` |
+
+FE gửi thuốc cùng phiếu khám. API phụ trách trừ kho, ghi chi phí, đóng sự cố và hủy lượt đua theo nghiệp vụ. Sau khi đặt khóa, hiển thị số buổi đã hủy từ `canceledSessions`. Bác sĩ gỡ khóa riêng sau phiếu xác nhận hồi phục và HLV chọn mẫu Hồi phục cho giáo án đầu tiên.
 
 ## Endpoint còn thiếu hoặc chưa tích hợp
 

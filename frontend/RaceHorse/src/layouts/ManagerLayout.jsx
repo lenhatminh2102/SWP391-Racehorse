@@ -11,6 +11,8 @@ const sections = [
       { id: 'dashboard', href: '/manager/dashboard', label: 'Tổng quan', icon: 'grid' },
       { id: 'horses', href: '/manager/horses', label: 'Đàn ngựa', icon: 'horse' },
       { id: 'training', href: '/manager/training', label: 'Huấn luyện', icon: 'activity' },
+      { id: 'health', href: '/manager/health', label: 'Giám sát sức khỏe', icon: 'heart' },
+      { id: 'incidents', href: '/manager/incidents', label: 'Sự cố chuồng trại', icon: 'list' },
       { id: 'vet-shifts', href: '/manager/vet-shifts', label: 'Lịch trực thú y', icon: 'calendar' },
     ],
   },

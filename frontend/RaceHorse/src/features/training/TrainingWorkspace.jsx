@@ -38,7 +38,7 @@ const roleViews = {
 }
 
 const number = new Intl.NumberFormat('vi-VN')
-const statuses = { PLANNED: 'Đã lên lịch', DONE: 'Hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Vắng mặt' }
+const statuses = { PLANNED: 'Đã lên lịch', BLOCKED: 'Tạm chặn', IN_PROGRESS: 'Đang thực hiện', DONE: 'Hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Vắng mặt' }
 const healthLabels = { ELIGIBLE: 'Đủ điều kiện', MONITORING: 'Cần theo dõi', INJURED: 'Chấn thương', QUARANTINE: 'Cách ly' }
 const intensityLabels = { LIGHT: 'Nhẹ', MEDIUM: 'Vừa', HEAVY: 'Nặng' }
 
@@ -300,6 +300,15 @@ function FitnessView({ token, horseId, onSession, onBack }) {
           {data.trainingLocked && <span>Đang khóa huấn luyện</span>}
           <span>{data.openAlertCount ?? 0} cảnh báo chưa xử lý</span>
         </p>
+        {data.currentWeightKg != null && <section className="training-distance" aria-label="Cân nặng">
+          <h3>Cân nặng</h3>
+          <p><strong>{number.format(data.currentWeightKg)} kg</strong>{data.currentWeightDate && ` · ${localDate(data.currentWeightDate)}`}{data.currentWeightSourceName && ` · ${data.currentWeightSourceName}`}</p>
+          {data.weightChangeKg != null && <p>So với lần cân trước: {data.weightChangeKg > 0 ? '+' : ''}{number.format(data.weightChangeKg)} kg
+            {data.weightChangePct != null && ` (${number.format(data.weightChangePct)}%)`}</p>}
+          {data.weightHistory?.length > 0 && <ul>{data.weightHistory.map((reading, index) => (
+            <li key={`${reading.date}-${reading.source}-${index}`}><span>{localDate(reading.date)}</span><span>{reading.sourceName}</span><strong>{number.format(reading.weightKg)} kg</strong></li>
+          ))}</ul>}
+        </section>}
         {metrics.map(([key, label, unit, limit]) => {
           const values = recent.filter((item) => item[key] != null).toReversed()
           if (!values.length) return null
@@ -330,7 +339,7 @@ function FitnessView({ token, horseId, onSession, onBack }) {
   )
 }
 
-export default function TrainingWorkspace({ user, token, profile = false }) {
+export default function TrainingWorkspace({ user, token, children, medicalPage, profile = false }) {
   const { role, id: userId } = user
   const { tabs, title, description, staffRole } = roleViews[role]
   const owner = role === 'HORSE_OWNER'
@@ -482,10 +491,17 @@ export default function TrainingWorkspace({ user, token, profile = false }) {
     },
   }))
 
+  if (role === 'HEAD_TRAINER') {
+    navigation.push(
+      { key: 'health', label: 'Bản đồ sức khỏe', icon: 'cross', href: '/training/health' },
+      { key: 'incidents', label: 'Sự cố chuồng trại', icon: 'bell', href: '/training/incidents' },
+    )
+  }
+
   return (
-    <DashboardShell className="training-staff" role={staffRole} home={getWorkspacePath(role)} navigation={navigation} page={profile ? 'profile' : activeTab}
+    <DashboardShell className="training-staff" role={staffRole} home={getWorkspacePath(role)} navigation={navigation} page={medicalPage || (profile ? 'profile' : activeTab)}
       mainId="training-main" actions={<StaffTrainingAccount user={user} roleLabel={staffRole} token={token} profile={profile} />}>
-      {profile ? <StaffProfile user={user} /> : workspace}
+      {children ?? (profile ? <StaffProfile user={user} /> : workspace)}
     </DashboardShell>
   )
 }

@@ -106,7 +106,7 @@ export default function AdmissionNotifications({ token, role, open: controlledOp
                   <span>{notice.content}</span>
                   {getAdmissionRoute(notice.link)?.role === role && <a className="admission-notification-link" href={notice.link}>Mở hồ sơ</a>}
                   {trainingPath && <a className="admission-notification-link" href={trainingPath}>Mở huấn luyện</a>}
-                  {medicalPath && <a className="admission-notification-link" href={medicalPath}>Mở lịch thú y</a>}
+                  {medicalPath && <a className="admission-notification-link" href={medicalPath}>Xem chi tiết</a>}
                   {!notice.read && <button className="vet-text-button" type="button" onClick={() => markRead(notice)} disabled={marking}>Đánh dấu đã đọc</button>}
                 </li>
               )

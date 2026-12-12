@@ -1,3 +1,5 @@
+import { getTrainingLockHistory } from '../../../api/trainingLockService.js'
+import { clinicalDateTime } from '../medical/medicalRules.js'
 import { useCallback, useRef, useState } from 'react'
 import {
   closeTrainingPlan,
@@ -21,7 +23,7 @@ const phases = {
 }
 
 const planStatuses = { ACTIVE: 'Đang áp dụng', CLOSED: 'Đã đóng' }
-const sessionStatuses = { PLANNED: 'Đã lên lịch', DONE: 'Hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Vắng tập' }
+const sessionStatuses = { PLANNED: 'Đã lên lịch', BLOCKED: 'Tạm chặn', IN_PROGRESS: 'Đang thực hiện', DONE: 'Hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Vắng tập' }
 
 function dateLabel(value) {
   return value ? value.slice(0, 10).split('-').reverse().join('/') : '—'
@@ -42,6 +44,18 @@ function PlanStatus({ plan }) {
   return <span className="training-plans-status" data-active={plan.status === 'ACTIVE'}>{plan.statusName || planStatuses[plan.status] || plan.status}</span>
 }
 
+async function requiresRecovery({ id, token, signal }) {
+  const history = await getTrainingLockHistory({ id, token, signal })
+  const latestLift = Math.max(...history.filter((lock) => lock.liftedAt).map((lock) => clinicalDateTime(lock.liftedAt)))
+  if (!Number.isFinite(latestLift)) return false
+  let page = 0
+  while (true) {
+    const plans = await listTrainingPlans({ horseId: id, token, signal, page, size: 100 })
+    if (plans.items.some((plan) => clinicalDateTime(plan.createdAt) >= latestLift)) return false
+    if (++page >= plans.totalPages) return true
+  }
+}
+
 function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }) {
   const templates = useApiQuery(listTrainingTemplates, token)
   const horses = assignedHorses?.filter((horse) => !trainingRestriction(horse))
@@ -53,6 +67,8 @@ function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }
   const posting = useRef(false)
   const template = templates.data?.find((item) => String(item.id) === templateId)
   const selectedHorse = horses?.find((horse) => sameTrainingId(horse.id, horseChoice))
+  const recovery = useApiQuery(requiresRecovery, token, { id: selectedHorse?.id, enabled: !!selectedHorse })
+  const validTemplate = template && (!recovery.data || template.phase === 'RECOVERY')
   const earliestEndDate = getEarliestTrainingPlanEndDate(startDate)
   const durationHint = `Giáo án cần ít nhất ${MIN_TRAINING_PLAN_DAYS} ngày, tính cả ngày bắt đầu và ngày kết thúc.`
 
@@ -61,7 +77,7 @@ function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }
     if (posting.current) return
     const fields = new FormData(event.currentTarget)
     const endDate = fields.get('endDate')
-    if (!selectedHorse || !template || !earliestEndDate || !endDate) {
+    if (!selectedHorse || !validTemplate || !earliestEndDate || !endDate) {
       setError('Chọn ngựa, mẫu giáo án, ngày bắt đầu và ngày kết thúc.')
       return
     }
@@ -108,9 +124,9 @@ function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }
           </label>
           <label className="training-field">
             Mẫu giáo án
-            <select required value={templateId} onChange={(event) => setTemplateId(event.target.value)} disabled={!templates.data?.length}>
+            <select required value={validTemplate ? templateId : ''} onChange={(event) => setTemplateId(event.target.value)} disabled={!templates.data?.length}>
               <option value="">Chọn mẫu</option>
-              {(templates.data || []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              {(templates.data || []).map((item) => <option key={item.id} value={item.id} disabled={recovery.data && item.phase !== 'RECOVERY'}>{item.name}</option>)}
             </select>
           </label>
           <label className="training-field">
@@ -124,7 +140,9 @@ function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }
           </label>
           <label className="training-field training-plans-wide">Mục tiêu <textarea name="goal" rows="3" maxLength="500" /></label>
         </fieldset>
-        {template && (
+        <QueryMessage query={recovery} loading="Đang kiểm tra lần gỡ khóa…" />
+        {recovery.data && <p>Giáo án đầu tiên sau khi gỡ khóa phải chọn mẫu Hồi phục.</p>}
+        {validTemplate && (
           <aside className="training-plans-template" aria-label="Thông tin mẫu">
             <h3>{template.phaseName || phases[template.phase]}</h3>
             <dl>
@@ -138,7 +156,7 @@ function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }
         {templates.data?.length === 0 && <p className="training-plans-empty">Hiện chưa có mẫu giáo án.</p>}
         {error && <p className="training-error" role="alert">{error}</p>}
         <div className="training-plans-actions">
-          <button className="training-button training-button-primary" type="submit" disabled={pending || !selectedHorse || !template}>{pending ? 'Đang tạo…' : 'Lưu giáo án'}</button>
+          <button className="training-button training-button-primary" type="submit" disabled={pending || recovery.loading || !selectedHorse || !validTemplate}>{pending ? 'Đang tạo…' : 'Lưu giáo án'}</button>
         </div>
       </form>
     </section>
@@ -203,8 +221,10 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
     }
   }
 
-  const upcoming = plan?.sessions?.filter((session) => session.status === 'PLANNED' && session.sessionDate >= today) ?? []
-  const history = plan?.sessions?.filter((session) => session.status !== 'PLANNED' || session.sessionDate < today) ?? []
+  const isUpcoming = (session) => session.status === 'IN_PROGRESS'
+    || (['PLANNED', 'BLOCKED'].includes(session.status) && session.sessionDate >= today)
+  const upcoming = plan?.sessions?.filter(isUpcoming) ?? []
+  const history = plan?.sessions?.filter((session) => !isUpcoming(session)) ?? []
   const completedCount = history.filter((session) => session.status === 'DONE').length
   const plannedCount = plan?.sessions?.filter((session) => session.status !== 'CANCELED').length ?? 0
 
