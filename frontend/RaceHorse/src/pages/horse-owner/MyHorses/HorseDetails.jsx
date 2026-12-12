@@ -150,7 +150,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
               </div>}
             </div>
           </div>
-          <div className="owner-horse-controls">
+          <div className="owner-horse-controls owner-detail-tools">
             {editable && (
               <button type="button" className="owner-secondary-button" disabled={editPending} onClick={() => onEdit(id)}>Chỉnh sửa</button>
             )}

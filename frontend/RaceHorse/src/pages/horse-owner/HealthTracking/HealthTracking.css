@@ -10,7 +10,7 @@
   justify-content: space-between;
   gap: 2rem;
 }
-.owner-care-page > .dashboard-heading { margin-bottom: 1.25rem; }
+.owner-care-page > .dashboard-heading { margin-bottom: 1.25rem; border-inline-start: .25rem solid var(--owner-copper); background: var(--owner-card); }
 .owner-care-record h2, .owner-care-record h3, .owner-care-message h2 {
   color: var(--care-brand);
   font-family: var(--owner-display);
@@ -34,25 +34,28 @@
   width: 100%;
   padding: .55rem .75rem;
   border: 1px solid var(--owner-rule);
-  border-radius: 4px;
-  background: #fff;
+  border-radius: .55rem;
+  background: var(--owner-card);
   color: var(--care-brand);
   font: inherit;
 }
 .owner-care-page :focus-visible { outline: 2px solid var(--owner-focus); outline-offset: 3px; }
 .owner-care-record { border-radius: var(--dashboard-radius); overflow: clip; background: var(--owner-card); border: 1px solid var(--care-line); }
-.owner-care-identity { align-items: center; justify-content: start; padding: 1.8rem 2rem; background: var(--owner-sand); }
-.owner-care-photo { display: grid; flex: none; width: 6.5rem; height: 6.5rem; place-items: center; overflow: hidden; border-radius: 4px; background: var(--owner-sand); color: var(--care-brand); }
+.owner-care-identity { align-items: center; justify-content: start; padding: clamp(1.15rem, 4vw, 2rem); background: #32231b; color: #fff8ef; }
+.owner-care-identity h2 { color: #fff8ef; }
+.owner-care-identity :focus-visible { outline-color: #f3c8a6; }
+.owner-care-photo { display: grid; flex: none; width: clamp(4.5rem, 11vw, 6.75rem); aspect-ratio: 1; place-items: center; overflow: hidden; border: 1px solid #8a6f5c; border-radius: .72rem; background: #4a3428; color: #f1d1ae; }
 .owner-care-photo img { width: 100%; height: 100%; object-fit: cover; }
 .owner-care-photo svg { width: 3.5rem; height: 3.5rem; }
-.owner-care-code { font-variant-numeric: tabular-nums; letter-spacing: .08em; color: var(--owner-muted); font-size: .78rem; font-weight: 650; }
+.owner-care-code { font-variant-numeric: tabular-nums; letter-spacing: .08em; color: #e1c4ad; font-size: .78rem; font-weight: 650; }
 .owner-care-identity h2 { margin: .2rem 0 .3rem; font-size: clamp(2rem, 3vw, 3rem); }
 .owner-care-identity div { min-width: 0; }
-.owner-care-identity p:last-child { color: var(--care-muted); }
+.owner-care-identity p:last-child { color: #e1c4ad; overflow-wrap: anywhere; }
 .owner-care-profile-link, .owner-care-text-link { color: var(--care-brand); display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; text-underline-offset: 4px; font-weight: 650; }
-.owner-care-profile-link { margin-left: auto; white-space: nowrap; }
+.owner-care-page .owner-care-profile-link { margin-left: auto; color: #fff0e0; white-space: nowrap; }
 .owner-care-body { display: grid; grid-template-columns: minmax(16rem, .72fr) minmax(0, 1.28fr); }
-.owner-care-findings, .owner-care-history { padding: 2rem; min-width: 0; }
+.owner-care-findings, .owner-care-history { padding: clamp(1.15rem, 4vw, 2rem); min-width: 0; }
+.owner-care-findings { background: #faf1e6; }
 .owner-care-history { border-left: 1px solid var(--care-line); overflow-wrap: anywhere; }
 .owner-care-record h3 { font-size: 1.65rem; }
 .owner-care-findings dl { margin: 1rem 0; }
@@ -70,6 +73,7 @@
 .owner-care-message h2 { font-size: 1.65rem; }
 @media (max-width: 55rem) {
   .owner-care-identity { flex-wrap: wrap; gap: 1rem; }
+  .owner-care-page .owner-care-profile-link { margin-left: 0; }
   .owner-care-body { grid-template-columns: 1fr; }
   .owner-care-history { border-left: 0; border-top: 1px solid var(--care-line); }
 }

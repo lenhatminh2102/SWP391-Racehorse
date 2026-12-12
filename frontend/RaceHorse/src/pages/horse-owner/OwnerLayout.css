@@ -9,7 +9,7 @@
   --owner-sand: var(--dashboard-wash);
   --owner-focus: var(--dashboard-focus);
   --owner-display: var(--dashboard-title);
-  --owner-body: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  --owner-body: var(--hm-font-body, 'Be Vietnam Pro', 'Segoe UI', sans-serif);
   font: .95rem/1.55 var(--owner-body);
 }
 
@@ -27,7 +27,7 @@
   align-items: center;
   padding: .2rem .4rem;
   border: 0;
-  border-radius: .25rem;
+  border-radius: .55rem;
   background: transparent;
   font: 550 .86rem/1.5 var(--owner-body);
   color: var(--owner-ink);

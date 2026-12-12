@@ -1,20 +1,21 @@
 .owner-eyebrow { color: #92735c; font-size: 0.62rem; font-weight: 750; letter-spacing: 0.14em; }
-.owner-health-badge { display: inline-flex; align-items: center; gap: 0.42rem; width: fit-content; padding: 0.32rem 0.56rem; border-radius: 2rem; font-size: .76rem; font-weight: 650; line-height: 1.2; white-space: nowrap; }
-.owner-health-badge > span { width: 0.38rem; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
-.owner-health-badge-ready { color: #426843; background: #eaf2e7; }
-.owner-health-badge-watch { color: #8f6a2e; background: #f8f0dc; }
+.owner-health-badge { display: inline-flex; align-items: center; gap: .42rem; width: fit-content; max-width: 100%; padding: .34rem .62rem; border-radius: 2rem; font-size: .76rem; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+.owner-health-badge > span { width: .38rem; flex: none; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
+.owner-health-badge-ready { color: #315947; background: #e1eee5; }
+.owner-health-badge-watch { color: #775019; background: #f5e8cf; }
 .owner-section { min-width: 0; padding: 1.25rem; border: 1px solid var(--owner-rule); border-radius: 0.55rem; background: var(--owner-card); scroll-margin-block-start: 1.25rem; }
 .owner-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-block-end: 1rem; }
 .owner-section-heading h2 { margin-block-start: 0.2rem; font-family: var(--owner-display); font-size: 1.25rem; font-weight: 650; letter-spacing: -0.035em; }
 .owner-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-end: 1.4rem; }
 .owner-page-heading h1 { margin-block-start: 0.35rem; font-family: var(--owner-display); font-size: clamp(2rem, 3vw, 2.6rem); font-weight: 650; letter-spacing: -0.045em; line-height: 1.1; }
 .owner-page-subtitle { margin-block-start: 0.4rem !important; color: var(--owner-muted); font-size: 0.8rem; }
-.owner-primary-button, .owner-secondary-button { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.65rem 1rem; border: 1px solid var(--owner-brown); border-radius: 0.35rem; font: inherit; font-size: .875rem; font-weight: 650; text-decoration: none; cursor: pointer; transition: background 150ms ease, color 150ms ease; }
+.owner-primary-button, .owner-secondary-button { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.65rem 1rem; border: 1px solid var(--owner-brown); border-radius: .55rem; font: inherit; font-size: .875rem; font-weight: 650; text-decoration: none; cursor: pointer; transition: background 150ms ease, color 150ms ease; }
 .owner-primary-button { color: #fff8f0 !important; background: var(--owner-brown); }
 .owner-primary-button:hover { color: #fff !important; background: var(--color-bay-dark); }
 .owner-primary-button > span { font-size: 1.1rem; line-height: 1; }
 .owner-secondary-button { border-color: var(--owner-rule); color: var(--owner-ink); background: var(--owner-card); }
 .owner-secondary-button:hover { background: var(--owner-sand); }
+.owner-site :is(.owner-primary-button, .owner-secondary-button):disabled { opacity: .55; cursor: not-allowed; }
 .owner-inline-notice { margin-block-end: 1rem !important; padding: 0.7rem 0.85rem; border: 1px solid #d8e3d0; border-radius: 0.4rem; color: #52694d; background: #eff5eb; font-size: 0.75rem; }
 .owner-horses-page { padding: clamp(1rem, 2.5vw, 1.5rem); }
 .owner-horses-toolbar { flex-wrap: wrap; margin-block-end: 1.25rem; }

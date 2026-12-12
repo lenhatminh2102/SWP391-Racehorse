@@ -310,7 +310,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   return (
     <OwnerLayout user={user} page="horses" horseCount={loading || listError ? undefined : horses.length}>
       {detailId == null && <div className="owner-directory-heading">
-        <DashboardHeading title="Ngựa của tôi" description="Mở hồ sơ để xem tiến độ nhập chuồng, sức khỏe và huấn luyện của từng ngựa.">
+        <DashboardHeading title="Ngựa của tôi" description="Quản lý từng hồ sơ ngựa, từ bản nháp đến khi được câu lạc bộ tiếp nhận.">
           <button className="owner-primary-button" type="button" disabled={pendingEdit !== null} onClick={() => openHorseForm()}><span aria-hidden="true">+</span> Thêm ngựa</button>
         </DashboardHeading>
       </div>}
@@ -369,9 +369,9 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
           <div className="owner-horse-collection">
             {visibleHorses.slice(currentPage * 20, (currentPage + 1) * 20).map((horse) => (
               <article className="owner-horse-tile" key={horse.apiId}>
-                <div className="owner-horse-tile-heading">
-                  <div className="owner-horse-thumbnail"><HorseCardImage key={horse.photo} photo={apiAssetUrl(horse.photo)} name={horse.name} /></div>
-                  <div>
+                <div className="owner-horse-thumbnail"><HorseCardImage key={horse.photo} photo={apiAssetUrl(horse.photo)} name={horse.name} /></div>
+                <div className="owner-horse-tile-body">
+                  <div className="owner-horse-tile-heading">
                     <p className="owner-horse-code">{horse.id}</p>
                     <h3><a id={`owner-horse-link-${horse.apiId}`} href={`/owner/horses?horseId=${horse.apiId}`} onClick={(event) => {
                       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -381,28 +381,32 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                     }}>{horse.name}<span aria-hidden="true"> ↗</span></a></h3>
                     <p className="owner-horse-description">{[horse.breed, horse.age].filter((value) => value && value !== 'Chưa cập nhật').join(' · ')}</p>
                   </div>
-                </div>
-                <RegistrationBadge status={horse.registrationStatus} admission={latestAdmissions.get(horse.apiId)} />
-                {!admissions.loading && !admissions.error && canAmendOwnerHorse(horse, user, latestAdmissions.get(horse.apiId)) && (
-                  <div className="owner-horse-controls owner-tile-draft-actions">
-                    {canDeleteOwnerHorse(horse, user, latestAdmissions.get(horse.apiId)) &&
-                      <DraftDelete id={horse.apiId} name={horse.name} token={token} user={user} onDeleted={handleDeleted} />}
-                    <button className="owner-secondary-button" type="button" disabled={pendingEdit !== null} onClick={() => openEditHorse(horse.apiId)}>Chỉnh sửa</button>
-                    <button className="owner-primary-button" type="button" onClick={() => {
+                  <RegistrationBadge status={horse.registrationStatus} admission={latestAdmissions.get(horse.apiId)} />
+                  <dl className="owner-horse-tile-facts">
+                    <div><dt>Sức khỏe</dt><dd>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</dd></div>
+                    <div><dt>Ô chuồng</dt><dd>{horse.stallCode || 'Chưa xếp chuồng'}</dd></div>
+                  </dl>
+                  {!admissions.loading && !admissions.error && canAmendOwnerHorse(horse, user, latestAdmissions.get(horse.apiId)) && (
+                    <div className="owner-horse-controls owner-tile-draft-actions">
+                      {canDeleteOwnerHorse(horse, user, latestAdmissions.get(horse.apiId)) &&
+                        <DraftDelete id={horse.apiId} name={horse.name} token={token} user={user} onDeleted={handleDeleted} />}
+                      <button className="owner-secondary-button" type="button" disabled={pendingEdit !== null} onClick={() => openEditHorse(horse.apiId)}>Chỉnh sửa</button>
+                      <button className="owner-primary-button" type="button" onClick={() => {
+                        detailsTrigger.current = horse.apiId
+                        selectHorseDetails(horse.apiId, true, true)
+                      }}>{horse.registrationStatus === 'REJECTED' && latestAdmissions.get(horse.apiId)?.status !== 'RETURNED' ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>
+                    </div>
+                  )}
+                  <div className="owner-horse-shortcuts">
+                    {admissions.data && isAdmittedOwnerHorse(horse, latestAdmissions.get(horse.apiId)) && <>
+                      <a href={`/owner/health?horseId=${horse.apiId}`}>Sức khỏe</a>
+                      <a href={`/owner/training?horse=${horse.apiId}&view=plans`}>Huấn luyện</a>
+                    </>}
+                    <button type="button" aria-label={`Giấy tờ của ${horse.name}`} onClick={() => {
                       detailsTrigger.current = horse.apiId
-                      selectHorseDetails(horse.apiId, true, true)
-                    }}>{horse.registrationStatus === 'REJECTED' && latestAdmissions.get(horse.apiId)?.status !== 'RETURNED' ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>
+                      selectHorseDetails(horse.apiId, true)
+                    }}>Giấy tờ</button>
                   </div>
-                )}
-                <div className="owner-horse-shortcuts">
-                  {admissions.data && isAdmittedOwnerHorse(horse, latestAdmissions.get(horse.apiId)) && <>
-                    <a href={`/owner/health?horseId=${horse.apiId}`}>Sức khỏe</a>
-                    <a href={`/owner/training?horse=${horse.apiId}&view=plans`}>Huấn luyện</a>
-                  </>}
-                  <button type="button" aria-label={`Giấy tờ của ${horse.name}`} onClick={() => {
-                    detailsTrigger.current = horse.apiId
-                    selectHorseDetails(horse.apiId, true)
-                  }}>Giấy tờ</button>
                 </div>
               </article>
             ))}
