@@ -7,6 +7,7 @@ import {
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { buildTrainingSessionRequest, canCompleteTrainingSession, canEvaluateTrainingSession, canScheduleTrainingSession, sessionTimeRange, exerciseLabels, formatTime, isWithinSessionHours, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { trainingWeek } from './trainingWeek.js'
 import './TrainingSchedule.css'
 
 const surfaceLabels = { TURF: 'Cỏ', DIRT: 'Đất', SYNTHETIC: 'Tổng hợp', SAND: 'Cát' }
@@ -97,6 +98,15 @@ function SessionList({ token, role, userId, horseIds, date, onDate, onSession, r
           <button type="button" className="training-button" onClick={() => onDate(getOwnerToday())}>Hôm nay</button>
         </div>
       </header>
+      <div className="training-week" role="group" aria-label="Chọn ngày trong tuần">
+        {trainingWeek(date).map((day, index) => (
+          <button type="button" key={day} onClick={() => onDate(day)} aria-pressed={date === day}
+            aria-label={(index === 6 ? 'Chủ nhật' : 'Thứ ' + (index + 2)) + ' ngày ' + formatDate(day)}>
+            <span>{index === 6 ? 'CN' : 'T' + (index + 2)}</span>
+            <time dateTime={day}>{day.slice(-2)}</time>
+          </button>
+        ))}
+      </div>
       <QueryFeedback query={board} loadingText="Đang tải lịch tập…" />
       {sessions?.length === 0 && <p className="training-session-empty" role="status">{groom ? 'Bạn chưa được giao buổi tập nào vào ngày' : 'Không có buổi tập ngày'} {formatDate(date)}.</p>}
       {sessions?.length > 0 && (

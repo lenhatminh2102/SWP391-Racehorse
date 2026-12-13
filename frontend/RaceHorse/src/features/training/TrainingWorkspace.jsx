@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import StaffProfile from '../../pages/account/StaffProfile.jsx'
-import stablePhoto from '../../assets/images/horsemaster-stable.webp'
+import stablePhoto from '../../assets/images/pexels-1996333.jpg'
 import { listOwnerClubHorses } from '../../../api/ownerService.js'
 import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listThresholdAlerts, listUncoveredHorses } from '../../../api/trainingService.js'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
@@ -448,10 +448,19 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   const needsRoster = personal && ['overview', 'schedule'].includes(view)
   const scopeReady = !needsRoster || Boolean(assignedHorses)
 
+  const trainerHeadings = {
+    overview: ['Tổng quan huấn luyện', description],
+    plans: ['Giáo án huấn luyện', 'Chọn ngựa để xem các giai đoạn và buổi tập trong giáo án.'],
+    schedule: ['Lịch buổi tập', 'Xem lịch theo ngày và ghi nhận kết quả từng buổi.'],
+    alerts: ['Cảnh báo sau tập', 'Kiểm tra chỉ số vượt ngưỡng của từng ngựa.'],
+    fitness: ['Thể trạng ngựa', 'Theo dõi cự ly và kết quả tập luyện.'],
+    session: ['Chi tiết buổi tập', 'Đối chiếu mục tiêu với kết quả thực tế.'],
+  }
+  const [heading, helper] = (trainer && trainerHeadings[view]) || [title, description]
   const showOverviewPhoto = trainer && view === 'overview'
   const workspace = (
     <div className={`training-workspace ${className}`}>
-      <DashboardHeading title={showOverviewPhoto ? 'Tổng quan huấn luyện' : title} description={description}
+      <DashboardHeading title={heading} description={helper}
         image={showOverviewPhoto ? stablePhoto : undefined} featured={showOverviewPhoto}
         controls={scopedView ? <label className="training-field">Phạm vi
           <select value={showClub ? 'club' : 'mine'} onChange={(event) => setShowClub(event.target.value === 'club')}>

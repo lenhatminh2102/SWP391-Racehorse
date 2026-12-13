@@ -194,3 +194,9 @@
     flex: 1 1 180px;
   }
 }
+
+
+.training-plans-filters { background: var(--hm-paper); padding: 1rem; border-radius: .85rem; align-items:end; }
+.training-plans-filters .training-field { flex: 1 1 12rem; }
+.training-plans dd { overflow-wrap:anywhere; }
+.training-plans-form fieldset { padding-block: .75rem; border-top: 1px solid var(--training-line); }

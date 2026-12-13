@@ -328,7 +328,7 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
       ) : (
         <section className="training-panel training-plans-surface" aria-labelledby="training-plans-title">
           <header className="training-plans-heading">
-            <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Giáo án huấn luyện'}</h2>{!owner && <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}</div>
+            <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Danh sách giáo án'}</h2>{!owner && <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}</div>
             {trainer && <button type="button" className="training-button training-button-primary" onClick={() => setCreating(true)}>Tạo giáo án</button>}
           </header>
           <div className="training-plans-filters">
