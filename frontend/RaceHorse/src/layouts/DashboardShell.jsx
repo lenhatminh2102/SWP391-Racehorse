@@ -1,5 +1,5 @@
-import { useId, useState } from 'react'
-import horseMasterLogo from '../assets/images/horsemaster-logo.svg'
+import { useEffect, useId, useRef, useState } from 'react'
+import horseMasterLogo from '../assets/images/horse-mark.svg'
 import { VetIcon } from '../components/ui/VetControls.jsx'
 import './DashboardShell.css'
 
@@ -12,10 +12,16 @@ function Brand({ home, mobile = false }) {
   )
 }
 
-export default function DashboardShell({ className, role, home, navigation, page, actions, mainId, children }) {
+export default function DashboardShell({ className, role, home, navigation, page, actions, mainId, iconComponent: Icon = VetIcon, children }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const navigationId = useId()
   const current = navigation.flatMap((item) => [item, ...(item.children ?? [])]).find((item) => item.key === page)
+
+  const toggle = useRef(null)
+  const nav = useRef(null)
+  useEffect(() => {
+    if (menuOpen) (nav.current.querySelector('a[aria-current]') || nav.current.querySelector('a'))?.focus()
+  }, [menuOpen])
 
   function selectLink(event, handler) {
     handler?.(event)
@@ -23,20 +29,23 @@ export default function DashboardShell({ className, role, home, navigation, page
   }
 
   return (
-    <div className={`dashboard-shell ${className}`}>
+    <div className={`dashboard-shell ${className}`} onKeyDown={(event) => {
+      if (menuOpen && event.key === 'Escape') { setMenuOpen(false); toggle.current.focus() }
+    }}>
       <a className="dashboard-skip" href={`#${mainId}`}>Đến nội dung chính</a>
       <aside className="dashboard-sidebar" data-open={menuOpen}>
         <div className="dashboard-sidebar-inner">
           <Brand home={home} />
-          <nav id={navigationId} className="dashboard-navigation" aria-label={`Điều hướng ${role.toLowerCase()}`}>
-            {navigation.map(({ key, label, href, icon, onClick, children: subItems }) => {
+          <nav ref={nav} id={navigationId} className="dashboard-navigation" aria-label={`Điều hướng ${role.toLowerCase()}`}>
+            {navigation.map(({ key, label, href, icon, group, onClick, children: subItems }) => {
               const activeChild = subItems?.some((item) => item.key === page)
               const expanded = subItems && (key === page || activeChild)
               const link = <a key={key} href={href} onClick={(event) => selectLink(event, onClick)}
                 aria-current={key === page ? 'page' : undefined} data-active-child={activeChild || undefined}>
-                <VetIcon name={icon} /><span>{label}</span>
+                <Icon name={icon} /><span>{label}</span>
                 {subItems && <span className="dashboard-nav-chevron"><VetIcon name={expanded ? 'chevronDown' : 'chevronRight'} /></span>}
               </a>
+              if (group) return <div className="dashboard-group" key={key}><p>{group}</p>{link}</div>
               return subItems ? <div className="dashboard-nav-group" key={key}>
                 {link}
                 {expanded && <div className="dashboard-nav-children" role="group" aria-label={label}>
@@ -54,13 +63,13 @@ export default function DashboardShell({ className, role, home, navigation, page
       </aside>
       <header className="dashboard-topbar">
         <div className="dashboard-mobile-brand">
-          <button className="dashboard-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls={navigationId}
+          <button ref={toggle} className="dashboard-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls={navigationId}
             aria-label={menuOpen ? 'Đóng điều hướng' : 'Mở điều hướng'} onClick={() => setMenuOpen((open) => !open)}>
             <span aria-hidden="true" />
           </button>
           <Brand home={home} mobile />
         </div>
-        <div className="dashboard-topbar-path"><span>{role}</span>{current && <><VetIcon name="chevronRight" /><strong>{current.label}</strong></>}</div>
+        <div className="dashboard-topbar-path"><a href={home}>{role}</a>{(current || page === 'profile') && <><VetIcon name="chevronRight" /><strong>{current?.label || 'Hồ sơ cá nhân'}</strong></>}</div>
         {actions}
       </header>
       <main className="dashboard-main" id={mainId} tabIndex={-1}>{children}</main>

@@ -8,7 +8,7 @@
   --vet-tint: var(--owner-sand);
   --vet-radius: 4px;
 }
-.admission-notification-menu[data-owner] .vet-bell { color: currentColor !important; cursor: pointer; }
+.admission-notification-menu[data-owner] .vet-bell { color: var(--vet-brand); cursor: pointer; }
 .admission-notification-menu[data-owner] .vet-bell:is(:hover,[aria-expanded="true"]) { color: var(--vet-brand) !important; background: var(--vet-tint); }
 .admission-notification-menu[data-owner] .vet-notices {
   width: min(24rem, 90vw);
