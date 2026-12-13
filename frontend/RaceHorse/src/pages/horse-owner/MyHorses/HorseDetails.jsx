@@ -6,6 +6,7 @@ import {
   horseSexes,
 } from '../../../../api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import HorsePortrait from '../HorsePortrait.jsx'
 import { HealthBadge, RegistrationBadge } from '../OwnerLayout.jsx'
 import DraftDelete from './DraftDelete.jsx'
@@ -135,7 +136,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
 
   return (
     <section id="owner-horse-details" className="owner-horse-details" aria-labelledby="owner-detail-heading">
-      <button type="button" className="owner-detail-back" onClick={onClose}><span aria-hidden="true">←</span> Danh sách ngựa</button>
+      <button type="button" className="owner-detail-back" onClick={onClose}><VetIcon name="chevronLeft" /> Danh sách ngựa</button>
       <header className="owner-detail-hero">
         <div className="owner-detail-hero-top">
           <div className="owner-detail-identity">
@@ -152,13 +153,13 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
           </div>
           <div className="owner-horse-controls owner-detail-tools">
             {editable && (
-              <button type="button" className="owner-secondary-button" disabled={editPending} onClick={() => onEdit(id)}>Chỉnh sửa</button>
+              <button type="button" className="owner-secondary-button" disabled={editPending} onClick={() => onEdit(id)}><VetIcon name="edit" />Chỉnh sửa</button>
             )}
             {editable && canDeleteOwnerHorse(horse, user, dossier) && <DraftDelete id={id} name={horse.name} token={token} user={user} onDeleted={onDeleted} />}
             {admissionId != null && canAmendOwnerHorse(horse, user, dossier) &&
               <a className="owner-primary-button" href={`/owner/horses?horseId=${id}`}>Mở hồ sơ để bổ sung</a>}
             {editable && !documentsOpen && <button type="button" className="owner-primary-button" onClick={onOpenSubmission}>{resubmitting ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>}
-            <button type="button" className="owner-secondary-button" aria-expanded={documentsOpen} onClick={onToggleDocuments}>Giấy tờ hồ sơ</button>
+            <button type="button" className="owner-secondary-button" aria-expanded={documentsOpen} onClick={onToggleDocuments}>Giấy tờ hồ sơ<VetIcon name={documentsOpen ? 'close' : 'chevronDown'} /></button>
           </div>
         </div>
         {horse && <dl className="owner-detail-snapshot">
@@ -167,12 +168,12 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
           <div><dt>Ô chuồng</dt><dd>{stall}</dd></div>
         </dl>}
         {horse && !review.loading && !review.error && isAdmittedOwnerHorse(horse, dossier) && <nav className="owner-detail-related" aria-label="Thông tin liên quan của ngựa">
-          <a href={`/owner/health?horseId=${id}`}>Theo dõi sức khỏe <span aria-hidden="true">↗</span></a>
-          <a href={`/owner/training?horse=${id}&view=fitness`}>Theo dõi huấn luyện <span aria-hidden="true">↗</span></a>
+          <a href={`/owner/health?horseId=${id}`}>Theo dõi sức khỏe <VetIcon name="arrowRight" /></a>
+          <a href={`/owner/training?horse=${id}&view=fitness`}>Theo dõi huấn luyện <VetIcon name="arrowRight" /></a>
         </nav>}
       </header>
       {documentsOpen && horse && <section className="owner-detail-card" aria-labelledby="owner-detail-documents">
-        <h2 id="owner-detail-documents" ref={documentsHeading} tabIndex={-1}>Giấy tờ hồ sơ</h2>
+        <h2 id="owner-detail-documents" ref={documentsHeading} tabIndex={-1}><VetIcon name="clipboard" />Giấy tờ hồ sơ</h2>
         <HorseRegistration horse={horse} admission={review} token={token} maxFileBytes={maxFileBytes}
           onlyAdmission={admissionId != null} horseEditable={editableByOwner}
           onStatusRefresh={refreshHorse}
@@ -186,11 +187,11 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
       {detail.error && <div className="owner-detail-message" role="alert"><p>{detail.error.message}</p><button type="button" className="owner-secondary-button" onClick={detail.reload}>Thử lại</button></div>}
       <div className="owner-detail-columns">
         {horse && <section className="owner-detail-card" aria-labelledby="owner-detail-profile">
-          <h2 id="owner-detail-profile">Thông tin nhận dạng</h2>
+          <h2 id="owner-detail-profile"><VetIcon name="horse" />Thông tin nhận dạng</h2>
           <DetailFacts fields={profileFields} />
         </section>}
         <section className="owner-detail-card owner-detail-admission" aria-labelledby="owner-detail-admission">
-          <h2 id="owner-detail-admission">Tiến độ nhập chuồng</h2>
+          <h2 id="owner-detail-admission"><VetIcon name="calendar" />Tiến độ nhập chuồng</h2>
           {review.loading && <p role="status">Đang tải tiến độ nhập chuồng…</p>}
           {review.error && <div role="alert"><p>{review.error.message}</p><button type="button" className="owner-secondary-button" onClick={review.reload}>Thử lại</button></div>}
           {!review.loading && !review.error && !dossier && <p>{horse?.registrationStatus === 'SUBMITTED'
@@ -217,7 +218,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
         </section>
         {horse && <>
           <section className="owner-detail-card" aria-labelledby="owner-detail-pedigree">
-            <h2 id="owner-detail-pedigree">Chủ ngựa và phả hệ</h2>
+            <h2 id="owner-detail-pedigree"><VetIcon name="farrier" />Chủ ngựa và phả hệ</h2>
             <DetailFacts fields={[
               ['Chủ ngựa', horse.ownerName ?? (horse.ownerId === user?.id ? user?.fullName : null), 'wide'],
               ['Ngựa bố', parentLabel(horse.sireId, horse.sire)],
@@ -225,7 +226,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
             ]} />
           </section>
           <section className="owner-detail-card" aria-labelledby="owner-detail-health">
-            <h2 id="owner-detail-health">Sức khỏe và huấn luyện</h2>
+            <h2 id="owner-detail-health"><VetIcon name="cross" />Sức khỏe và huấn luyện</h2>
             <DetailFacts fields={[
               ['Khóa huấn luyện', horse.trainingLocked == null ? null : horse.trainingLocked ? 'Đang khóa' : 'Không khóa', 'wide'],
               ['Tiền sử sức khỏe', horse.declaredMedicalHistory, 'wide'],

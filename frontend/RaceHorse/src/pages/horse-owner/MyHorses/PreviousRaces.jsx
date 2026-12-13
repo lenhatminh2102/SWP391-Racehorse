@@ -1,6 +1,7 @@
 import { previousRaceLimit } from '../../../../api/horseForm.js'
 import { getHorseRaceHistory } from '../../../../api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import { getOwnerToday } from '../horseDates.js'
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC' })
@@ -37,7 +38,7 @@ export function PreviousRacesFields({ races, onChange, disabled }) {
 
   return (
     <section className="owner-previous-races owner-form-field-wide" aria-labelledby="owner-races-editor-title">
-      <h3 id="owner-races-editor-title">Thành tích thi đấu trước đây</h3>
+      <h3 id="owner-races-editor-title"><VetIcon name="farrier" />Thành tích thi đấu trước đây</h3>
       {races.map((race, index) => (
         <fieldset className="owner-race-fields" key={race.formKey ?? race.id ?? index} disabled={disabled}>
           <legend>{`Giải đua ${index + 1}`}</legend>
@@ -58,7 +59,7 @@ export function PreviousRacesFields({ races, onChange, disabled }) {
       ))}
       {races.length >= previousRaceLimit && <p>Tối đa {previousRaceLimit} giải đua.</p>}
       <button className="owner-secondary-button" type="button" onClick={addRace} disabled={disabled || races.length >= previousRaceLimit}>
-        Thêm giải đua
+        <VetIcon name="plus" /> Thêm giải đua
       </button>
     </section>
   )
@@ -69,7 +70,7 @@ export function HorseRaceHistory({ id, token }) {
   const races = history.data?.races ?? []
   return (
     <section className="owner-previous-races" aria-labelledby="owner-races-history-title">
-      <h3 id="owner-races-history-title">Thành tích thi đấu</h3>
+      <h3 id="owner-races-history-title"><VetIcon name="farrier" />Thành tích thi đấu</h3>
       {history.loading && <p role="status">Đang tải thành tích thi đấu…</p>}
       {history.error && <div role="alert">
         <p>{history.error.message}</p>

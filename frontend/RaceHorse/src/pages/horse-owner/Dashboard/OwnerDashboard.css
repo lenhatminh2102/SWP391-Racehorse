@@ -1,103 +1,100 @@
-.owner-overview { gap: clamp(1rem, 2.15vw, 1.6rem); }
-
-.owner-overview-hero .owner-primary-button {
-  border-color: #fff2e3;
-  background: #fff2e3;
-  color: #352219 !important;
-}
-.owner-overview-hero .owner-primary-button:hover {
-  border-color: #ebc6a3;
-  background: #ebc6a3;
-  color: #352219 !important;
-}
-.owner-overview-hero :focus-visible { outline-color: #e8b991; }
-
-.owner-overview .dashboard-metrics {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  overflow: hidden;
-  border: 1px solid var(--owner-rule);
-  border-radius: .85rem;
-  background: var(--owner-card);
-}
-.owner-overview .dashboard-metric {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  gap: .45rem .7rem;
-  padding: clamp(.85rem, 1.75vw, 1.3rem);
+.owner-overview { grid-template-columns: minmax(0, 1fr); gap: var(--owner-gap); }
+.owner-overview .dashboard-heading-with-photo {
   border: 0;
-  border-radius: 0;
+  background: linear-gradient(120deg, var(--hm-espresso), var(--hm-chocolate));
+  border-radius: var(--owner-radius);
+}
+.owner-overview .dashboard-heading-with-photo > img { object-position: center 48%; }
+.owner-overview .dashboard-heading-with-photo .dashboard-heading-copy h1 { font-size: clamp(2.1rem, 4vw, 3.7rem); }
+.owner-overview .dashboard-heading-actions { align-items: center; gap: .4rem 1.35rem; }
+.owner-overview .dashboard-heading .dashboard-heading-actions .owner-overview-link {
+  display: inline-flex;
+  gap: .55rem;
+  align-items: center;
+  min-height: 2.75rem;
+  color: #fff4eb;
   background: transparent;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: .86rem;
 }
-.owner-overview .dashboard-metric + .dashboard-metric { border-inline-start: 1px solid var(--owner-rule); }
-.owner-overview .dashboard-metric dd {
-  grid-row: 1;
-  font-size: clamp(1.7rem, 3.25vw, 2.65rem);
+.owner-overview .dashboard-heading-actions .owner-overview-link:hover { text-decoration: underline; text-underline-offset: .24em; }
+.owner-overview .dashboard-heading-with-photo :focus-visible { outline-color: var(--hm-copper-light); }
+.owner-overview .dashboard-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.owner-overview .dashboard-metric:nth-child(2) .dashboard-metric-icon { background: #e3f1e7; color: var(--hm-green); }
+.owner-overview .dashboard-metric:nth-child(3) .dashboard-metric-icon { color: #8f5030; background: #fae8dc; }
+.owner-overview-grid { display: grid; align-items: start; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--owner-gap); }
+.owner-overview .dashboard-panel { overflow: hidden; border-radius: var(--owner-radius); }
+.owner-overview .dashboard-panel-header { min-height: 4.4rem; padding: .7rem var(--owner-padding); }
+.owner-overview .dashboard-panel-header h2 {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  font-size: clamp(1.18rem, 1.8vw, 1.4rem);
+  letter-spacing: -.025em;
 }
-.owner-overview .dashboard-metric dt { grid-row: 2; font-size: .82rem; }
-.owner-overview .dashboard-metric-icon {
-  grid-row: 1 / 3;
-  grid-column: 2;
-  align-self: center;
-  width: clamp(1.9rem, 3vw, 2.5rem);
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: .55rem;
-}
-.owner-overview .dashboard-metric-icon[data-tone="attention"] { color: #7a472e; background: #f4e1cd; }
-
-.owner-overview .dashboard-panel { overflow: hidden; border-radius: .85rem; }
-.owner-overview .dashboard-panel-header { min-height: 3.45rem; padding-inline: clamp(1rem, 2vw, 1.5rem); }
-.owner-overview .dashboard-panel-header h2 { font-size: clamp(1.08rem, 1.6vw, 1.37rem); }
-.owner-overview .owner-overview-admissions .dashboard-panel-header { background: #f5e9db; }
-.owner-overview .dashboard-row { padding-inline: clamp(.85rem, 2vw, 1.5rem); }
-
-@media (max-width: 36rem) {
-  .owner-overview .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .owner-overview .dashboard-metric:nth-child(3) { border-inline-start: 0; }
-  .owner-overview .dashboard-metric:nth-child(n+3) { border-top: 1px solid var(--owner-rule); }
-}
-
-.owner-admitted-count {
-  color: var(--owner-muted);
-  font-size: .84rem;
-  font-variant-numeric: tabular-nums;
-}
-
+.owner-overview .dashboard-panel-header h2 svg { flex: none; color: var(--owner-copper); }
+.owner-overview .dashboard-link { color: var(--owner-copper); }
+.owner-overview .dashboard-row { padding: .85rem var(--owner-padding); }
+.owner-overview .dashboard-row:focus-visible { outline-offset: -3px; }
+.owner-overview .dashboard-row-photo { width: 2.9rem; height: 2.9rem; border-radius: .8rem; }
+.owner-overview .dashboard-row-body small { font-size: .76rem; }
+.owner-overview .dashboard-row-body strong { font-size: .93rem; }
+.owner-overview .dashboard-panel-list .owner-health-badge { max-width: 48%; }
+.owner-dashboard-empty { display: grid; justify-items: center; gap: .65rem; padding: 2rem 1rem; color: var(--owner-muted); text-align: center; }
+.owner-dashboard-empty > svg { width: 2rem; height: 2rem; color: var(--owner-copper); }
+.owner-admitted-count { font-weight: 600; font-size: .87rem; color: var(--owner-copper); }
 .owner-admitted-table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
+  text-align: start;
   font-size: .87rem;
-  text-align: start;
+  font-variant-numeric: tabular-nums;
 }
-
-.owner-admitted-table :is(th, td) {
-  padding: .65rem 1rem;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-.owner-admitted-table thead {
-  color: var(--owner-muted);
-  background: var(--owner-paper);
-}
-
-.owner-admitted-table thead th { font-size: .78rem; font-weight: 650; }
-.owner-admitted-table thead th:first-child { width: 45%; }
-.owner-admitted-table tbody tr { border-block-start: 1px solid var(--owner-rule); }
+.owner-admitted-table :is(th,td) { padding: .7rem .75rem; text-align: start; overflow-wrap: anywhere; }
+.owner-admitted-table thead { background: var(--owner-paper); color: var(--owner-muted); }
+.owner-admitted-table thead th { font-size: .8rem; font-weight: 600; }
+.owner-admitted-table thead th:first-child { width: 32%; padding-inline-start: var(--owner-padding); }
+.owner-admitted-table thead th:last-child { width: 29%; }
+.owner-admitted-table tbody tr { border-top: 1px solid var(--owner-rule); }
 .owner-admitted-table tbody th { padding: 0; font-weight: 400; }
 .owner-admitted-table td small { display: block; color: var(--owner-muted); }
-.owner-admitted-table time { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.owner-admitted-table .owner-admitted-horse:focus-visible { outline-offset: -3px; }
-.owner-admitted-table .owner-admitted-horse:hover strong { text-decoration: underline; }
+.owner-cell-label { display: none; }
+.owner-club-links { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.owner-club-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  gap: .4rem;
+  color: var(--owner-copper);
+  font-size: .82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.owner-club-links a:hover { text-decoration: underline; text-underline-offset: .24em; }
+.owner-club-links a svg { width: 1rem; height: 1rem; }
 
-@media (max-width: 37rem) {
-  .owner-admitted-table { font-size: .78rem; }
-  .owner-admitted-table :is(th, td) { padding-inline: .65rem; }
-  .owner-admitted-table tbody th { padding: 0; }
-  .owner-admitted-table thead th:nth-child(2) { width: 30%; }
-  .owner-admitted-table .owner-admitted-horse { padding-inline: .65rem; }
-  .owner-admitted-table .dashboard-row-body { min-width: 0; }
-  .owner-admitted-table .dashboard-row-photo { display: none; }
+@media (min-width: 34.01rem) {
+  .owner-overview .dashboard-heading-with-photo { grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); }
+}
+@media (max-width: 50rem), (min-width: 59rem) and (max-width: 70rem) {
+  .owner-overview-grid { grid-template-columns: minmax(0, 1fr); }
+  .owner-overview .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 43rem), (min-width: 59rem) and (max-width: 63rem) {
+  .owner-admitted-table, .owner-admitted-table tbody { display: block; }
+  .owner-admitted-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .owner-admitted-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 1rem .5rem; }
+  .owner-admitted-table tbody tr:first-child { border-top: 0; }
+  .owner-admitted-table tbody th, .owner-admitted-table tbody td:last-child { grid-column: 1 / -1; }
+  .owner-admitted-table tbody td { padding: .25rem 0; }
+  .owner-admitted-table .owner-admitted-horse { padding-inline: 0; }
+  .owner-cell-label { display: block; font-size: .77rem; color: var(--owner-muted); margin-bottom: .2rem; }
+}
+@media (max-width: 34rem) {
+  .owner-overview .dashboard-panel-list .dashboard-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem .7rem; }
+  .owner-overview .dashboard-panel-list .owner-health-badge { grid-column: 2 / -1; max-width: 100%; }
+  .owner-overview .dashboard-row-icon { grid-row: 1; grid-column: 3; }
+  .owner-overview .dashboard-row-body { min-width: 0; }
 }

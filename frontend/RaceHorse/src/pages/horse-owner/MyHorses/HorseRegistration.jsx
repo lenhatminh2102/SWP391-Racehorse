@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { deleteAdmissionDocument, uploadAdmissionDocument } from '../../../../api/admissionService.js'
 import {
   deleteHorseDocument, horseDocumentTypes, listHorseDocuments, saveHorseDocument,
 } from '../../../../api/horseService.js'
 import { submitOwnerHorse } from '../../../../api/ownerService.js'
 import { hasRegistrationDocument, isSubmissionDocument, registrationDocumentRequired } from '../../../../api/ownerRegistrationDocuments.js'
-import { HorseDocumentCards } from './HorseDocumentCards.jsx'
+import { DocumentPicker, HorseDocumentCards } from './HorseDocumentCards.jsx'
 import { HorseDocumentLink } from './HorseRecords.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 
@@ -18,14 +18,15 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [files, setFiles] = useState({})
   const fileInputs = useRef(new Map())
   const { id } = horse
   const horseDocuments = useApiQuery(listHorseDocuments, token, { id, enabled: !onlyAdmission, keepPreviousData: true })
   const dossier = admission.data
-  const documents = [
+  const documents = useMemo(() => [
     ...(horseDocuments.data ?? []).filter((item) => item.source !== 'ADMISSION' || item.admissionId !== dossier?.id),
     ...(dossier?.documents ?? []).map((item) => ({ ...item, source: 'ADMISSION', admissionId: dossier.id, fileName: item.originalName })),
-  ]
+  ], [horseDocuments.data, dossier])
   const loading = admission.loading || horseDocuments.loading
   const loadError = admission.error || horseDocuments.error
   const ready = !loading && !loadError
@@ -49,22 +50,30 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
     horseDocuments.reload()
   }
 
+  function selectFile(type, file) {
+    setFiles((current) => ({ ...current, [type]: file }))
+  }
+
+  function resetFile(type) {
+    const input = fileInputs.current.get(type)
+    if (input) input.value = ''
+    selectFile(type, null)
+  }
+
   function chooseReplacement(item) {
-    setReplacementId(documentKey(item))
+    if (replacement && replacement.docType !== item?.docType) resetFile(replacement.docType)
+    setReplacementId(item ? documentKey(item) : '')
     setError('')
-    const input = fileInputs.current.get(item.docType)
-    if (input) {
-      input.value = ''
-      input.focus()
-    }
+    setNotice('')
+    if (!item) return
+    resetFile(item.docType)
+    fileInputs.current.get(item.docType)?.focus()
   }
 
   async function handleUpload(event, docType) {
     event.preventDefault()
     if (!canChange || busy) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const file = fields.get('file')
+    const file = files[docType]
     const replacedFile = replacement?.docType === docType ? replacement : null
     const admissionUpload = replacedFile ? replacedFile.source === 'ADMISSION' : canChangeAdmission
     setError('')
@@ -93,7 +102,7 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
       } else {
         await saveHorseDocument({ id, token, docType, file, documentId: replacedFile?.id })
       }
-      form.reset()
+      resetFile(docType)
       if (replacedFile) setReplacementId('')
       reloadDocuments()
       if (oldFileError) setError(oldFileError)
@@ -116,7 +125,7 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
       } else {
         await deleteHorseDocument({ id, token, documentId: file.id })
       }
-      if (documentKey(file) === replacementId) setReplacementId('')
+      if (documentKey(file) === replacementId) chooseReplacement(null)
       reloadDocuments()
       setNotice('Đã bỏ giấy tờ.')
     } catch (error) {
@@ -166,7 +175,7 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
   return (
     <div className="owner-registration-details">
       {error && <p className="owner-form-error" role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p className="owner-inline-notice" role="status">{notice}</p>}
       {loading && <p role="status">Đang tải giấy tờ…</p>}
       {loadError && (
         <div role="alert">Không tải được đầy đủ hồ sơ và giấy tờ. <button className="owner-secondary-button" type="button" onClick={reloadDocuments}>Tải lại giấy tờ</button></div>
@@ -186,6 +195,9 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
           )}
         </div>
       )}
+      {horseEditable && <p className="owner-photo-help" id="owner-upload-help">
+        Chọn tệp PDF, JPG{!dossier || rejected ? ', PNG hoặc WEBP' : ' hoặc PNG'}{maxFileBytes > 0 && `, tối đa ${maxFileBytes / 1024 / 1024} MB mỗi tệp`}. Lưu từng tệp trước khi nộp hồ sơ.
+      </p>}
       {(ready || documents.length > 0 || horseEditable) && (
         <HorseDocumentCards includeOther={horseEditable || currentDocuments.some((item) => item.docType === 'OTHER')}>
           {(type, label) => {
@@ -196,14 +208,16 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
               {items.length > 0 ? renderDocuments(items) : ready && <p className="owner-document-empty">Chưa có tệp</p>}
               {horseEditable && <form className="owner-document-upload" onSubmit={(event) => handleUpload(event, type)}>
                 {replacing && <p>Đang thay <strong>{replacing.fileName}</strong></p>}
-                <input ref={(input) => {
-                  if (input) fileInputs.current.set(type, input)
-                  else fileInputs.current.delete(type)
-                }} name="file" type="file" aria-label={`Chọn tệp ${label.toLocaleLowerCase('vi')}`}
+                <DocumentPicker file={files[type]} label={label} onChange={(file) => selectFile(type, file)}
+                  aria-describedby="owner-upload-help" inputRef={(input) => {
+                    if (input) fileInputs.current.set(type, input)
+                    else fileInputs.current.delete(type)
+                  }} name="file"
                   accept={isAdmissionFile ? '.jpg,.jpeg,.png,.pdf' : '.jpg,.jpeg,.png,.webp,.pdf'} required disabled={busy || !canChange} />
                 <div className="owner-horse-controls">
-                  <button type="submit" className="owner-secondary-button" disabled={busy || !canChange}>{replacing ? 'Lưu bản thay thế' : 'Lưu'}</button>
-                  {replacing && <button type="button" className="owner-secondary-button" disabled={busy} onClick={() => setReplacementId('')}>Hủy thay tệp</button>}
+                  <button type="submit" className="owner-secondary-button" disabled={busy || !canChange || !files[type]}>{replacing ? 'Lưu bản thay thế' : 'Lưu'}</button>
+                  {replacing ? <button type="button" className="owner-secondary-button" disabled={busy} onClick={() => chooseReplacement(null)}>Hủy thay tệp</button>
+                    : files[type] && <button type="button" className="owner-photo-remove" disabled={busy} onClick={() => resetFile(type)}>Bỏ tệp đã chọn</button>}
                 </div>
               </form>}
             </>
