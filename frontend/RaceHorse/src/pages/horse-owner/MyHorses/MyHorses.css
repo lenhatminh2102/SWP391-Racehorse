@@ -338,6 +338,12 @@
 }
 @media (max-width: 22rem) { .owner-horse-detail-grid { grid-template-columns: minmax(0, 1fr); } }
 
+.owner-add-horse-modal .owner-form-field:has(> :required) > span:first-child::after {
+  content: " *";
+  color: #c51625;
+  font-weight: 700;
+}
+
 .owner-photo-upload {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

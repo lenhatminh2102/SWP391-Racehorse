@@ -58,11 +58,6 @@ export function getHorseRaceHistory({ id, token, signal }) {
   return apiRequest(`/api/horses/${id}/race-history`, { token, signal })
 }
 
-export function saveManagedHorse({ id, token, body }) {
-  const path = id == null ? '/api/horses' : `/api/horses/${id}`
-  return apiRequest(path, { token, method: id == null ? 'POST' : 'PUT', body })
-}
-
 export async function assignHorseStaff({ id, token, body }) {
   try {
     return await apiRequest(`/api/horses/${id}/responsible-staff`, { token, method: 'PUT', body })

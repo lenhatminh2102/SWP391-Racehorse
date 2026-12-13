@@ -131,7 +131,6 @@
 }
 .owner-modal-close:hover { background: rgb(255 237 215 / 14%); }
 .owner-site .owner-modal-close:focus-visible { outline-color: var(--hm-copper-light); }
-.owner-modal .owner-modal-intro { margin-top: .5rem; color: #efdcce; font-size: .86rem; }
 .owner-horse-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

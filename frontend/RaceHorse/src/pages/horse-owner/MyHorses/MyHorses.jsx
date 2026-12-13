@@ -427,18 +427,13 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
       </section>}
 
       {originalHorse && (
-          <dialog ref={dialogRef} className="owner-modal owner-add-horse-modal" aria-labelledby="owner-add-horse-title" aria-describedby="owner-add-horse-intro" onCancel={(event) => {
+          <dialog ref={dialogRef} className="owner-modal owner-add-horse-modal" aria-labelledby="owner-add-horse-title" onCancel={(event) => {
             if (event.target !== event.currentTarget) return
             if (isSaving) event.preventDefault()
             else closeHorseForm()
           }}>
             <header className="owner-modal-heading">
-              <div>
-                <h2 id="owner-add-horse-title">{isNewHorse ? 'Thêm hồ sơ ngựa' : 'Sửa hồ sơ ngựa'}</h2>
-                <p className="owner-modal-intro" id="owner-add-horse-intro">
-                  {isAdmissionForm ? 'Nhập tên, giới tính và ngày sinh để lưu bản nháp.' : 'Nhập tên và giới tính để lưu bản nháp.'}
-                </p>
-              </div>
+              <h2 id="owner-add-horse-title">{isNewHorse ? 'Thêm hồ sơ ngựa' : 'Sửa hồ sơ ngựa'}</h2>
               <button type="button" className="owner-modal-close" onClick={closeHorseForm} aria-label="Đóng" disabled={isSaving}><VetIcon name="close" /></button>
             </header>
             <form className="owner-horse-form" onSubmit={handleSubmit}>
@@ -461,10 +456,10 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                 {photoError && <p id="owner-photo-error" className="owner-form-error" role="alert">{photoError}</p>}
               </div>
               <h3 className="owner-form-subheading owner-form-field-wide"><VetIcon name="horse" />Lý lịch ngựa</h3>
-              <label className="owner-form-field owner-form-field-wide"><span>Tên ngựa (bắt buộc)</span><input name="name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Nhập tên ngựa" required maxLength={100} /></label>
+              <label className="owner-form-field"><span>Tên ngựa</span><input name="name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required maxLength={100} /></label>
               <label className="owner-form-field"><span>Giống</span><select value={form.breed} onChange={(event) => setForm({ ...form, breed: event.target.value })}><option value="">Chưa cập nhật</option>{Object.entries(horseBreeds).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-              <label className="owner-form-field"><span>Giới tính (bắt buộc)</span><select value={form.gender} required onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="" disabled>Chọn giới tính</option>{Object.entries(horseSexes).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-              <label className="owner-form-field"><span>Ngày sinh{isAdmissionForm && ' (bắt buộc)'}</span><input type="date" name="dateOfBirth" max={getOwnerToday()} required={isAdmissionForm} value={form.dateOfBirth} onChange={(event) => setForm({ ...form, dateOfBirth: event.target.value })} /></label>
+              <label className="owner-form-field"><span>Giới tính</span><select value={form.gender} required onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="" disabled>Chọn giới tính</option>{Object.entries(horseSexes).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+              <label className="owner-form-field"><span>Ngày sinh</span><input type="date" name="dateOfBirth" max={getOwnerToday()} required={isAdmissionForm} value={form.dateOfBirth} onChange={(event) => setForm({ ...form, dateOfBirth: event.target.value })} /></label>
               <label className="owner-form-field"><span>Tuổi (tự tính)</span><input value={age === null ? '' : `${age} tuổi`} placeholder="Chọn ngày sinh để tính tuổi" readOnly /></label>
               <label className="owner-form-field"><span>Màu lông</span><input name="color" value={form.color} onChange={(event) => setForm({ ...form, color: event.target.value })} placeholder="Ví dụ: Nâu hạt dẻ" maxLength={50} /></label>
               <label className="owner-form-field"><span>Cân nặng (kg)</span><input type="number" name="weight" min="0.1" max="9999.9" step="0.1" value={form.weight} onChange={(event) => setForm({ ...form, weight: event.target.value })} placeholder="Ví dụ: 500" /></label>

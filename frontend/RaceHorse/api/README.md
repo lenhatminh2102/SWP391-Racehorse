@@ -88,7 +88,6 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 | GET | `/api/horses/{id}` | `getHorse` |
 | GET | `/api/horses/{id}/medical-history` | `getHorseMedicalHistory` |
 | GET | `/api/horses/{id}/race-history` | `getHorseRaceHistory` |
-| POST / PUT | `/api/horses[/{id}]` | `saveManagedHorse` |
 | PUT | `/api/horses/{id}/responsible-staff` | `assignHorseStaff` |
 | DELETE | `/api/horses/{id}` | `deleteHorse`: chủ ngựa xác nhận xóa hồ sơ nháp/bị từ chối, BE kiểm tra điều kiện vòng đời và phả hệ |
 | DELETE | `/api/horses/{id}/photo` | `deleteHorsePhoto` |
