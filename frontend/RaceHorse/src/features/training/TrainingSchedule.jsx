@@ -424,6 +424,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
           {saved && <p className="training-notice training-session-feedback" role="status">
             {{
               assignGroom: saved.result?.groomName ? `Đã phân công cho ${saved.result.groomName}.` : 'Đã lưu phân công.',
+              complete: 'Đã xác nhận hoàn thành buổi tập.',
               evaluate: 'Đã lưu đánh giá buổi tập.',
               vitals: 'Đã lưu sinh hiệu.',
             }[saved.type] || 'Đã cập nhật buổi tập.'}
@@ -434,7 +435,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
           {((planned && !health.data) || health.error) && <QueryFeedback query={health} loadingText="Đang kiểm tra điều kiện tập…" />}
           {planned && blocked && <p className="training-error" role="alert">{blocked}</p>}
           {inProgress && health.data?.trainingLocked && <p className="training-error" role="alert">Ngựa đang bị khóa tập. HLV phụ trách cần dừng buổi và ghi lý do hủy.</p>}
-          {planned && responsible && session.sessionDate > today && <p className="training-session-feedback">Có thể xác nhận đã tập từ ngày tập.</p>}
+          {planned && (responsible || groom) && session.sessionDate > today && <p className="training-session-feedback">Có thể xác nhận đã tập từ ngày tập.</p>}
           {done && responsible && !session.evaluatedAt && !canEvaluate && <p className="training-session-feedback">Đã quá hạn 48 giờ để ghi đánh giá.</p>}
           {done && role === 'VETERINARIAN' && !readOnly && !canRecordVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi Vừa hoặc Nặng.</p>}
           {action && actions.includes(action) ? (

@@ -88,8 +88,9 @@ export function canEvaluateTrainingSession(session, now) {
 }
 
 export function canCompleteTrainingSession(session, role, userId, trainerId, today) {
-  return ['PLANNED', 'IN_PROGRESS'].includes(session?.status) && session.sessionDate <= today
-    && role === 'HEAD_TRAINER' && sameTrainingId(trainerId, userId)
+  if (!['PLANNED', 'IN_PROGRESS'].includes(session?.status) || !(session.sessionDate <= today)) return false
+  if (role === 'GROOM') return sameTrainingId(session.groomId, userId)
+  return role === 'HEAD_TRAINER' && sameTrainingId(trainerId, userId)
 }
 
 export function trainingNotificationPath(path, role) {

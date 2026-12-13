@@ -56,10 +56,15 @@ test('only completed, unevaluated sessions in the 48-hour window appear as actio
   assert.equal(rules.canEvaluateTrainingSession({ ...session, status: 'MISSED' }, deadline), false)
 })
 
-test('only the responsible trainer can complete a session on or after its date', () => {
+test('the responsible trainer or assigned groom can complete a session on or after its date', () => {
   const session = { status: 'PLANNED', groomId: 7, sessionDate: '2026-12-10' }
   const today = '2026-12-10'
-  assert.equal(rules.canCompleteTrainingSession(session, 'GROOM', 7, 3, today), false)
+  assert.equal(rules.canCompleteTrainingSession(session, 'GROOM', '7', undefined, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'IN_PROGRESS' }, 'GROOM', 7, undefined, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'BLOCKED' }, 'GROOM', 7, undefined, today), false)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, groomId: null }, 'GROOM', 7, undefined, today), false)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, sessionDate: '2026-12-11' }, 'GROOM', 7, undefined, today), false)
+  assert.equal(rules.canCompleteTrainingSession(session, 'GROOM', 8, undefined, today), false)
   assert.equal(rules.canCompleteTrainingSession(session, 'CLUB_MANAGER', 3, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession(session, 'HEAD_TRAINER', 8, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession(session, 'HEAD_TRAINER', 3, 3, today), true)
