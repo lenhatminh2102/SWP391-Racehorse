@@ -6,7 +6,8 @@ import {
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
 import { getOwnerToday } from '../horse-owner/horseDates.js'
-import { QueryFeedback } from './ManagerPanels.jsx'
+import { VetIcon } from '../../components/ui/VetControls.jsx'
+import { PageHeading, QueryFeedback, Status } from './ManagerPanels.jsx'
 import './VetShiftSchedule.css'
 
 const weekdays = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật']
@@ -51,7 +52,7 @@ function ShiftDay({ date, weekday, today, holiday, shifts, ready, onOpen }) {
     <article className={`vet-roster-day${date === today ? ' is-today' : ''}${closed ? ' is-closed' : ''}`}>
       <header className="vet-roster-day-heading">
         <div>
-          <h3>{weekday}</h3>
+          <h3>{weekday}{date === today && <span>Hôm nay</span>}</h3>
           <time dateTime={date} aria-current={date === today ? 'date' : undefined}>{formatDate(date)}</time>
         </div>
         {(weekday !== 'Chủ nhật' || holiday) && (
@@ -65,7 +66,7 @@ function ShiftDay({ date, weekday, today, holiday, shifts, ready, onOpen }) {
       ) : shiftTypes.map((type) => {
         const assigned = shifts.filter((shift) => shift.shiftType === type.value)
         return (
-          <section key={type.value} className="vet-roster-slot" aria-label={`${type.label} ${formatDate(date)}`}>
+          <section key={type.value} className="vet-roster-slot" data-shift={type.value} aria-label={`${type.label} ${formatDate(date)}`}>
             <header><h4>{type.label}</h4><span>{type.hours}</span></header>
             {assigned.length > 0 && (
               <ul className="vet-roster-assigned">
@@ -82,7 +83,7 @@ function ShiftDay({ date, weekday, today, holiday, shifts, ready, onOpen }) {
             <button type="button" className="vet-roster-add-slot" disabled={!ready}
               aria-label={`Thêm bác sĩ, ${type.label.toLowerCase()} ${formatDate(date)}`}
               onClick={() => onOpen({ type: 'shift', date, shiftType: type.value })}>
-              <span aria-hidden="true">+</span> Thêm bác sĩ
+              <VetIcon name="plus" /> Thêm bác sĩ
             </button>
           </section>
         )
@@ -161,7 +162,7 @@ function ScheduleDialog({ dialog, token, weekOf, holidays, onOpen, onClose, onSa
       onCancel={(event) => { event.preventDefault(); if (!pending) onClose() }}>
       <header className="vet-roster-dialog-header">
         <h2 id={titleId}>{title}</h2>
-        <button type="button" className="mgr-secondary-button" aria-label="Đóng" disabled={pending} onClick={onClose}>×</button>
+        <button type="button" className="mgr-secondary-button" aria-label="Đóng" disabled={pending} onClick={onClose}><VetIcon name="close" /></button>
       </header>
       <form onSubmit={submit}>
         {isShift && <>
@@ -201,7 +202,7 @@ function ScheduleDialog({ dialog, token, weekOf, holidays, onOpen, onClose, onSa
           {isHoliday && holiday && <button type="button" className="vet-roster-danger" disabled={pending}
             onClick={() => onOpen({ ...dialog, type: 'delete-holiday' })}>Bỏ ngày nghỉ</button>}
           <button type="button" className="mgr-secondary-button" disabled={pending} onClick={onClose}>Hủy</button>
-          <button type="submit" className="mgr-primary-button" disabled={pending || Boolean(formFeedback)}>
+          <button type="submit" className={isDeleteShift || dialog.type === 'delete-holiday' ? 'mgr-primary-button mgr-danger' : 'mgr-primary-button'} disabled={pending || Boolean(formFeedback)}>
             {pending ? 'Đang xử lý…' : saveLabel}
           </button>
         </footer>
@@ -228,6 +229,7 @@ export default function VetShiftSchedule({ token }) {
     grouped.set(shift.shiftDate, dayShifts)
   }
   const openDays = days.filter((day) => !isClosed(day.date, holidayMap))
+  const totalSlots = openDays.length * shiftTypes.length
   const emptySlots = openDays.reduce((count, day) => count + shiftTypes.filter((type) => (
     !grouped.get(day.date)?.some((shift) => shift.shiftType === type.value)
   )).length, 0)
@@ -248,37 +250,40 @@ export default function VetShiftSchedule({ token }) {
 
   return (
     <div className="vet-roster">
-      <header className="vet-roster-heading">
-        <div>
-          <h1>Lịch trực thú y</h1>
-          <p>Xếp ca sáng và ca chiều cho bác sĩ thú y theo tuần.</p>
-        </div>
-        <div className="vet-roster-heading-actions">
+      <PageHeading page="vet-shifts" action={
+        <div className="mgr-list-tools">
           <button type="button" className="mgr-secondary-button" disabled={!ready}
             onClick={() => setDialog({ type: 'generate' })}>Tạo lịch tuần</button>
           <button type="button" className="mgr-primary-button" disabled={!ready}
             onClick={() => setDialog({ type: 'shift', date: defaultDate, shiftType: 'MORNING' })}>
-            <span aria-hidden="true">+</span> Thêm ca trực
+            <VetIcon name="plus" /> Thêm ca trực
           </button>
         </div>
-      </header>
+      } />
       {notice && <p className="vet-roster-notice" role="status">{notice}</p>}
       <section className="vet-roster-calendar" aria-labelledby="vet-roster-week">
         <header className="vet-roster-weekbar">
           <div aria-live="polite">
             <h2 id="vet-roster-week">{formatDate(weekOf)} – {formatDate(addDays(weekOf, 6), true)}</h2>
-            {ready && <p>{shifts.data.length} lượt trực <span aria-hidden="true">·</span> {emptySlots} ca trống</p>}
+            {ready && <div className="vet-roster-summary">
+              <span>{shifts.data.length} lượt trực</span>
+              <Status tone={emptySlots ? 'amber' : 'green'}>{emptySlots} ca trống</Status>
+            </div>}
           </div>
           <nav className="vet-roster-navigation" aria-label="Điều hướng lịch tuần">
             <button type="button" className="mgr-secondary-button" aria-label="Tuần trước" disabled={weekOf <= firstWeek}
-              onClick={() => navigateWeek(addDays(weekOf, -7))}>‹</button>
+              onClick={() => navigateWeek(addDays(weekOf, -7))}><VetIcon name="chevronLeft" /></button>
             <button type="button" className="mgr-secondary-button" onClick={() => navigateWeek(todayWeek)}>Tuần này</button>
             <button type="button" className="mgr-secondary-button" aria-label="Tuần sau" disabled={weekOf >= lastFullWeek}
-              onClick={() => navigateWeek(addDays(weekOf, 7))}>›</button>
+              onClick={() => navigateWeek(addDays(weekOf, 7))}><VetIcon name="chevronRight" /></button>
             <input type="date" aria-label="Chọn ngày trong tuần" value={weekOf} min={firstWeek} max={lastDate}
               onChange={(event) => { if (event.target.value && event.target.validity.valid) navigateWeek(mondayOf(event.target.value)) }} />
           </nav>
         </header>
+        {ready && openDays.length > 0 && <div className="vet-roster-coverage">
+          <span>Đã xếp {totalSlots - emptySlots}/{totalSlots} ca</span>
+          <progress aria-label="Số ca đã có bác sĩ" value={totalSlots - emptySlots} max={totalSlots} />
+        </div>}
         <QueryFeedback query={shifts} loadingLabel="Đang tải lịch trực…" />
         <QueryFeedback query={holidays} loadingLabel="Đang tải ngày nghỉ…" />
         {shifts.data && holidays.data && (

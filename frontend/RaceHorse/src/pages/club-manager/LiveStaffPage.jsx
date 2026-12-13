@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { getStaffAccount, getStaffHandover, listStaff, resetStaffPassword, saveStaff, updateStaffStatus } from '../../../api/managerService.js'
-import { ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } from './ManagerPanels.jsx'
+import { VetIcon } from '../../components/ui/VetControls.jsx'
+import { Initials, ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } from './ManagerPanels.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 
 function StaffEditor({ token, roles, account, onSaved, onClose }) {
@@ -64,9 +65,10 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
   if (action) {
     const labels = { deactivate: 'Vô hiệu hoá tài khoản', reactivate: 'Kích hoạt lại tài khoản', 'reset-password': 'Đặt lại mật khẩu' }
     const blocked = action === 'deactivate' && (!handover.data || handover.data.blockers?.length)
-    return <Panel title={labels[action]}>
+    return <Panel title={labels[action]} className="mgr-confirm">
       <form className="mgr-live-content mgr-fields" onSubmit={confirmAction}>
-        <p>{account.fullName} · {account.email}</p>
+        <div className="mgr-person-cell"><Initials name={account.fullName} /><div><b>{account.fullName}</b><br />{account.email}</div></div>
+        {action === 'reset-password' && <p>Hệ thống sẽ tạo mật khẩu tạm mới cho tài khoản này.</p>}
         {action === 'deactivate' && <>
           <QueryFeedback query={handover} loadingLabel="Đang kiểm tra công việc bàn giao…" />
           {handover.data?.blockers?.map((blocker) => <p key={blocker} role="alert">{blocker}</p>)}
@@ -78,7 +80,7 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
         </>}
         {error && <p className="mgr-form-error" role="alert">{error}</p>}
         <div className="mgr-list-tools mgr-field-actions">
-          <button type="submit" className="mgr-primary-button" disabled={pending || blocked}>{labels[action]}</button>
+          <button type="submit" className={action === 'deactivate' ? 'mgr-primary-button mgr-danger' : 'mgr-primary-button'} disabled={pending || blocked}>{pending ? 'Đang xử lý…' : labels[action]}</button>
           <button type="button" className="mgr-secondary-button" disabled={pending} onClick={() => { setAction(''); setError('') }}>Quay lại</button>
         </div>
       </form>
@@ -89,9 +91,12 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
     <Panel title={isEditing ? 'Chỉnh sửa tài khoản' : 'Thêm nhân sự'}>
       <QueryFeedback query={roles} loadingLabel="Đang tải danh sách vai trò…" />
       <form className="mgr-live-content mgr-fields" onSubmit={save}>
+        <h3>Thông tin liên hệ</h3>
         <label>Họ và tên<input name="fullName" defaultValue={account?.fullName} required maxLength={150} /></label>
         <label>Email<input name="email" type="email" defaultValue={account?.email} required maxLength={150} /></label>
         <label>Điện thoại<input name="phone" type="tel" defaultValue={account?.phone} pattern="0[35789][0-9]{8}" required /></label>
+        <label>Ngày vào làm<input name="hiredDate" type="date" defaultValue={account?.hiredDate} /></label>
+        <h3>Vai trò và chuyên môn</h3>
         <label>Vai trò
           <select name="role" value={role} onChange={(event) => setRole(event.target.value)} required disabled={isEditing || !roles.data?.length}>
             {!isEditing && <option value="" disabled>Chọn vai trò</option>}
@@ -104,7 +109,6 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
         {role === 'VETERINARIAN' && <label>Số chứng chỉ hành nghề<input name="licenseNumber" maxLength={30} required defaultValue={account?.licenseNumber} /></label>}
         <label>Chuyên môn<input name="specialty" maxLength={100} defaultValue={account?.specialty} /></label>
         <label>Số năm kinh nghiệm<input name="experienceYears" type="number" min={0} max={60} defaultValue={account?.experienceYears} /></label>
-        <label>Ngày vào làm<input name="hiredDate" type="date" defaultValue={account?.hiredDate} /></label>
         {error && <p className="mgr-form-error" role="alert">{error}</p>}
         <div className="mgr-list-tools mgr-field-actions">
           <button type="submit" className="mgr-primary-button" disabled={pending || (!isEditing && !roles.data?.length)}>{pending ? 'Đang lưu…' : 'Lưu tài khoản'}</button>
@@ -123,7 +127,14 @@ export default function LiveStaffPage({ token, roles }) {
   const [editor, setEditor] = useState(null)
   const [message, setMessage] = useState('')
   const [temporaryPassword, setTemporaryPassword] = useState('')
-  const staff = useApiQuery(listStaff, token, { search, page })
+  const [role, setRole] = useState('')
+  const [status, setStatus] = useState('')
+  const requestStaff = useCallback((options) => listStaff({
+    ...options,
+    role,
+    active: status === '' ? undefined : status === 'active',
+  }), [role, status])
+  const staff = useApiQuery(requestStaff, token, { search, page })
   const staffDetail = useApiQuery(getStaffAccount, token, { id: editor, enabled: editor != null && editor !== 'create' })
 
   function changeSearch(term) {
@@ -141,7 +152,7 @@ export default function LiveStaffPage({ token, roles }) {
   return (
     <>
       <PageHeading page="staff" action={!editor && !temporaryPassword && (
-        <button className="mgr-primary-button" type="button" onClick={() => { setMessage(''); setEditor('create') }}>Thêm nhân sự</button>
+        <button className="mgr-primary-button" type="button" onClick={() => { setMessage(''); setEditor('create') }}><VetIcon name="plus" />Thêm nhân sự</button>
       )} />
       {message && <p className="mgr-live-message" role="status">{message}</p>}
       {temporaryPassword && (
@@ -161,20 +172,37 @@ export default function LiveStaffPage({ token, roles }) {
             <button className="mgr-secondary-button" type="button" onClick={() => setEditor(null)}>Quay lại</button>
           </Panel>
       ) : (
-        <Panel title="Danh sách nhân sự" subtitle={staff.data ? `${staff.data.totalItems} tài khoản` : undefined} action={<ListSearch label="Tìm tên, email hoặc số điện thoại" value={search} onSearch={changeSearch} />}>
+        <Panel className="mgr-records" title="Danh sách nhân sự" subtitle={staff.data ? `${staff.data.totalItems} tài khoản` : undefined} action={<ListSearch label="Tìm tên, email hoặc số điện thoại" value={search} onSearch={changeSearch} />}>
+          <div className="mgr-filters">
+            <label>Vai trò
+              <select aria-label="Lọc theo vai trò" value={role} onChange={(event) => { setRole(event.target.value); setPage(0) }}>
+                <option value="">Tất cả vai trò</option>
+                {roles.data?.map((role) => <option key={role.code} value={role.code}>{role.name}</option>)}
+              </select>
+            </label>
+            <label>Trạng thái
+              <select aria-label="Lọc theo trạng thái tài khoản" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
+                <option value="">Tất cả trạng thái</option>
+                <option value="active">Đang hoạt động</option>
+                <option value="inactive">Đã khóa</option>
+              </select>
+            </label>
+            {(role || status || search) && <button className="mgr-link" type="button" onClick={() => { setRole(''); setStatus(''); changeSearch('') }}><VetIcon name="close" />Xóa lọc</button>}
+          </div>
+          <QueryFeedback query={roles} loadingLabel="Đang tải vai trò…" />
           <QueryFeedback query={staff} loadingLabel="Đang tải danh sách nhân sự…" />
           {staff.data?.items.length === 0 && <p className="mgr-empty">Không tìm thấy nhân sự.</p>}
           {staff.data?.items.length > 0 && (
             <div className="mgr-table-wrap">
               <table className="mgr-table">
-                <thead><tr><th>NHÂN SỰ</th><th>VAI TRÒ</th><th>ĐIỆN THOẠI</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead>
+                <thead><tr><th>Nhân sự</th><th>Vai trò</th><th>Điện thoại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                 <tbody>{staff.data.items.map((person) => (
                   <tr key={person.id}>
-                    <td><b>{person.fullName}</b><small>{person.email}</small></td>
-                    <td>{person.roleName || person.role}</td>
-                    <td>{person.phone || '—'}</td>
-                    <td><Status tone={person.active ? 'green' : 'red'}>{person.active ? 'Đang hoạt động' : 'Đã khóa'}</Status></td>
-                    <td>{person.role !== 'HORSE_OWNER' && <button className="mgr-small-button" type="button" aria-label={`Chỉnh sửa ${person.fullName}`} onClick={() => { setMessage(''); setEditor(person.id) }}>Chỉnh sửa</button>}</td>
+                    <td><div className="mgr-person-cell"><Initials name={person.fullName} /><div><b>{person.fullName}</b><small>{person.email}</small></div></div></td>
+                    <td data-label="Vai trò">{person.roleName || person.role}</td>
+                    <td data-label="Điện thoại">{person.phone || '—'}</td>
+                    <td data-label="Trạng thái"><Status tone={person.active ? 'green' : 'red'}>{person.active ? 'Đang hoạt động' : 'Đã khóa'}</Status></td>
+                    <td>{person.role !== 'HORSE_OWNER' && <button className="mgr-small-button" type="button" aria-label={`Chỉnh sửa ${person.fullName}`} onClick={() => { setMessage(''); setEditor(person.id) }}><VetIcon name="edit" />Chỉnh sửa</button>}</td>
                   </tr>
                 ))}</tbody>
               </table>

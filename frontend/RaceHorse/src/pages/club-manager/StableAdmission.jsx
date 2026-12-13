@@ -36,6 +36,7 @@ export default function StableAdmission({ token, admissions, stalls, disabled, o
     <section className="stable-admission" aria-labelledby="stable-admission-title">
       <div className="stable-area-title">
         <h2 id="stable-admission-title">Nhận ngựa sau khám</h2>
+        {admissions.data && !ready.length && <a className="mgr-link" href="/manager/horses">Xem hồ sơ ngựa</a>}
         {ready.length > 0 && <Status>{ready.length} ngựa đủ điều kiện</Status>}
       </div>
       <QueryFeedback query={admissions} loadingLabel="Đang kiểm tra kết quả khám…" />

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { admissionShiftLabels, assignAdmissionVet, changeAdmission, checkAdmissionPapers, getAdmission, listVetShifts, listWaitingAdmissions } from '../../../api/admissionService.js'
 import { apiAssetUrl } from '../../../api/apiClient.js'
+import { VetIcon } from '../../components/ui/VetControls.jsx'
 import {
   getHorse, getHorseReview, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseLifeStatuses,
   horseRegistrationStatuses, horseSexes, listHorseDocuments,
@@ -210,8 +211,8 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
         {!action && (
           <div className="mgr-list-tools">
             {availableActions.map((value) => (
-              <button className="mgr-secondary-button" type="button" key={value} onClick={() => openAction(value)}>
-                {registrationOnly && value === 'reject' ? 'Bị từ chối' : reviewActions[value][0]}
+              <button className={['cancel', 'reject'].includes(value) ? 'mgr-secondary-button mgr-danger' : 'mgr-secondary-button'} type="button" key={value} onClick={() => openAction(value)}>
+                {reviewActions[value][0]}
               </button>
             ))}
             {!registrationOnly && dossier && <button className="mgr-secondary-button" type="button" onClick={review.reload}>Làm mới kết quả</button>}
@@ -220,6 +221,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
         {!action && error && <p className="mgr-form-error" role="alert">{error}</p>}
         {action && (
           <form key={action} className="mgr-fields" onSubmit={submit}>
+            <h3>{reviewActions[action][0]}</h3>
             {action === 'papers-check' && (
               <>
                 <label className="mgr-check-field"><input type="checkbox" required />Giấy tờ gốc khớp với hồ sơ</label>
@@ -264,10 +266,10 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
               {!examApproved && <><option value="" disabled>Chọn lý do</option><option value="NO_STALL">Chưa có ô chuồng</option></>}
               <option value="NO_STAFF">Thiếu nhân sự</option>
             </select></label>}
-            {['reject', 'return', 'cancel'].includes(action) && <label>Lý do<textarea name="reason" maxLength={500} required /></label>}
+            {['reject', 'return', 'cancel'].includes(action) && <label className="mgr-field-full">Lý do<textarea name="reason" maxLength={500} required /></label>}
             {error && <p className="mgr-form-error" role="alert">{error}</p>}
             <div className="mgr-list-tools mgr-field-actions">
-              <button className="mgr-primary-button" type="submit" disabled={pending || (action === 'admit' && (!examApproved || !target)) || (canReserveStall && !stalls.data) || shiftUnavailable}>
+              <button className={['reject', 'cancel'].includes(action) ? 'mgr-primary-button mgr-danger' : 'mgr-primary-button'} type="submit" disabled={pending || (action === 'admit' && (!examApproved || !target)) || (canReserveStall && !stalls.data) || shiftUnavailable}>
                 {pending ? 'Đang lưu…' : registrationOnly && action === 'admit' ? 'Xác nhận duyệt' : reviewActions[action][0]}
               </button>
               <button className="mgr-secondary-button" type="button" disabled={pending} onClick={() => { setAction(''); setError('') }}>Hủy</button>
@@ -338,17 +340,19 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
         <div className="mgr-list-tools">
           {editable && <button type="button" className="mgr-secondary-button" onClick={() => setEditor('horse')}>Sửa hồ sơ</button>}
           {horse?.lifeStatus === 'ACTIVE' && <button type="button" className="mgr-secondary-button" onClick={() => setEditor('staff')}>Đổi người phụ trách</button>}
-          <button ref={listButton} className="mgr-secondary-button" type="button" onClick={onClose}>Danh sách ngựa</button>
+          <button ref={listButton} className="mgr-secondary-button" type="button" onClick={onClose}><VetIcon name="chevronLeft" />Danh sách ngựa</button>
         </div>
       }>
         <QueryFeedback query={detail} loadingLabel="Đang tải hồ sơ ngựa…" />
         {privateDraft && <p className="mgr-empty" role="alert">Không tìm thấy hồ sơ ngựa có thể xem.</p>}
-        {horse?.photoUrl && <img className="mgr-horse-detail-photo" src={apiAssetUrl(horse.photoUrl)} alt={`Ảnh của ${horse.name}`} />}
         {fields && (
-          <dl className="mgr-live-content mgr-details">
-            {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value === false || value == null || value === '' ? '—' : value}</dd></div>)}
-            {horse.reviewReason && <div><dt>Lý do xét duyệt</dt><dd>{horse.reviewReason}</dd></div>}
-          </dl>
+          <div className="mgr-profile">
+            {horse.photoUrl && <img className="mgr-horse-detail-photo" src={apiAssetUrl(horse.photoUrl)} alt={`Ảnh của ${horse.name}`} />}
+            <dl className="mgr-live-content mgr-details">
+              {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value === false || value == null || value === '' ? '—' : value}</dd></div>)}
+              {horse.reviewReason && <div className="mgr-field-full"><dt>Lý do xét duyệt</dt><dd>{horse.reviewReason}</dd></div>}
+            </dl>
+          </div>
         )}
       </Panel>
       {editor === 'horse' && editable && <ManagedHorseForm token={token} horse={horse} onClose={() => setEditor('')} onSaved={() => refresh('Đã lưu hồ sơ ngựa.')} />}
@@ -443,10 +447,13 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
 
   return (
     <>
-      <PageHeading page="horses" action={!selectedId && !creating && <div className="mgr-list-tools">
-        <button type="button" className="mgr-secondary-button" aria-pressed={showWaiting} onClick={() => setShowWaiting(!showWaiting)}>Hàng chờ nhập chuồng</button>
-        <button type="button" className="mgr-primary-button" onClick={() => { setMessage(''); setCreating(true) }}>Thêm hồ sơ ngựa</button>
-      </div>} />
+      <PageHeading page="horses" action={!selectedId && !creating &&
+        <button type="button" className="mgr-primary-button" onClick={() => { setMessage(''); setCreating(true) }}><VetIcon name="plus" />Thêm hồ sơ ngựa</button>
+      } />
+      {!selectedId && !creating && <div className="mgr-switcher" role="group" aria-label="Danh sách ngựa">
+        <button type="button" aria-pressed={!showWaiting} onClick={() => setShowWaiting(false)}>Tất cả hồ sơ</button>
+        <button type="button" aria-pressed={showWaiting} onClick={() => setShowWaiting(true)}>Hàng chờ nhập chuồng</button>
+      </div>}
       {statusHorse && <HorseReview key={statusHorse.id} token={token} horse={statusHorse}
         onClose={() => closeStatus()}
         onSaved={(text) => { closeStatus(registrationFilterControl.current); handleSaved(text) }} />}
@@ -466,19 +473,23 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
           {!horses.loading && !horses.error && <p className="mgr-empty" role="alert">Không tìm thấy hồ sơ ngựa có thể xem.</p>}
         </Panel>
       ) : showWaiting ? (
-        <Panel title="Hàng chờ nhập chuồng">
+        <Panel title="Hàng chờ nhập chuồng" subtitle={waiting.data && `${waiting.data.length} hồ sơ`}>
           <QueryFeedback query={waiting} loadingLabel="Đang tải hàng chờ…" />
           {waiting.data?.length === 0 && <p className="mgr-empty">Chưa có hồ sơ trong hàng chờ.</p>}
-          {waiting.data?.length > 0 && <ol className="mgr-live-content">
+          {waiting.data?.length > 0 && <ol className="mgr-queue">
             {waiting.data.map((entry) => <li key={entry.id}>
-              <button className="mgr-secondary-button" type="button" onClick={() => selectHorse(entry.horse.id)}>{entry.horse.name} · {entry.horse.code}</button> {entry.queue?.reasonLabel}
+              <button type="button" onClick={() => selectHorse(entry.horse.id)}>
+                <span className="mgr-initials">{entry.queue?.position ?? <VetIcon name="horse" />}</span>
+                <span><b>{entry.horse.name}</b><small>{[entry.horse.code, entry.queue?.reasonLabel].filter(Boolean).join(' · ')}</small></span>
+                <VetIcon name="chevronRight" />
+              </button>
             </li>)}
           </ol>}
         </Panel>
       ) : (
-        <Panel title="Danh sách hồ sơ" subtitle={filtered ? `${filtered.length} hồ sơ` : undefined} action={<ListSearch label="Tìm tên hoặc mã ngựa" value={search} onSearch={(term) => { setSearch(term); setPage(0) }} />}>
+        <Panel className="mgr-records" title="Danh sách hồ sơ" subtitle={filtered ? `${filtered.length} hồ sơ` : undefined} action={<ListSearch label="Tìm tên hoặc mã ngựa" value={search} onSearch={(term) => { setSearch(term); setPage(0) }} />}>
           <QueryFeedback query={horses} loadingLabel="Đang tải danh sách ngựa…" />
-          <div className="mgr-live-content mgr-list-tools mgr-horse-filters">
+          <div className="mgr-filters">
             <label>Sức khỏe<select aria-label="Lọc sức khỏe" value={healthFilter} onChange={(event) => { setHealthFilter(event.target.value); setPage(0) }}>
               <option value="all">Tất cả sức khỏe</option><option value="UNASSESSED">Chưa đánh giá</option>
               {Object.entries(horseHealthStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -487,12 +498,16 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
               <option value="all">Tất cả hồ sơ</option>
               {Object.entries(horseRegistrationStatuses).filter(([value]) => value !== 'DRAFT').map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
+            {(search || healthFilter !== 'all' || registrationFilter !== 'all') &&
+              <button className="mgr-link" type="button" onClick={() => { setSearch(''); setHealthFilter('all'); setRegistrationFilter('all'); setPage(0) }}>
+                <VetIcon name="close" />Xóa lọc
+              </button>}
           </div>
           {visible?.length === 0 && <p className="mgr-empty">Không tìm thấy hồ sơ phù hợp.</p>}
           {visible?.length > 0 && (
             <div className="mgr-table-wrap">
               <table className="mgr-table">
-                <thead><tr><th>MÃ NGỰA</th><th>NGỰA</th><th>CHỦ / CHUỒNG</th><th>SỨC KHỎE</th><th>ĐĂNG KÝ</th><th>THAO TÁC</th></tr></thead>
+                <thead><tr><th>Ngựa</th><th>Chủ và ô chuồng</th><th>Sức khỏe</th><th>Đăng ký</th><th>Thao tác</th></tr></thead>
                 <tbody>{visible.map((horse) => {
                   const canChangeStatus = canReviewAdmission(horse)
                   return (
@@ -500,11 +515,14 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
                       if (event.target.closest('a, button') || window.getSelection()?.type === 'Range') return
                       selectHorse(horse.apiId)
                     }}>
-                      <td><b>{horse.id}</b></td>
-                      <td><div className="mgr-horse-summary">{horse.photo && <img className="mgr-horse-thumb" src={apiAssetUrl(horse.photo)} alt={`Ảnh của ${horse.name}`} loading="lazy" />}<div><b>{horse.name}</b><small>{horse.breed} · {horse.age} · {horse.gender}</small></div></div></td>
-                      <td><span>{horse.ownerName ?? (horse.ownerId == null ? 'Chưa có chủ' : `Chủ #${horse.ownerId}`)}</span><small>{horse.stallCode ?? (horse.stallId == null ? 'Chưa xếp chuồng' : `Ô #${horse.stallId}`)}{horse.stableAreaName && ` · ${horse.stableAreaName}`}</small></td>
-                      <td><Status tone={horse.healthStatus === 'ELIGIBLE' ? 'green' : 'amber'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</Status>{horse.trainingLocked && <small>Đang khóa tập</small>}</td>
-                      <td>{horseRegistrationStatuses[rosterRegistrationStatus(horse)] || '—'}</td>
+                      <td><div className="mgr-horse-summary">
+                        {horse.photo ? <img className="mgr-horse-thumb" src={apiAssetUrl(horse.photo)} alt={`Ảnh của ${horse.name}`} loading="lazy" />
+                          : <span className="mgr-horse-thumb"><VetIcon name="horse" /></span>}
+                        <div><b>{horse.name}</b> <span className="mgr-horse-code">{horse.id}</span><small>{horse.breed} · {horse.age} · {horse.gender}</small></div>
+                      </div></td>
+                      <td data-label="Chủ và ô"><span>{horse.ownerName ?? (horse.ownerId == null ? 'Chưa có chủ' : `Chủ #${horse.ownerId}`)}</span><small>{horse.stallCode ?? (horse.stallId == null ? 'Chưa xếp chuồng' : `Ô #${horse.stallId}`)}{horse.stableAreaName && ` · ${horse.stableAreaName}`}</small></td>
+                      <td data-label="Sức khỏe"><Status tone={horse.healthStatus === 'ELIGIBLE' ? 'green' : horse.healthStatus === 'INJURED' ? 'red' : 'amber'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</Status>{horse.trainingLocked && <small>Đang khóa tập</small>}</td>
+                      <td data-label="Đăng ký"><span>{horseRegistrationStatuses[rosterRegistrationStatus(horse)] || '—'}</span></td>
                       <td><div className="mgr-list-tools mgr-horse-row-actions">
                         <a className="mgr-small-button" href={`/manager/horses?horseId=${horse.apiId}`} aria-label={`Xem hồ sơ ${horse.name}`} onClick={(event) => {
                           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -516,7 +534,7 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
                           onClick={(event) => {
                             statusOpener.current = event.currentTarget
                             setStatusHorse({ ...horse, id: horse.apiId, code: horse.id })
-                          }}>Chỉnh sửa trạng thái</button>
+                          }}><VetIcon name="edit" />Sửa trạng thái</button>
                       </div></td>
                     </tr>
                   )

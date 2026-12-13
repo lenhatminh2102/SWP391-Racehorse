@@ -3,7 +3,8 @@ import { horseHealthStatuses } from '../../../api/horseService.js'
 import { assignHorseToStall, listCheckedAdmissions, listManagedStalls, listStableAreas, listStallAssignments, updateStallStatus } from '../../../api/managerService.js'
 import { listAllClubTrainingHorses } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { QueryFeedback } from './ManagerPanels.jsx'
+import { VetIcon } from '../../components/ui/VetControls.jsx'
+import { PageHeading, QueryFeedback } from './ManagerPanels.jsx'
 import StableAdmission from './StableAdmission.jsx'
 import { stallChoices } from './stallRules.js'
 import './StableBoard.css'
@@ -126,6 +127,8 @@ export default function StableBoard({ token }) {
   const [notice, setNotice] = useState('')
   const [placementError, setPlacementError] = useState('')
   const detailHeading = useRef(null)
+  const selectedButton = useRef(null)
+  const areaControl = useRef(null)
   const stalls = board.data ?? []
   const available = stallChoices(stalls)
   const disabled = busy || board.loading || Boolean(board.error)
@@ -194,34 +197,43 @@ export default function StableBoard({ token }) {
 
   return (
     <div className="stable-board">
-      <header className="mgr-page-heading">
-        <div><h1>Chuồng trại</h1><p>Tiếp nhận ngựa đã khám, chuyển ô và theo dõi tình trạng chuồng.</p></div>
-        <button className="mgr-secondary-button" type="button" disabled={busy || board.loading || admissions.loading} onClick={refresh}>Làm mới</button>
-      </header>
+      <PageHeading page="stalls" action={
+        <button className="mgr-secondary-button" type="button" disabled={busy || board.loading || admissions.loading} onClick={refresh}>
+          {board.loading || admissions.loading ? 'Đang cập nhật…' : 'Làm mới'}
+        </button>
+      } />
       <StableAdmission token={token} admissions={admissions} stalls={stalls} disabled={disabled}
         onBusy={setBusy} onSaved={handleSaved} onConflict={handleConflict} />
       {notice && <p className="stable-notice" role="status">{notice}</p>}
       {placementError && <p className="stable-error" role="alert">{placementError}</p>}
-      <div className="stable-filters">
-        <label>Khu chuồng<select value={areaId} onChange={(event) => setAreaId(event.target.value)}>
-          <option value="">Tất cả khu</option>
-          {visibleAreas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
-        </select></label>
-        <label>Tìm ô hoặc ngựa<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Mã ô, mã ngựa hoặc tên ngựa" /></label>
-      </div>
-      <QueryFeedback query={areas} loadingLabel="Đang tải các khu chuồng…" />
-      <QueryFeedback query={board} loadingLabel="Đang tải ô chuồng…" />
-      {board.data && <div className="stable-counts" role="group" aria-label="Lọc theo trạng thái ô">
-        {[['', 'Tất cả ô'], ...filters].map(([value, label]) => (
-          <button key={value} type="button" data-status={value} aria-pressed={status === value} onClick={() => setStatus(value)}>
-            <strong>{value ? areaStalls.filter((stall) => stall.status === value).length : areaStalls.length}</strong>
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>}
+      <section className="stable-toolbar" aria-labelledby="stable-map-title">
+        <div className="stable-filters">
+          <div><h2 id="stable-map-title">Sơ đồ chuồng</h2>
+            {board.data && <p aria-live="polite">{visible.length} ô trong {groups.size} khu</p>}
+          </div>
+          <label>Khu chuồng<select ref={areaControl} value={areaId} onChange={(event) => setAreaId(event.target.value)}>
+            <option value="">Tất cả khu</option>
+            {visibleAreas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+          </select></label>
+          <label>Tìm ô hoặc ngựa<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Mã ô, mã ngựa hoặc tên ngựa" /></label>
+        </div>
+        <QueryFeedback query={areas} loadingLabel="Đang tải các khu chuồng…" />
+        <QueryFeedback query={board} loadingLabel="Đang tải ô chuồng…" />
+        {board.data && <div className="stable-counts" role="group" aria-label="Lọc theo trạng thái ô">
+          {[['', 'Tất cả ô'], ...filters].map(([value, label]) => (
+            <button key={value} type="button" data-status={value} aria-pressed={status === value} onClick={() => setStatus(value)}>
+              <strong>{value ? areaStalls.filter((stall) => stall.status === value).length : areaStalls.length}</strong>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>}
+      </section>
       <div className="stable-layout">
         <div className="stable-groups">
-          {board.data && groups.size === 0 && <p className="mgr-empty">Không có ô chuồng phù hợp với bộ lọc.</p>}
+          {board.data && groups.size === 0 && <div className="mgr-empty">
+            <p>{stalls.length ? 'Không có ô chuồng phù hợp với bộ lọc.' : 'Chưa có ô chuồng trong hệ thống.'}</p>
+            {stalls.length > 0 && <button type="button" className="mgr-secondary-button" onClick={() => { setSearch(''); setStatus(''); setAreaId('') }}>Xóa lọc</button>}
+          </div>}
           {[...groups.values()].map(({ area, stalls: groupStalls }) => (
             <section className="stable-area" key={area.id} aria-labelledby={`stable-area-${area.id}`}>
               <div className="stable-area-title">
@@ -233,8 +245,13 @@ export default function StableBoard({ token }) {
                   <li key={stall.id}>
                     <button className="stable-stall" type="button" data-status={stall.status}
                       aria-pressed={selectedId === stall.id} aria-controls="stable-inspector" disabled={disabled}
-                      onClick={() => { setPlacementError(''); setSelectedId(stall.id) }}>
-                      <strong>{stall.code}</strong>
+                      onClick={(event) => {
+                        selectedButton.current = event.currentTarget
+                        setPlacementError('')
+                        if (selectedId === stall.id) detailHeading.current?.focus()
+                        else setSelectedId(stall.id)
+                      }}>
+                      <strong>{stall.code}{selectedId === stall.id && <VetIcon name="check" />}</strong>
                       <span>{statuses[stall.status] ?? stall.status}</span>
                       {stall.horse && <small>{stall.horse.name}</small>}
                     </button>
@@ -246,7 +263,16 @@ export default function StableBoard({ token }) {
         </div>
         <aside className="stable-inspector" id="stable-inspector" aria-labelledby="stable-inspector-title">
           <header>
-            <h2 id="stable-inspector-title" tabIndex={-1} ref={detailHeading}>{selected?.code ?? 'Chi tiết ô chuồng'}</h2>
+            <div className="stable-area-title">
+              <h2 id="stable-inspector-title" tabIndex={-1} ref={detailHeading}>{selected?.code ?? 'Chi tiết ô chuồng'}</h2>
+              {selected && <button className="mgr-small-button" type="button" aria-label="Đóng chi tiết ô chuồng" disabled={busy}
+                onClick={() => {
+                  setSelectedId(null)
+                  const origin = selectedButton.current
+                  if (origin?.isConnected && !origin.disabled) origin.focus()
+                  else areaControl.current?.focus()
+                }}><VetIcon name="close" /></button>}
+            </div>
             <p>{selected ? `${selected.area.name} · ${statuses[selected.status] ?? selected.status}` : 'Chọn một ô để xem thông tin và thao tác.'}</p>
           </header>
           {selected && <>

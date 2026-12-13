@@ -3,19 +3,10 @@ import { assignHorseStaff } from '../../../api/horseService.js'
 import { listStaffWorkload } from '../../../api/managerService.js'
 import { listAllClubTrainingHorses } from '../../../api/trainingService.js'
 import { sameTrainingId } from '../../features/training/trainingRules.js'
+import { VetIcon } from '../../components/ui/VetControls.jsx'
+import { Initials, QueryFeedback, Status } from './ManagerPanels.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import './ManagerTraining.css'
-
-function QueryFeedback({ query, loadingText }) {
-  if (query.loading) return <p className="training-placeholder" role="status">{loadingText}</p>
-  if (!query.error) return null
-  return (
-    <div className="training-error" role="alert">
-      <p>{query.error.message}</p>
-      <button type="button" className="training-button" onClick={query.reload}>Thử lại</button>
-    </div>
-  )
-}
 
 function AssignTrainer({ token, horse, trainers, onBack, onSaved }) {
   const [trainerId, setTrainerId] = useState('')
@@ -41,7 +32,10 @@ function AssignTrainer({ token, horse, trainers, onBack, onSaved }) {
 
   return (
     <section className="training-panel manager-training-assignment">
-      <h2>Phân công HLV cho {horse.name}</h2>
+      <div className="mgr-horse-summary">
+        <span className="mgr-horse-thumb"><VetIcon name="horse" /></span>
+        <div><h2>Phân công HLV cho {horse.name}</h2><small>{horse.code}</small></div>
+      </div>
       {available.length === 0 && <p className="training-placeholder">Hiện chưa có HLV khác đang hoạt động để phân công.</p>}
       <form onSubmit={submit}>
         <label className="training-field">HLV phụ trách
@@ -66,6 +60,7 @@ export default function ManagerTraining({ token }) {
   const roster = useApiQuery(listAllClubTrainingHorses, token)
   const workload = useApiQuery(listStaffWorkload, token)
   const [trainerFilter, setTrainerFilter] = useState(null)
+  const [search, setSearch] = useState('')
   const [selection, setSelection] = useState(null)
   const [feedback, setFeedback] = useState(null)
   const trainers = workload.data?.trainers ?? []
@@ -77,7 +72,19 @@ export default function ManagerTraining({ token }) {
     const id = String(horse.trainerId)
     activeCounts.set(id, (activeCounts.get(id) ?? 0) + 1)
   }
-  const visible = trainerFilter == null ? horses : horses.filter((horse) => sameTrainingId(horse.trainerId, trainerFilter))
+  const term = search.trim().toLocaleLowerCase('vi')
+  const visible = horses.filter((horse) => {
+    if (trainerFilter === 'unassigned' && horse.trainerId != null) return false
+    if (trainerFilter != null && trainerFilter !== 'unassigned' && !sameTrainingId(horse.trainerId, trainerFilter)) return false
+    return !term || [horse.name, horse.code].some((value) => value?.toLocaleLowerCase('vi').includes(term))
+  })
+
+  function emptyRosterLabel() {
+    if (term) return 'Không tìm thấy ngựa phù hợp.'
+    if (trainerFilter === 'unassigned') return 'Không có ngựa chờ phân công.'
+    if (trainerFilter == null) return 'Chưa có ngựa đã vào câu lạc bộ.'
+    return 'HLV này chưa phụ trách ngựa nào trong câu lạc bộ.'
+  }
 
   function select(horse) {
     setFeedback(null)
@@ -86,6 +93,7 @@ export default function ManagerTraining({ token }) {
 
   function assigned(trainer) {
     setFeedback(`Đã giao ${selection.name} cho HLV ${trainer.fullName}.`)
+    setSearch('')
     setTrainerFilter(trainer.id)
     setSelection(null)
     roster.reload()
@@ -95,21 +103,29 @@ export default function ManagerTraining({ token }) {
   const closeForm = () => setSelection(null)
 
   return (
-    <div>
+    <div className="manager-assignment">
       {feedback && <p className="training-notice" role="status">{feedback}</p>}
       {selection && <AssignTrainer token={token} horse={selection} trainers={trainers} onBack={closeForm} onSaved={assigned} />}
       {!selection && <div className="manager-training-columns">
         <section className="training-panel">
           <h2>HLV phụ trách</h2>
-          <QueryFeedback query={workload} loadingText="Đang tải danh sách HLV…" />
+          <QueryFeedback query={workload} loadingLabel="Đang tải danh sách HLV…" />
           {workload.data && !trainers.length && <p className="training-placeholder">Chưa có HLV đang hoạt động.</p>}
           {trainers.length > 0 && <div className="manager-training-filters" aria-label="Lọc ngựa theo HLV" role="group">
-            <button type="button" className="training-button" aria-pressed={trainerFilter == null} onClick={() => setTrainerFilter(null)}>Tất cả ngựa</button>
+            <button type="button" className="training-button" aria-pressed={trainerFilter == null} onClick={() => setTrainerFilter(null)}>
+              Tất cả ngựa {roster.data && <strong>{horses.length}</strong>}
+            </button>
+            <button type="button" className="training-button" aria-pressed={trainerFilter === 'unassigned'} onClick={() => setTrainerFilter('unassigned')}>
+              Chưa phân công {roster.data && <strong>{horses.filter((horse) => horse.trainerId == null).length}</strong>}
+            </button>
             {trainers.map((trainer) => (
               <button key={trainer.id} className="training-button" type="button" aria-pressed={sameTrainingId(trainer.id, trainerFilter)} onClick={() => setTrainerFilter(trainer.id)}>
-                <strong>{trainer.fullName}</strong>
-                {roster.data && <small>{activeCounts.get(String(trainer.id)) ?? 0} ngựa trong CLB</small>}
-                <small>{trainer.activePlans}/{trainer.limit} giáo án đang chạy</small>
+                <Initials name={trainer.fullName} />
+                <span className="mgr-trainer-detail">
+                  <strong>{trainer.fullName}</strong>
+                  {roster.data && <small>{activeCounts.get(String(trainer.id)) ?? 0} ngựa trong CLB</small>}
+                  <small>{trainer.activePlans}/{trainer.limit} giáo án đang chạy</small>
+                </span>
               </button>
             ))}
           </div>}
@@ -119,18 +135,25 @@ export default function ManagerTraining({ token }) {
             <h2>Ngựa trong câu lạc bộ</h2>
             {roster.data && <span className="training-placeholder">{visible.length} ngựa</span>}
           </div>
-          <QueryFeedback query={roster} loadingText="Đang tải danh sách ngựa…" />
-          {roster.data && !visible.length && <p className="training-placeholder">{trainerFilter == null ? 'Chưa có ngựa đã vào câu lạc bộ.' : 'HLV này chưa phụ trách ngựa nào trong câu lạc bộ.'}</p>}
+          <label className="training-field">
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+              aria-label="Tìm tên hoặc mã ngựa" placeholder="Tìm tên hoặc mã ngựa" />
+          </label>
+          <QueryFeedback query={roster} loadingLabel="Đang tải danh sách ngựa…" />
+          {roster.data && !visible.length && <p className="training-placeholder">{emptyRosterLabel()}</p>}
           <ul className="training-list">
             {visible.map((horse) => {
               const trainer = trainersById.get(String(horse.trainerId))
               const assignLabel = horse.trainerId == null ? 'Giao HLV' : 'Đổi HLV'
               return (
                 <li key={horse.id}>
-                  <div>
-                    <strong>{horse.name}</strong>
-                    <small>{horse.code}{workload.data && ` · ${trainer?.fullName ?? (horse.trainerId == null ? 'Chưa phân công' : 'HLV ngừng hoạt động')}`}</small>
+                  <div className="mgr-horse-summary">
+                    <span className="mgr-horse-thumb"><VetIcon name="horse" /></span>
+                    <div><strong>{horse.name}</strong><small>{horse.code}</small></div>
                   </div>
+                  {workload.data && (trainer
+                    ? <span>{trainer.fullName}</span>
+                    : <Status tone="amber">{horse.trainerId == null ? 'Chưa phân công' : 'HLV ngừng hoạt động'}</Status>)}
                   <div className="training-row-actions">
                     {trainers.some((item) => !sameTrainingId(item.id, horse.trainerId)) &&
                       <button className="training-button" type="button" onClick={() => select(horse)} aria-label={`${assignLabel} cho ${horse.name}`}>{assignLabel}</button>}

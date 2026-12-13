@@ -46,25 +46,29 @@ export function ManagedHorseForm({ token, horse, onSaved, onClose }) {
   return (
     <Panel title={horse ? 'Sửa hồ sơ ngựa' : 'Thêm hồ sơ ngựa'}>
       <form className="mgr-live-content mgr-fields" onSubmit={submit}>
+        <h3>Thông tin cơ bản</h3>
         <label>Tên ngựa<input ref={nameInput} name="name" required maxLength={100} defaultValue={form.name} /></label>
         <label>Giống<select name="breed" defaultValue={form.breed}><option value="">Chưa cập nhật</option>{Object.entries(horseBreeds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Ngày sinh<input type="date" name="dateOfBirth" max={getOwnerToday()} defaultValue={form.dateOfBirth} /></label>
         <label>Giới tính<select name="gender" required defaultValue={form.gender}><option value="" disabled>Chọn giới tính</option>{Object.entries(horseSexes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Màu lông<input name="color" maxLength={50} defaultValue={form.color} /></label>
         <label>Cân nặng (kg)<input type="number" name="weight" min={0.1} max={9999.9} step={0.1} defaultValue={form.weight} /></label>
-        <label>Mã microchip<input name="microchipId" pattern="[0-9]{15}" maxLength={15} defaultValue={form.microchipId} /></label>
+        <h3>Nhận dạng và phả hệ</h3>
+        <label>Mã microchip<input name="microchipId" inputMode="numeric" placeholder="15 chữ số" pattern="[0-9]{15}" maxLength={15} defaultValue={form.microchipId} /></label>
         <label>Số đăng ký<input name="registrationNo" maxLength={30} defaultValue={form.registrationNo} /></label>
         <label>ID ngựa bố<input name="sireId" type="number" min={1} step={1} defaultValue={form.sireId} /></label>
         <label>ID ngựa mẹ<input name="damId" type="number" min={1} step={1} defaultValue={form.damId} /></label>
-        <label>Tiền sử sức khỏe<textarea name="medicalHistory" maxLength={2000} defaultValue={form.medicalHistory} /></label>
-        {!horse && <label className="mgr-check-field"><input type="checkbox" checked={external} onChange={(event) => setExternal(event.target.checked)} />Ngựa ngoài câu lạc bộ</label>}
+        <h3>Sức khỏe và chủ ngựa</h3>
+        <label className="mgr-field-full">Tiền sử sức khỏe<textarea name="medicalHistory" maxLength={2000} defaultValue={form.medicalHistory} /></label>
+        {!horse && <label className="mgr-check-field mgr-field-full"><input type="checkbox" checked={external} onChange={(event) => setExternal(event.target.checked)} />Ngựa ngoài câu lạc bộ</label>}
         {!horse && !external && <>
           <label>Tìm chủ ngựa<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tên hoặc email" /></label>
-          <QueryFeedback query={owners} loadingLabel="Đang tìm chủ ngựa…" />
           <label>Chủ ngựa<select name="ownerId" key={search} defaultValue="" required><option value="" disabled>Chọn chủ ngựa</option>{owners.data?.map((owner) => <option key={owner.id} value={owner.id}>{owner.fullName} · {owner.email}</option>)}</select></label>
+          <QueryFeedback query={owners} loadingLabel="Đang tìm chủ ngựa…" />
+          {owners.data?.length === 0 && <p>Không tìm thấy chủ ngựa. Thử tên hoặc email khác.</p>}
         </>}
         {error && <p role="alert" className="mgr-form-error">{error}</p>}
-        <div className="mgr-list-tools mgr-field-actions"><button type="submit" className="mgr-primary-button" disabled={pending || (!horse && !external && !owners.data?.length)}>Lưu hồ sơ</button><button type="button" className="mgr-secondary-button" disabled={pending} onClick={onClose}>Quay lại</button></div>
+        <div className="mgr-list-tools mgr-field-actions"><button type="submit" className="mgr-primary-button" disabled={pending || (!horse && !external && !owners.data?.length)}>{pending ? 'Đang lưu…' : 'Lưu hồ sơ'}</button><button type="button" className="mgr-secondary-button" disabled={pending} onClick={onClose}>Quay lại</button></div>
       </form>
     </Panel>
   )
@@ -107,8 +111,10 @@ export function ReassignHorseStaff({ token, id, onSaved, onClose }) {
     <form className="mgr-live-content mgr-fields" onSubmit={submit}>
       <ResponsibleStaffFields query={workload} change />
       {error && <p role="alert" className="mgr-form-error">{error}</p>}
-      <button className="mgr-primary-button" type="submit" disabled={pending || !workload.data}>Lưu người phụ trách</button>
-      <button className="mgr-secondary-button" type="button" onClick={onClose} disabled={pending}>Hủy</button>
+      <div className="mgr-list-tools mgr-field-actions">
+        <button className="mgr-primary-button" type="submit" disabled={pending || !workload.data}>{pending ? 'Đang lưu…' : 'Lưu người phụ trách'}</button>
+        <button className="mgr-secondary-button" type="button" onClick={onClose} disabled={pending}>Hủy</button>
+      </div>
     </form>
   </Panel>
 }
