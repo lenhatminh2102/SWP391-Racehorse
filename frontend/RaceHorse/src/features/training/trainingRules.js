@@ -1,3 +1,5 @@
+import { groomTrainingPath } from '../../routes/workspaceRoutes.js'
+
 export const MIN_TRAINING_PLAN_DAYS = 7
 
 export function getEarliestTrainingPlanEndDate(startDate) {
@@ -106,6 +108,9 @@ export function trainingNotificationPath(path, role) {
     if (role === 'HEAD_TRAINER') return '/training?view=alerts'
     if (role === 'VETERINARIAN') return '/medical/training?view=alerts'
   }
-  if (path === '/training/schedule' && role === 'HEAD_TRAINER') return '/training?view=schedule'
+  if (path === '/training/schedule') {
+    if (role === 'HEAD_TRAINER') return '/training?view=schedule'
+    if (role === 'GROOM') return groomTrainingPath
+  }
   return null
 }

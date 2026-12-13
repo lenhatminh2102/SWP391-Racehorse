@@ -60,10 +60,11 @@ export default function AccountProfile({ user, name, role, signingOut, onSignOut
         {children}
         <div className={`tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:sm:gap-5 ${children ? '' : 'tw:md:grid-cols-[minmax(0,1.6fr)_minmax(13rem,1fr)]'}`}>
           <section className={`${panelClass} tw:p-4 tw:sm:p-5`} aria-labelledby="account-contact-title">
-            <h2 id="account-contact-title" className={headingClass}>Thông tin liên hệ</h2>
+            <h2 id="account-contact-title" className={headingClass}>{user?.role === 'GROOM' ? 'Thông tin tài khoản' : 'Thông tin liên hệ'}</h2>
             <dl className="tw:mx-0 tw:mt-2 tw:mb-0 tw:divide-y tw:divide-(--hm-line)">
               <ProfileContactItem label="Email" value={user?.email} icon="mail" />
               <ProfileContactItem label="Số điện thoại" value={user?.phone} icon="phone" />
+              {user?.role === 'GROOM' && <ProfileContactItem label="Mã tài khoản" value={user.id} icon="clipboard" />}
             </dl>
           </section>
           <section className={`${panelClass} tw:grid tw:justify-items-start tw:gap-4 tw:p-4 tw:sm:p-5`} aria-labelledby="account-session-title">

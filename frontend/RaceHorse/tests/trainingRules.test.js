@@ -79,7 +79,7 @@ test('training notification destinations open the correct role workspace', () =>
   assert.equal(rules.trainingNotificationPath('/training/horses/42', 'VETERINARIAN'), null)
   assert.equal(rules.trainingNotificationPath('/horses/42?edit=1', 'HEAD_TRAINER'), null)
   assert.equal(rules.trainingNotificationPath('/horses/42', 'GROOM'), null)
-  assert.equal(rules.trainingNotificationPath('/training/schedule', 'GROOM'), null)
+  assert.equal(rules.trainingNotificationPath('/training/schedule', 'GROOM'), '/groom/training')
   const resultLink = '/owner/training?view=fitness&horse=42'
   assert.equal(rules.trainingNotificationPath(resultLink, 'HORSE_OWNER'), resultLink)
   assert.equal(rules.trainingNotificationPath(resultLink, 'HEAD_TRAINER'), null)
