@@ -20,6 +20,10 @@ export function reportIncident({ token, body }) {
   return apiRequest(path, { token, body, method: 'POST' })
 }
 
+export function reportHorseCondition({ token, body }) {
+  return apiRequest(`${path}/condition-reports`, { token, body, method: 'POST' })
+}
+
 export function updateIncident({ id, token, action, body }) {
   return apiRequest(`${path}/${encodeURIComponent(id)}/${action}`, { token, body, method: 'POST' })
 }

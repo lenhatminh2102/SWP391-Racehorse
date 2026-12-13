@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { apiAssetUrl } from '../../../api/apiClient.js'
-import { getIncident, listIncidents, listReportableHorses, reportIncident, updateIncident } from '../../../api/incidentService.js'
+import { getIncident, listIncidents, listReportableHorses, reportHorseCondition, reportIncident, updateIncident } from '../../../api/incidentService.js'
 import { VetDialog, VetIcon, VetPagination } from '../../components/ui/VetControls.jsx'
 import FilePreview from '../../components/ui/FilePreview.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
@@ -59,18 +59,25 @@ function ReportForm({ token, onClose, onSaved, onRefresh }) {
     if (sending.current || uncertain) return
     const fields = new FormData(event.currentTarget)
     const description = fields.get('description').trim()
-    if (type === 'OTHER' && !description) return setError(new Error('Nhập mô tả cho loại sự cố Khác.'))
-    if (!validIncidentPhotos(photos)) return setPhotoError(photoHelp)
-    const body = new FormData()
-    body.set('horseId', fields.get('horseId'))
-    body.set('incidentType', type)
-    body.set('description', description)
-    photos.forEach((photo) => body.append('photos', photo))
+    const hasPhotos = photos.length > 0
+    if ((!hasPhotos || type === 'OTHER') && !description) return setError(new Error('Vui lòng nhập mô tả sự cố.'))
+    if (hasPhotos && !validIncidentPhotos(photos)) return setPhotoError(photoHelp)
+    const horseId = Number(fields.get('horseId'))
     sending.current = true
     setPending(true)
     setError(null)
     try {
-      onSaved(await reportIncident({ token, body }))
+      if (hasPhotos) {
+        const body = new FormData()
+        body.set('horseId', String(horseId))
+        body.set('incidentType', type)
+        body.set('description', description)
+        photos.forEach((photo) => body.append('photos', photo))
+        onSaved(await reportIncident({ token, body }))
+      } else {
+        const body = { horseId, description, ...(type && { incidentType: type }) }
+        onSaved(await reportHorseCondition({ token, body }))
+      }
     } catch (requestError) {
       setError(requestError)
       if (!requestError.status || requestError.status >= 500) {
@@ -96,17 +103,17 @@ function ReportForm({ token, onClose, onSaved, onRefresh }) {
             {horse.name} · {horse.code} · Ô {horse.stallCode}
           </option>)}
         </select></label>
-        <label className="vet-field">Loại sự cố<select value={type} required onChange={(event) => setType(event.target.value)}>
+        <label className="vet-field">Loại sự cố<select value={type} required={photos.length > 0} onChange={(event) => setType(event.target.value)}>
           <option value="">Chọn loại</option>{Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
-        <label className="vet-field">Mô tả{type === 'OTHER' ? ' (bắt buộc)' : ''}
-          <textarea name="description" rows={3} required={type === 'OTHER'} maxLength={1000} placeholder="Bạn quan sát thấy gì tại chuồng?" />
+        <label className="vet-field">Mô tả
+          <textarea name="description" rows={3} required={!photos.length || type === 'OTHER'} maxLength={1000} placeholder="Bạn quan sát thấy gì tại chuồng?" />
         </label>
         <div className="vet-photo-picker">
           <div className="tw:flex tw:items-center tw:justify-between tw:gap-2">
             <strong>Ảnh sự cố</strong><span className="vet-medical-muted" aria-live="polite">{photos.length}/5 ảnh</span>
           </div>
-          <small className="vet-medical-muted" id={helpId}>{photoHelp}</small>
+          <small className="vet-medical-muted" id={helpId}>Ảnh không bắt buộc. {photoHelp}</small>
           <div className="vet-photo-strip">
             {photos.map((file, index) => <div className="vet-photo-preview" key={`${file.name}-${file.lastModified}-${index}`}>
               <FilePreview file={file} />
@@ -118,7 +125,7 @@ function ReportForm({ token, onClose, onSaved, onRefresh }) {
             {photos.length < 5 && <label className="vet-photo-add">
               <VetIcon name="plus" />{photos.length ? 'Thêm ảnh' : 'Chọn ảnh'}
               <input name="photos" type="file" accept="image/jpeg,image/png" multiple onChange={addPhotos}
-                aria-describedby={helpId} aria-required={!photos.length} aria-invalid={!!photoError} />
+                aria-describedby={helpId} aria-invalid={!!photoError} />
             </label>}
           </div>
           {photoError && <p className="vet-message vet-error" role="alert">{photoError}</p>}
