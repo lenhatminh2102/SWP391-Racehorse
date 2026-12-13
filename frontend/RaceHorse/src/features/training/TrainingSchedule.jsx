@@ -6,7 +6,7 @@ import {
 } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { buildTrainingSessionRequest, canCompleteTrainingSession, canEvaluateTrainingSession, checkSchedule, exerciseLabels, formatTime, isWithinSessionHours, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { buildTrainingSessionRequest, canCompleteTrainingSession, canEvaluateTrainingSession, canScheduleTrainingSession, sessionTimeRange, exerciseLabels, formatTime, isWithinSessionHours, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import './TrainingSchedule.css'
 
 const surfaceLabels = { TURF: 'Cỏ', DIRT: 'Đất', SYNTHETIC: 'Tổng hợp', SAND: 'Cát' }
@@ -103,12 +103,12 @@ function SessionList({ token, role, userId, horseIds, date, onDate, onSession, r
         <ol className="training-session-list">
           {sessions.map((session) => {
             const time = formatTime(session.startTime)
-            const { exercise, endTime } = readSessionVolume(session.volume)
+            const { exercise } = readSessionVolume(session.volume)
             const health = restrictedHorses.get(session.horseId)
             const blocked = session.status === 'PLANNED' && health && trainingRestriction(health, session.intensity)
             return (
               <li key={session.id} className="training-session-row">
-                <time dateTime={session.sessionDate + (time ? 'T' + time : '')}>{time || 'Chưa có giờ'}{endTime && `–${endTime}`}</time>
+                <time dateTime={session.sessionDate + (time ? 'T' + time : '')}>{sessionTimeRange(session) || 'Chưa có giờ'}</time>
                 <div className="training-session-row-info">
                   <strong>{session.horseName}</strong>
                   <span>{[session.horseCode, exerciseLabels[exercise], session.surfaceName || surfaceLabels[session.surface], `${dateNumber.format(session.distanceM)} m`].filter(Boolean).join(' · ')}</span>
@@ -138,8 +138,12 @@ function SessionFields({ session, plan }) {
         <input name="sessionDate" type="date" min={minDate} max={plan?.endDate} defaultValue={session?.sessionDate || minDate} required />
       </label>
       <label className="training-field">
-        <span>Giờ bắt đầu (không bắt buộc)</span>
-        <input name="startTime" type="time" defaultValue={formatTime(session?.startTime)} />
+        <span>Giờ bắt đầu</span>
+        <input name="startTime" type="time" defaultValue={formatTime(session?.startTime)} required />
+      </label>
+      <label className="training-field">
+        <span>Giờ kết thúc</span>
+        <input name="endTime" type="time" defaultValue={formatTime(session?.endTime)} required />
       </label>
       <label className="training-field">
         <span>Cự ly (m)</span>
@@ -212,13 +216,7 @@ async function sessionOperation(action, token, session, plan, form) {
   if (action === 'create' || action === 'edit') {
     const body = buildTrainingSessionRequest(form, session)
     const horseId = session?.horseId ?? plan.horseId
-    const startTime = formatTime(body.startTime)
-    const { endTime } = readSessionVolume(body.volume)
-    const [existing] = await Promise.all([
-      startTime ? listTrainingSessions({ token, date: body.sessionDate }) : [],
-      checkHorse(token, horseId, body.intensity),
-    ])
-    if (startTime) checkSchedule(existing, { id: session?.id, horseId, startTime, endTime })
+    await checkHorse(token, horseId, body.intensity)
     if (action === 'edit') return updateTrainingSession({ token, id: session.id, body })
     return createTrainingSession({ token, planId: plan.id, body })
   }
@@ -338,11 +336,12 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
   const temporarilyBlocked = session?.status === 'BLOCKED'
   const inProgress = session?.status === 'IN_PROGRESS'
   const done = session?.status === 'DONE'
-  const canCheckPlan = role === 'HEAD_TRAINER' && !readOnly && session?.planId != null
-    && (planned || temporarilyBlocked || inProgress || (done && !session.evaluatedAt))
+  const trainer = role === 'HEAD_TRAINER'
+  const needsTrainerActions = trainer && (planned || temporarilyBlocked || inProgress || (done && !session.evaluatedAt))
+  const canCheckPlan = !readOnly && session?.planId != null && (needsTrainerActions || (role === 'CLUB_MANAGER' && planned))
   const plan = useApiQuery(getTrainingPlan, token, { enabled: canCheckPlan, id: session?.planId, size: refreshKey })
   const trainerId = plan.data?.trainerId
-  const responsible = canCheckPlan && sameTrainingId(trainerId, userId)
+  const responsible = trainer && canCheckPlan && sameTrainingId(trainerId, userId)
   const health = useApiQuery(getHorseFitness, token, { enabled: planned || temporarilyBlocked || inProgress || done, id: session?.horseId, size: refreshKey, keepPreviousData: true })
   const { reload: reloadHealth } = health
   const { reload: reloadSession } = detail
@@ -356,7 +355,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
   const canComplete = !readOnly && !detail.loading && !health.loading && !detail.error && Boolean(health.data) && !blocked && !health.error
     && !(inProgress && health.data.trainingLocked)
     && canCompleteTrainingSession(session, role, userId, trainerId, today)
-  const { exercise, endTime, load } = readSessionVolume(session?.volume)
+  const { exercise, load } = readSessionVolume(session?.volume)
   const vitals = saved?.type === 'vitals' ? saved.result : health.data?.recentSessions?.find((item) => sameTrainingId(item.sessionId, sessionId))
 
   const canAssignGroom = planned && !readOnly && role === 'HEAD_TRAINER' && !detail.loading && !detail.error
@@ -364,7 +363,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
   const canEvaluate = responsible && canEvaluateTrainingSession(session)
   const canRecordVitals = done && !readOnly && role === 'VETERINARIAN' && (session.intensity === 'LIGHT' || isWithinSessionHours(session, 24))
   const actions = [
-    (planned || (temporarilyBlocked && health.data && !health.data.trainingLocked)) && responsible && !blocked && plan.data?.status === 'ACTIVE' && (temporarilyBlocked || session.sessionDate >= today) && 'edit',
+    planned && !readOnly && canScheduleTrainingSession(plan.data, role, userId, today) && 'edit',
     canAssignGroom && 'assignGroom',
     planned && responsible && health.data && !health.loading && !health.error && !blocked && session.sessionDate === today && 'start',
     canComplete && 'complete',
@@ -387,7 +386,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
       <header className="training-session-heading">
         <div>
           <h2 id="training-session-title">{session?.horseName || 'Chi tiết buổi tập'}</h2>
-          {session && <p>{session.horseCode} · {formatDate(session.sessionDate)} · {formatTime(session.startTime) || 'Chưa có giờ'}{endTime && `–${endTime}`}</p>}
+          {session && <p>{session.horseCode} · {formatDate(session.sessionDate)} · {sessionTimeRange(session) || 'Chưa có giờ'}</p>}
         </div>
         <button className="training-button" type="button" onClick={onBack}>Quay lại</button>
       </header>
@@ -480,7 +479,7 @@ function CreateSession({ token, plan, onBack, onDone }) {
 
 export default function TrainingSchedule({ token, role, userId, horseIds, assignedHorseIds, sessionId, initialAction, onSession, onBack, planToSchedule, onDone, onHorse, refreshKey, readOnly = false }) {
   const [date, setDate] = useState(getOwnerToday)
-  if (planToSchedule && role === 'HEAD_TRAINER' && !readOnly) {
+  if (planToSchedule && !readOnly && canScheduleTrainingSession(planToSchedule, role, userId, getOwnerToday())) {
     return <CreateSession key={planToSchedule.id} plan={planToSchedule} token={token} onBack={onBack} onDone={onDone} />
   }
   if (sessionId != null) {

@@ -4,7 +4,6 @@ import { listStaffWorkload } from '../../../api/managerService.js'
 import { listAllClubTrainingHorses } from '../../../api/trainingService.js'
 import { sameTrainingId } from '../../features/training/trainingRules.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import './ManagerTraining.css'
 
 function QueryFeedback({ query, loadingText }) {
@@ -96,8 +95,7 @@ export default function ManagerTraining({ token }) {
   const closeForm = () => setSelection(null)
 
   return (
-    <div className="training-workspace manager-training">
-      <DashboardHeading title="Phân công huấn luyện" description="Giao ngựa cho HLV trong câu lạc bộ. Quyền tạo buổi tập hiện thuộc HLV phụ trách." />
+    <div>
       {feedback && <p className="training-notice" role="status">{feedback}</p>}
       {selection && <AssignTrainer token={token} horse={selection} trainers={trainers} onBack={closeForm} onSaved={assigned} />}
       {!selection && <div className="manager-training-columns">

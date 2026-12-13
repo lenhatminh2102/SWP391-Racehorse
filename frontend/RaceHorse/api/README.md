@@ -163,7 +163,7 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 | Sinh hiệu và cảnh báo | `GET /api/training-sessions/pending-vitals`, `POST /api/training-sessions/{sessionId}/vital-signs`, `GET /api/threshold-alerts`, `PUT /api/threshold-alerts/{id}/handle` | Thú y nhập sinh hiệu trong khu y tế. HLV phụ trách và thú y xử lý cảnh báo theo quyền. |
 | Groom | `PUT /api/training-sessions/{id}/groom` | Endpoint có trong Swagger. Phạm vi Flow 2 đã chốt loại thao tác Groom khỏi giao diện. |
 
-Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. API tạo buổi tập hiện chỉ cho `HEAD_TRAINER` phụ trách ngựa gọi. Endpoint đánh giá lưu điểm, nhận xét và video. Backend còn cần phát sinh thông báo cho Owner sau khi lưu đánh giá.
+Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. Manager và HLV phụ trách có thể tạo hoặc sửa buổi tập. Gửi cả `startTime` và `endTime` theo định dạng `HH:mm`. Backend trả 409 khi trùng lịch ngựa hoặc HLV. Chủ ngựa mở thông báo đánh giá qua `/owner/training-sessions/{id}` để xem chi tiết buổi tập.
 
 ### Flow 3 — Sự cố, khám và khóa huấn luyện
 

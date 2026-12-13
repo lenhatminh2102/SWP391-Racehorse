@@ -7,9 +7,10 @@ import AdmissionNotifications from '../../components/common/AdmissionNotificatio
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import DashboardShell, { DashboardHeading, DashboardMetrics } from '../../layouts/DashboardShell.jsx'
 import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
+import ManagerTraining from '../../pages/club-manager/ManagerTraining.jsx'
 import TrainingPlans from './TrainingPlans.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
-import { canEvaluateTrainingSession, formatTime, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { canEvaluateTrainingSession, sessionTimeRange, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import './TrainingWorkspace.css'
 import './OwnerTraining.css'
 
@@ -19,6 +20,12 @@ const schedule = ['schedule', 'Lịch buổi tập', 'calendar']
 const alerts = ['alerts', 'Cảnh báo', 'bell']
 
 const roleViews = {
+  CLUB_MANAGER: {
+    className: 'manager-training',
+    title: 'Quản lý huấn luyện',
+    description: 'Mở giáo án đang hoạt động để thêm buổi tập hoặc chọn một buổi trong lịch để dời giờ.',
+    tabs: [plans, schedule, ['assignment', 'Phân công HLV']],
+  },
   HEAD_TRAINER: {
     title: 'Huấn luyện',
     description: 'Quản lý giáo án, lịch tập và kết quả của ngựa bạn phụ trách.',
@@ -31,6 +38,7 @@ const roleViews = {
     tabs: [['pending', 'Chờ nhập sinh hiệu'], alerts],
   },
   HORSE_OWNER: {
+    className: 'owner-training',
     title: 'Tiến độ huấn luyện',
     description: 'Giáo án, lịch tập và kết quả huấn luyện của từng ngựa.',
     tabs: [plans, ['fitness', 'Thể trạng']],
@@ -141,7 +149,7 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
             </div>
             {sessions.length === 0 && <p className="training-placeholder">Chưa có buổi tập trong ngày.</p>}
             <ul className="training-list">{sessions.map((item) => {
-              const time = formatTime(item.startTime)
+              const time = sessionTimeRange(item)
               const health = restrictions.get(String(item.horseId))
               const blocked = item.status === 'PLANNED' && health && trainingRestriction(health, item.intensity)
               const assess = assignedHorseIds?.has(String(item.horseId)) && canEvaluateTrainingSession(item)
@@ -341,7 +349,7 @@ function FitnessView({ token, horseId, onSession, onBack }) {
 
 export default function TrainingWorkspace({ user, token, children, medicalPage, profile = false }) {
   const { role, id: userId } = user
-  const { tabs, title, description, staffRole } = roleViews[role]
+  const { tabs, title, description, staffRole, className = '' } = roleViews[role]
   const owner = role === 'HORSE_OWNER'
   const trainer = role === 'HEAD_TRAINER'
   const ownerHorses = useApiQuery(listOwnerClubHorses, token, { enabled: owner })
@@ -442,7 +450,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
 
   const showOverviewPhoto = trainer && view === 'overview'
   const workspace = (
-    <div className={owner ? 'training-workspace owner-training' : 'training-workspace'}>
+    <div className={`training-workspace ${className}`}>
       <DashboardHeading title={showOverviewPhoto ? 'Tổng quan huấn luyện' : title} description={description}
         image={showOverviewPhoto ? stablePhoto : undefined} featured={showOverviewPhoto}
         controls={scopedView ? <label className="training-field">Phạm vi
@@ -471,6 +479,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
           : <button type="button" key={key} aria-current={key === activeTab ? 'page' : undefined} onClick={() => navigate(key)}>{label}</button>)}
       </nav>}
       {(needsRoster || (trainer && ['plans', 'alerts'].includes(view))) && <QueryNotice query={roster} text="Đang tải danh sách ngựa phụ trách…" />}
+      {view === 'assignment' && role === 'CLUB_MANAGER' && <ManagerTraining token={token} />}
       {view === 'overview' && scopeReady && <TrainingOverview token={token} onSession={openSession} onHorse={openFitness} onSchedule={() => navigate('schedule')} onAlerts={() => navigate('alerts')} onCreatePlan={createPlanFor} assignedHorses={assignedHorses} assignedHorseIds={assignedHorseIds} personal={personal} />}
       {view === 'plans' && (!owner || horse) && <TrainingPlans key={owner ? horse.apiId : personal ? 'mine' : 'club'} ownerHorse={horse} token={token} role={role} userId={userId} filterTrainerId={personal ? userId : undefined} assignedHorses={assignedHorses} availableHorses={personal ? assignedHorses : roster.data} initialCreateHorseId={createPlanHorseId} onSession={openSession} onHorse={openFitness} onAddSession={startScheduling} refreshKey={refreshKey} selectedPlanId={selectedPlanId} onPlanChange={setSelectedPlanId} />}
       {(view === 'schedule' || view === 'session') && (!owner || horse) && scopeReady && <TrainingSchedule token={token} role={role} userId={userId} assignedHorseIds={assignedHorseIds} horseIds={personal ? assignedHorseIds : undefined} sessionId={view === 'session' ? sessionId : null} initialAction={sessionAction} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={owner} />}

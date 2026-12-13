@@ -1,4 +1,4 @@
-import { groomTrainingPath } from '../../routes/workspaceRoutes.js'
+import { groomTrainingPath, ownerTrainingSessionId } from '../../routes/workspaceRoutes.js'
 
 export const MIN_TRAINING_PLAN_DAYS = 7
 
@@ -23,11 +23,22 @@ export function formatTime(value) {
   return hour == null ? '' : [hour, minute ?? 0].map((part) => String(part).padStart(2, '0')).join(':')
 }
 
+export function sessionTimeRange(session) {
+  const start = formatTime(session.startTime)
+  const end = formatTime(session.endTime)
+  return start && end ? start + ' – ' + end : start
+}
+
 export function buildTrainingSessionRequest(form, session) {
+  const startTime = form.get('startTime')
+  const endTime = form.get('endTime')
+  if (!startTime || !endTime) throw new Error('Vui lòng nhập giờ bắt đầu và giờ kết thúc.')
+  if (endTime <= startTime) throw new Error('Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.')
   const volume = form.get('volume').trim()
   return {
     sessionDate: form.get('sessionDate'),
-    startTime: form.get('startTime') || null,
+    startTime,
+    endTime,
     distanceM: Number(form.get('distanceM')),
     volume: session?.volume && readSessionVolume(session.volume).load === volume ? session.volume : volume || null,
     surface: form.get('surface'),
@@ -37,31 +48,19 @@ export function buildTrainingSessionRequest(form, session) {
 }
 
 export function readSessionVolume(volume) {
-  const match = /^\[(ENDURANCE|SPEED|TRIAL) (\d{2}:\d{2})\](?: (.*))?$/s.exec(volume || '')
+  const match = /^\[(ENDURANCE|SPEED|TRIAL) \d{2}:\d{2}\](?: (.*))?$/s.exec(volume || '')
   return match
-    ? { exercise: match[1], endTime: match[2], load: match[3] || '' }
-    : { exercise: '', endTime: '', load: volume || '' }
+    ? { exercise: match[1], load: match[2] || '' }
+    : { exercise: '', load: volume || '' }
 }
 
 export function sameTrainingId(first, second) {
   return first != null && second != null && String(first) === String(second)
 }
 
-export function checkSchedule(sessions, { id, horseId, startTime, endTime }) {
-  if (!startTime || (endTime && endTime <= startTime)) {
-    throw new Error('Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.')
-  }
-  for (const session of sessions) {
-    if (sameTrainingId(id, session.id) || !['PLANNED', 'IN_PROGRESS', 'DONE'].includes(session.status)) continue
-    const otherStart = formatTime(session.startTime)
-    if (!otherStart) continue
-    const otherEnd = readSessionVolume(session.volume).endTime
-    const overlaps = startTime === otherStart
-      || ((endTime ? otherStart < endTime : otherStart < startTime)
-        && (otherEnd ? startTime < otherEnd : startTime < otherStart))
-    if (!overlaps) continue
-    if (sameTrainingId(horseId, session.horseId)) throw new Error('Ngựa đã có buổi tập trùng giờ.')
-  }
+export function canScheduleTrainingSession(plan, role, userId, today) {
+  if (plan?.status !== 'ACTIVE' || !plan.endDate || plan.endDate < today) return false
+  return role === 'CLUB_MANAGER' || (role === 'HEAD_TRAINER' && sameTrainingId(plan.trainerId, userId))
 }
 
 export function trainingRestriction(health, intensity) {
@@ -96,6 +95,7 @@ export function canCompleteTrainingSession(session, role, userId, trainerId, tod
 }
 
 export function trainingNotificationPath(path, role) {
+  if (role === 'HORSE_OWNER' && ownerTrainingSessionId(path)) return path
   const assignedHorse = /^\/(?:training\/)?horses\/([1-9]\d*)$/.exec(path)?.[1]
   if (role === 'HEAD_TRAINER' && assignedHorse) return '/training?view=fitness&horse=' + assignedHorse
   if (role === 'HORSE_OWNER' && /^\/owner\/training\?view=fitness&horse=[1-9]\d*$/.test(path)) return path

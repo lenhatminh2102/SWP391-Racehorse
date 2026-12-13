@@ -44,7 +44,7 @@
 
 .training-session-row {
   display: grid;
-  grid-template-columns: minmax(70px, .45fr) minmax(0, 2fr) minmax(105px, .75fr) auto;
+  grid-template-columns: minmax(8rem, .6fr) minmax(0, 2fr) minmax(105px, .75fr) auto;
   align-items: center;
   gap: 14px;
   padding-block: 16px;

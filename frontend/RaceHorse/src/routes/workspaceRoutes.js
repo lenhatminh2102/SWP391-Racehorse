@@ -70,7 +70,13 @@ const trainingRoles = new Map([
   [groomTrainingPath, 'GROOM'],
 ])
 
+export function ownerTrainingSessionId(path) {
+  const id = /^\/owner\/training-sessions\/([1-9]\d*)$/.exec(path)?.[1]
+  return Number.isSafeInteger(Number(id)) ? id : null
+}
+
 export function getTrainingRole(path) {
+  if (ownerTrainingSessionId(path)) return 'HORSE_OWNER'
   return trainingRoles.get(path) ?? null
 }
 
