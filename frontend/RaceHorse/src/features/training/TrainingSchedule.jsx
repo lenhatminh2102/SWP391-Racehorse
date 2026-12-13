@@ -65,24 +65,29 @@ function SessionStatus({ session }) {
   return <span className="training-session-status" data-status={session.status}>{session.statusName || statusLabels[session.status]}</span>
 }
 
-function SessionList({ token, role, horseIds, date, onDate, onSession, refreshKey }) {
+function SessionList({ token, role, userId, horseIds, date, onDate, onSession, refreshKey }) {
+  const groom = role === 'GROOM'
   const board = useApiQuery(loadDay, token, { search: date, size: refreshKey })
-  const restrictions = useApiQuery(getTrainingDashboard, token, { size: refreshKey })
+  const restrictions = useApiQuery(getTrainingDashboard, token, { enabled: !groom, size: refreshKey })
   const { reload: reloadBoard } = board
   const { reload: reloadRestrictions } = restrictions
   useEffect(() => {
-    function refresh() { reloadBoard(); reloadRestrictions() }
+    function refresh() {
+      reloadBoard()
+      if (!groom) reloadRestrictions()
+    }
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
-  }, [reloadBoard, reloadRestrictions])
-  const sessions = horseIds ? board.data?.filter((session) => horseIds.has(String(session.horseId))) : board.data
+  }, [groom, reloadBoard, reloadRestrictions])
+  const sessions = board.data?.filter((session) => (!horseIds || horseIds.has(String(session.horseId)))
+    && (!groom || sameTrainingId(session.groomId, userId)))
   const restrictedHorses = new Map(restrictions.data?.restrictedHorses?.map((horse) => [horse.id, horse]))
 
   return (
     <section className="training-panel training-session-panel" aria-labelledby="training-schedule-heading">
       <header className="training-session-heading">
         <div>
-          <h2 id="training-schedule-heading">{horseIds ? 'Lịch tập của tôi' : 'Lịch tập trong ngày'}</h2>
+          <h2 id="training-schedule-heading">{horseIds && !groom ? 'Lịch tập của tôi' : 'Lịch tập trong ngày'}</h2>
         </div>
         <div className="training-session-actions">
           <label className="training-field">
@@ -93,7 +98,7 @@ function SessionList({ token, role, horseIds, date, onDate, onSession, refreshKe
         </div>
       </header>
       <QueryFeedback query={board} loadingText="Đang tải lịch tập…" />
-      {sessions?.length === 0 && <p className="training-session-empty" role="status">Không có buổi tập ngày {formatDate(date)}.</p>}
+      {sessions?.length === 0 && <p className="training-session-empty" role="status">{groom ? 'Bạn chưa được giao buổi tập nào vào ngày' : 'Không có buổi tập ngày'} {formatDate(date)}.</p>}
       {sessions?.length > 0 && (
         <ol className="training-session-list">
           {sessions.map((session) => {
@@ -325,7 +330,10 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
   const detail = useApiQuery(getTrainingSession, token, { id: sessionId, size: refreshKey, keepPreviousData: true })
   const [action, setAction] = useState(initialAction)
   const [saved, setSaved] = useState(null)
-  const session = (detail.loading ? saved?.session : null) ?? detail.data ?? saved?.session
+  const currentSession = (detail.loading ? saved?.session : null) ?? detail.data ?? saved?.session
+  const groom = role === 'GROOM'
+  const noAssignment = groom && currentSession && !sameTrainingId(currentSession.groomId, userId)
+  const session = noAssignment || (groom && detail.error) ? null : currentSession
   const planned = session?.status === 'PLANNED'
   const temporarilyBlocked = session?.status === 'BLOCKED'
   const inProgress = session?.status === 'IN_PROGRESS'
@@ -384,6 +392,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
         <button className="training-button" type="button" onClick={onBack}>Quay lại</button>
       </header>
       <QueryFeedback query={detail} loadingText="Đang tải buổi tập…" />
+      {noAssignment && <p className="training-session-empty" role="status">Buổi tập này không còn được giao cho bạn.</p>}
       {session && (
         <>
           <dl className="training-session-details">
@@ -477,5 +486,5 @@ export default function TrainingSchedule({ token, role, userId, horseIds, assign
     return <SessionDetail key={sessionId} sessionId={sessionId} initialAction={initialAction} token={token} role={role} userId={userId} assignedHorseIds={assignedHorseIds} readOnly={readOnly} onBack={onBack} onDone={onDone} onHorse={onHorse} refreshKey={refreshKey} />
   }
   if (role === 'HORSE_OWNER') return null
-  return <SessionList token={token} role={role} horseIds={horseIds} date={date} onDate={setDate} onSession={onSession} refreshKey={refreshKey} />
+  return <SessionList token={token} role={role} userId={userId} horseIds={horseIds} date={date} onDate={setDate} onSession={onSession} refreshKey={refreshKey} />
 }

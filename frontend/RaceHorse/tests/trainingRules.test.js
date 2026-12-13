@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as rules from '../src/features/training/trainingRules.js'
-import { getMedicalNotificationPath, getTrainingRole } from '../src/routes/workspaceRoutes.js'
+import { getLoginDestination, getMedicalNotificationPath, getTrainingRole } from '../src/routes/workspaceRoutes.js'
 
 test('a training plan covers at least seven calendar days including both dates', () => {
   assert.equal(rules.getEarliestTrainingPlanEndDate('2026-12-10'), '2026-12-16')
@@ -95,10 +95,12 @@ test('legacy medical reminders open only internal veterinarian pages', () => {
   assert.equal(getMedicalNotificationPath('https://example.test/vet/preventive-care/12', 'VETERINARIAN'), null)
 })
 
-test('only manager, trainer, and owner have Flow 2 routes', () => {
+test('training routes and login redirects respect the workspace role', () => {
   assert.equal(getTrainingRole('/manager/training'), 'CLUB_MANAGER')
   assert.equal(getTrainingRole('/training'), 'HEAD_TRAINER')
   assert.equal(getTrainingRole('/owner/training'), 'HORSE_OWNER')
-  assert.equal(getTrainingRole('/groom/training'), null)
+  assert.equal(getTrainingRole('/groom/training'), 'GROOM')
+  assert.equal(getLoginDestination('GROOM', '/groom/training'), '/groom/training')
+  assert.equal(getLoginDestination('HORSE_OWNER', '/groom/training'), '/owner/dashboard')
   assert.equal(getTrainingRole('/medical/training'), null)
 })

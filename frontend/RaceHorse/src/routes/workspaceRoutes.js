@@ -38,6 +38,7 @@ export function getMedicalNotificationPath(link, role) {
 }
 
 export const ownerClubHorsesPath = '/owner/club-horses'
+export const groomTrainingPath = '/groom/training'
 
 const workspacePaths = {
   CLUB_MANAGER: '/manager/dashboard',
@@ -66,6 +67,7 @@ const trainingRoles = new Map([
   ['/training', 'HEAD_TRAINER'],
   ['/owner/training', 'HORSE_OWNER'],
   ['/manager/training', 'CLUB_MANAGER'],
+  [groomTrainingPath, 'GROOM'],
 ])
 
 export function getTrainingRole(path) {

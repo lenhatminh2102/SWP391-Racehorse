@@ -20,8 +20,9 @@ import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
 import ManagerTraining from './pages/club-manager/ManagerTraining.jsx'
 import TrainingWorkspace from './features/training/TrainingWorkspace.jsx'
+import GroomTraining from './features/training/GroomTraining.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
-import { getAdmissionRoute, getLoginDestination, getMedicalPage, getMedicalSupportRole, getRaceEntryId, getStaffProfileRole, getTrainingRole, medicalPaths, ownerClubHorsesPath, readMedicalId } from './routes/workspaceRoutes.js'
+import { getAdmissionRoute, getLoginDestination, getMedicalPage, getMedicalSupportRole, getRaceEntryId, getStaffProfileRole, getTrainingRole, groomTrainingPath, medicalPaths, ownerClubHorsesPath, readMedicalId } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
 
 const IncidentWorkspace = lazy(() => import('./features/medical/IncidentWorkspace.jsx'))
@@ -48,6 +49,7 @@ const managerPages = {
 }
 
 const groomNavigation = [
+  { key: 'training', label: 'Lịch tập được giao', href: groomTrainingPath, icon: 'calendar' },
   { key: 'incidents', label: 'Sự cố chuồng trại', href: '/groom/incidents', icon: 'bell' },
   { key: 'profile', label: 'Hồ sơ cá nhân', href: '/groom/profile', icon: 'clipboard' },
 ]
@@ -221,6 +223,7 @@ export default function App() {
       return <Redirect to={`/login?${query}`} />
     }
     if (user.role !== trainingRole) return <Redirect to={getLoginDestination(user.role) || '/'} />
+    if (trainingRole === 'GROOM') return <GroomWorkspace user={user} token={token} page="training"><GroomTraining token={token} userId={user.id} /></GroomWorkspace>
     if (trainingRole === 'CLUB_MANAGER') return <ManagerLayout user={user} token={token} page="training"><ManagerTraining token={token} /></ManagerLayout>
     const training = <TrainingWorkspace user={user} token={token} />
     if (trainingRole === 'HORSE_OWNER') return <OwnerLayout user={user} page="training">{training}</OwnerLayout>
