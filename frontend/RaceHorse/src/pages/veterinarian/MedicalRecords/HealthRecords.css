@@ -1,14 +1,11 @@
-/* Hallmark · v2.0.0 · app · RaceHorse · clinical records */
-/* Hallmark · pre-emit critique: keep the horse model beside its recovery history. */
-
 .vet-record-identity {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.15rem 1.35rem;
-  margin-block-end: 1.25rem;
+  padding: var(--vet-pad);
+  margin-block-end: var(--vet-gap);
 }
 
 .vet-record-identity-name {
@@ -23,7 +20,8 @@
 }
 
 .vet-record-identity-name h2 {
-  font-size: 1.15rem;
+  font-size: 1.35rem;
+  letter-spacing: -.025em;
 }
 
 .vet-record-identity-name p {
@@ -63,7 +61,7 @@
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   align-items: start;
-  gap: 1.25rem;
+  gap: var(--vet-gap);
 }
 
 .vet-record-row-head,
@@ -82,7 +80,7 @@
 }
 
 .vet-record-list li {
-  padding: 1.1rem 1.35rem;
+  padding: var(--vet-pad);
   border-block-end: 1px solid var(--vet-line);
 }
 
@@ -137,7 +135,7 @@
   --vet-model-skeleton: 207 183 150;
   display: grid;
   gap: 0.8rem;
-  padding: 1rem 1.35rem;
+  padding: var(--vet-pad);
 }
 
 .vet-anatomy-toolbar,
@@ -155,9 +153,9 @@
 }
 
 .vet-anatomy-toolbar .vet-button[aria-pressed="true"] {
-  color: var(--vet-brand);
-  border-color: var(--vet-accent);
-  background: var(--vet-tint);
+  color: var(--vet-paper);
+  border-color: var(--vet-brand);
+  background: var(--vet-brand);
 }
 
 .vet-anatomy-stage {
@@ -244,7 +242,7 @@
   }
 }
 
-@media (max-width: 57rem) {
+@media (max-width: 68rem) {
   .vet-record-grid {
     grid-template-columns: minmax(0, 1fr);
   }

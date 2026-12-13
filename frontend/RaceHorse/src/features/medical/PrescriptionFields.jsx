@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { vnd } from './medicalRules.js'
 import { QueryNotice } from './MedicalFeedback.jsx'
 
@@ -17,8 +18,8 @@ export default function PrescriptionFields({ stock, examFee }) {
     setRows((current) => current.map((row) => row.key === index ? { ...row, ...values } : row))
   }
 
-  return <section className="vet-medical-form" aria-label="Đơn thuốc từ kho">
-    <strong>Đơn thuốc từ kho</strong>
+  return <section className="vet-medical-form vet-prescription" aria-label="Đơn thuốc từ kho">
+    <h3 className="tw:flex tw:items-center tw:gap-2"><VetIcon name="deworm" />Đơn thuốc từ kho</h3>
     <QueryNotice query={stock} empty={!catalog.length && 'Chưa có thuốc trong danh mục.'} />
     {rows.map((row, index) => {
       const medicine = catalog.find(({ id }) => String(id) === row.supplyId)
@@ -45,14 +46,18 @@ export default function PrescriptionFields({ stock, examFee }) {
         <label className="vet-field">Liều dùng<input name="dosage" maxLength={100} required /></label>
         <label className="vet-field">Hướng dẫn<textarea name="instructions" rows={2} maxLength={500} /></label>
         {medicine && <p>Tạm tính {vnd.format(Math.round(medicine.unitPrice * Number(row.quantity)))}</p>}
-        <button type="button" className="vet-button" onClick={() => setRows((current) => current.filter(({ key }) => key !== row.key))}>Xóa dòng thuốc</button>
+        <button type="button" className="vet-button vet-delete-button tw:justify-self-start" onClick={() => setRows((current) => current.filter(({ key }) => key !== row.key))}><VetIcon name="close" />Xóa dòng thuốc</button>
       </fieldset>
     })}
     <button type="button" className="vet-button" disabled={stock.loading || !!stock.error || !available || rows.length >= 50}
       onClick={() => {
         const key = next.current++
         setRows((current) => [...current, { key, supplyId: '', quantity: '' }])
-      }}>Thêm thuốc</button>
-    <p>Tiền thuốc {vnd.format(total)} · Phí khám {vnd.format(Number(examFee) || 0)} · Tổng tạm tính {vnd.format(total + (Number(examFee) || 0))}</p>
+      }}><VetIcon name="plus" />Thêm thuốc</button>
+    <dl className="vet-prescription-total">
+      <div><dt>Tiền thuốc</dt><dd>{vnd.format(total)}</dd></div>
+      <div><dt>Phí khám</dt><dd>{vnd.format(Number(examFee) || 0)}</dd></div>
+      <div><dt>Tổng tạm tính</dt><dd aria-live="polite">{vnd.format(total + (Number(examFee) || 0))}</dd></div>
+    </dl>
   </section>
 }

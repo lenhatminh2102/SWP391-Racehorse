@@ -1,5 +1,16 @@
 export const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
 
+export function medicalDate(value) {
+  if (!value) return ''
+  const [day, time] = value.split(/[T ]/)
+  return [day.split('-').reverse().join('/'), time?.slice(0, 5)].filter(Boolean).join(' ')
+}
+
+export function validIncidentPhotos(photos) {
+  return photos.length >= 1 && photos.length <= 5 && photos.every((file) =>
+    ['image/jpeg', 'image/png'].includes(file.type) && file.size > 0 && file.size <= 5 * 1024 * 1024)
+}
+
 export function readMedicines(form, catalog) {
   const supplies = form.getAll('supplyId')
   const quantities = form.getAll('quantity')

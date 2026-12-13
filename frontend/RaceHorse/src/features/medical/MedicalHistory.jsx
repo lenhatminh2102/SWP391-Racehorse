@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { getHorseMedicalHistory, horseHealthStatuses } from '../../../api/horseService.js'
 import { addMedicalNote, listInjuryLocations, updateMedicalRecord } from '../../../api/medicalRecordsService.js'
-import { VetDialog, VetPagination } from '../../components/ui/VetControls.jsx'
+import { VetDialog, VetIcon, VetPagination } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { MedicalError, QueryNotice } from './MedicalFeedback.jsx'
-import { clinicalDateTime, vnd } from './medicalRules.js'
+import { clinicalDateTime, medicalDate, vnd } from './medicalRules.js'
 
 const types = { ADMISSION: 'Khám nhập chuồng', ROUTINE: 'Khám định kỳ', FOLLOW_UP: 'Tái khám', INCIDENT: 'Khám sự cố' }
 const levels = { MILD: 'Nhẹ', MODERATE: 'Vừa', SEVERE: 'Nặng' }
@@ -106,7 +106,9 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
   }
 
   return <section className="vet-panel">
-    <header className="vet-panel-header"><h3>{title}</h3></header>
+    <header className="vet-panel-header"><h3><VetIcon name="clipboard" />{title}</h3>
+      {query.data?.totalItems != null && <span className="vet-badge">{query.data.totalItems} phiếu</span>}
+    </header>
     <div className="vet-medical-stack">
       {allowWeightFilter && <label><input type="checkbox" checked={weightsOnly}
         onChange={(event) => { setWeightsOnly(event.target.checked); setPage(0) }} /> Chỉ xem lần có cân nặng</label>}
@@ -120,29 +122,36 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
         const facts = [
           ['Sức khỏe', horseHealthStatuses[entry.healthStatus]], ['Triệu chứng', entry.symptoms],
           ['Chẩn đoán', entry.diagnosis], ['Phác đồ', entry.treatmentPlan], ['Đơn thuốc ghi trước đây', entry.prescription],
-          ['Vị trí', entry.injuryLocation], ['Mức độ', levels[entry.severity]], ['Tái khám', entry.followUpDate],
+          ['Vị trí', entry.injuryLocation], ['Mức độ', levels[entry.severity]], ['Tái khám', medicalDate(entry.followUpDate)],
           ['Hồi phục', entry.recovered ? 'Đã xác nhận' : null], ['Phí khám', entry.examFee == null ? null : vnd.format(entry.examFee)],
           ['Cân nặng', entry.weightKg == null ? null : `${entry.weightKg} kg`],
           ['Nhịp tim', health?.heartRateBpm && `${health.heartRateBpm} bpm`],
           ['Nhịp thở', health?.respiratoryRate && `${health.respiratoryRate} lần/phút`],
           ['Thân nhiệt', health?.temperatureC && `${health.temperatureC} °C`],
-          ['Tiêm phòng gần nhất', health?.lastVaccinationDate], ['Tẩy giun gần nhất', health?.lastDewormingDate], ['Chăm sóc móng gần nhất', health?.lastFarrierDate],
+          ['Tiêm phòng gần nhất', medicalDate(health?.lastVaccinationDate)], ['Tẩy giun gần nhất', medicalDate(health?.lastDewormingDate)], ['Chăm sóc móng gần nhất', medicalDate(health?.lastFarrierDate)],
         ]
         return <details className="vet-medical-entry" key={entry.id} open={incidentId ? true : undefined}>
-          <summary><strong>#{entry.id} · {types[entry.examType] ?? 'Khám thú y'}</strong> · {entry.examDate?.replace('T', ' ').slice(0, 16)} · {entry.vetName}</summary>
+          <summary>
+            <span className="vet-row-symbol"><VetIcon name={entry.examType === 'INCIDENT' ? 'bell' : 'cross'} /></span>
+            <span className="vet-row-main"><strong>{types[entry.examType] ?? 'Khám thú y'} #{entry.id}</strong>
+              <small>{[medicalDate(entry.examDate), entry.vetName].filter(Boolean).join(' · ')}</small>
+            </span>
+            {entry.weightKg != null && <span className="vet-badge">{entry.weightKg} kg</span>}
+            <VetIcon name="chevronDown" />
+          </summary>
           <dl className="vet-medical-entry-facts">{facts.filter(([, value]) => value != null && value !== '').map(([label, value]) => (
-            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+            <div key={label} className={['Triệu chứng', 'Chẩn đoán', 'Phác đồ', 'Đơn thuốc ghi trước đây'].includes(label) ? 'tw:col-span-full' : undefined}><dt>{label}</dt><dd>{value}</dd></div>
           ))}</dl>
           {entry.medicines?.length > 0 && <section><h4>Thuốc đã kê</h4><ul>{entry.medicines.map((medicine) => <li key={medicine.supplyId}>
             {medicine.name} · {medicine.quantity} {medicine.unit} · {medicine.dosage} · {medicine.durationDays} ngày
             {medicine.instructions && <p>{medicine.instructions}</p>}
           </li>)}</ul></section>}
           {entry.notes?.length > 0 && <section><h4>Ghi chú theo dõi</h4><ul>{entry.notes.map((note) => <li key={note.id}>
-            <strong>{note.vetName} · {note.createdAt?.replace('T', ' ').slice(0, 16)}</strong><p>{note.note}</p>
+            <strong>{note.vetName}</strong><small>{medicalDate(note.createdAt)}</small><p className="tw:whitespace-pre-wrap">{note.note}</p>
           </li>)}</ul></section>}
           {vet && <div className="vet-actions">
-            {canEdit && <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'edit', latest })}>Sửa phiếu</button>}
-            <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'note', latest })}>Thêm ghi chú</button>
+            {canEdit && <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'edit', latest })}><VetIcon name="edit" />Sửa phiếu</button>}
+            <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'note', latest })}><VetIcon name="plus" />Thêm ghi chú</button>
           </div>}
         </details>
       })}

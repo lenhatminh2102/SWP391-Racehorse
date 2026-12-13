@@ -1,16 +1,27 @@
-.vet-live-care { display: grid; gap: 1rem; min-width: 0; }
-.vet-live-care-body { display: grid; gap: 1rem; padding: clamp(.8rem, 2vw, 1.25rem); min-width: 0; }
-.vet-live-care-filters { display: flex; flex-wrap: wrap; gap: .7rem; align-items: end; }
-.vet-live-care-filters .vet-field { flex: 1 1 10rem; min-width: 0; }
-.vet-live-care-list { display: grid; gap: .65rem; padding: 0; margin: 0; list-style: none; }
-.vet-live-care-item { display: grid; gap: .72rem; padding: .85rem 1rem; border: 1px solid var(--vet-line); border-radius: var(--vet-radius); min-width: 0; }
-.vet-live-care-item[data-selected="true"] { border-color: var(--hm-copper); background: var(--vet-tint); }
-.vet-live-care-info { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .6rem; min-width: 0; }
-.vet-live-care-info strong { overflow-wrap: anywhere; }
-.vet-live-care-info p { color: var(--vet-muted); font-size: .88rem; }
+.vet-live-care, .vet-live-care-body, .vet-live-care-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--vet-gap); min-width: 0; }
+.vet-live-care-body { padding: var(--vet-pad); }
+.vet-live-care-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .95rem; align-items: end; }
+.vet-live-care-list { display: grid; padding: 0; margin: 0; list-style: none; }
+.vet-live-care-item { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 1rem .6rem; min-width: 0; }
+.vet-live-care-item + .vet-live-care-item { border-top: 1px solid var(--vet-line); }
+.vet-live-care-item[data-selected="true"] { background: var(--vet-tint); border-radius: .7rem; box-shadow: inset 3px 0 var(--hm-copper); }
+.vet-live-care-info { display: flex; flex: 1 1 21rem; flex-wrap: wrap; gap: .85rem; align-items: center; min-width: 0; }
+.vet-live-care-info p { color: var(--vet-muted); font-size: .82rem; }
+.vet-care-summary { display: grid; gap: .2rem; flex: 1 1 9rem; overflow-wrap: anywhere; }
+.vet-care-summary .vet-icon { width: 1rem; height: 1rem; color: var(--hm-copper); }
+.vet-care-date { display: grid; place-items: center; align-content: center; width: 4rem; height: 4rem; flex: none; background: var(--vet-tint); color: var(--vet-brand); border-radius: .8rem; }
+.vet-care-date strong { font: 740 1.55rem/1.13 var(--vet-title); }
+.vet-care-date span { font-size: .7rem; font-variant-numeric: tabular-nums; }
+.vet-care-date[data-overdue=true] { background: var(--vet-danger-bg); color: var(--vet-danger); }
 .vet-live-care-note { white-space: pre-wrap; overflow-wrap: anywhere; }
-.vet-live-care-form { display: grid; gap: .8rem; border: 0; margin: 0; padding: 0; min-width: 0; }
-@media (max-width: 29rem) {
-  .vet-live-care-filters .vet-field { flex-basis: 100%; }
-  .vet-live-care-item { padding: .75rem; }
+.vet-live-care-form { gap: 1rem; border: 0; margin: 0; padding: 0; }
+.vet-live-care-form:empty { display: none; }
+@media (max-width: 66rem) {
+  .vet-live-care-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 33rem) {
+  .vet-live-care-filters { grid-template-columns: minmax(0, 1fr); }
+  .vet-live-care-item { padding-inline: .4rem; }
+  .vet-live-care-item .vet-actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vet-live-care-item .vet-primary { grid-column: 1 / -1; grid-row: 1; }
 }

@@ -6,7 +6,7 @@ import { listInjuryLocations, recordTreatmentExam } from '../../../api/medicalRe
 import { VetDialog } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { MedicalError, QueryNotice } from './MedicalFeedback.jsx'
+import { HorsePhoto, MedicalError, QueryNotice } from './MedicalFeedback.jsx'
 import PrescriptionFields from './PrescriptionFields.jsx'
 import { readMedicines } from './medicalRules.js'
 
@@ -96,16 +96,21 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
   }
 
   return <VetDialog title={incident ? 'Lập bệnh án sự cố' : 'Ghi kết quả tái khám'} onClose={close}>
-    <form onSubmit={submit}>
-      <p>{horse?.name ?? incident?.horseName} · {horse?.code ?? incident?.horseCode}</p>
+    <form onSubmit={submit} className="vet-clinical-exam">
+      <div className="tw:flex tw:gap-3 tw:items-center">
+        <HorsePhoto horse={horseState} />
+        <div><strong>{horse?.name ?? incident?.horseName}</strong><p className="vet-medical-muted">{horse?.code ?? incident?.horseCode}</p></div>
+      </div>
       <fieldset className="vet-medical-form" disabled={pending || uncertain}>
         {!incident && <label className="vet-field">Kết quả tái khám
           <select value={outcome} onChange={selectOutcome} required>
             <option value="">Chọn kết quả</option><option value="false">Tiếp tục theo dõi</option><option value="true">Đã hồi phục</option>
           </select>
         </label>}
-        <label className="vet-field">Triệu chứng<textarea name="symptoms" required={!!incident} maxLength={1000} rows={2} /></label>
-        <label className="vet-field">Chẩn đoán<textarea name="diagnosis" required maxLength={1000} rows={2} /></label>
+        <div className="vet-medical-fields">
+          <label className="vet-field">Triệu chứng<textarea name="symptoms" required={!!incident} maxLength={1000} rows={2} /></label>
+          <label className="vet-field">Chẩn đoán<textarea name="diagnosis" required maxLength={1000} rows={2} /></label>
+        </div>
         <label className="vet-field">Phác đồ<textarea name="treatmentPlan" maxLength={1000} rows={2} /></label>
         {!recovered && <label><input type="checkbox" checked={injury} onChange={(event) => {
           setInjury(event.target.checked)
@@ -134,9 +139,9 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
           <label><input type="checkbox" checked={placeLock} disabled={hasInjury && severity === 'SEVERE'} onChange={(event) => setLock(event.target.checked)} /> Đặt khóa huấn luyện</label>
           {placeLock && <label className="vet-field">Lý do khóa<input name="lockReason" maxLength={500} /></label>}
         </>}
-        {recovered && <p>Phiếu này xác nhận hồi phục. Bác sĩ gỡ khóa bằng thao tác riêng.</p>}
-        {!recovered && projectedHealth && <p>Dự kiến sau khám: {horseHealthStatuses[projectedHealth]}.</p>}
-        {!recovered && (placeLock || horseState?.trainingLocked || ['INJURED', 'QUARANTINE'].includes(projectedHealth)) && <p>Lượt đăng ký đua còn hiệu lực sẽ bị hủy.{placeLock && ' Các buổi Vừa/Nặng đã lên lịch từ hôm nay cũng sẽ bị hủy.'}</p>}
+        {recovered && <p className="vet-message">Phiếu này xác nhận hồi phục. Bác sĩ gỡ khóa bằng thao tác riêng.</p>}
+        {!recovered && projectedHealth && <p className="vet-medical-summary">Dự kiến sau khám <strong>{horseHealthStatuses[projectedHealth]}</strong></p>}
+        {!recovered && (placeLock || horseState?.trainingLocked || ['INJURED', 'QUARANTINE'].includes(projectedHealth)) && <p className="vet-message vet-warning" role="status">Lượt đăng ký đua còn hiệu lực sẽ bị hủy.{placeLock && ' Các buổi Vừa/Nặng đã lên lịch từ hôm nay cũng sẽ bị hủy.'}</p>}
         <PrescriptionFields stock={stock} examFee={examFee} />
       </fieldset>
       <MedicalError error={error} />

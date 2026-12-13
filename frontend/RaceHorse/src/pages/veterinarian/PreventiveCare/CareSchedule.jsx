@@ -4,12 +4,14 @@ import { listAllClubTrainingHorses } from '../../../../api/trainingService.js'
 import { VetDialog, VetIcon } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
+import { QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
 import { readMedicalId } from '../../../routes/workspaceRoutes.js'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import './CareSchedule.css'
 
 const types = { VACCINATION: 'Tiêm phòng', DEWORMING: 'Tẩy giun', FARRIER: 'Kiểm tra móng' }
 const statuses = { SCHEDULED: 'Đã lên lịch', COMPLETED: 'Đã thực hiện', CANCELED: 'Đã hủy' }
+const careIcons = { VACCINATION: 'vaccine', DEWORMING: 'deworm', FARRIER: 'farrier' }
 
 function formatDay(value) {
   return value?.slice(0, 10).split('-').reverse().join('/')
@@ -68,7 +70,10 @@ function CareDialog({ action, item, horses, token, onClose, onSaved }) {
   return (
     <VetDialog title={title} onClose={close}>
       <form onSubmit={save}>
-        {item && <p>{types[item.type]} · {item.horseName} · {formatDay(item.dueDate)}</p>}
+        {item && <div className="tw:flex tw:gap-3 tw:items-center">
+          <span className="vet-row-symbol"><VetIcon name={careIcons[item.type]} /></span>
+          <div><strong>{item.horseName}</strong><p className="vet-medical-muted">{types[item.type]} · {formatDay(item.dueDate)}</p></div>
+        </div>}
         <fieldset className="vet-live-care-form" disabled={pending}>
           {creating && <>
             <label className="vet-field">Ngựa<select name="horseId" required defaultValue="">
@@ -83,12 +88,12 @@ function CareDialog({ action, item, horses, token, onClose, onSaved }) {
           {scheduled && <>
             <label className="vet-field">Ngày thực hiện<input type="date" name="dueDate" min={today} required
               defaultValue={item?.dueDate >= today ? item.dueDate : today} /></label>
-            {item?.standardInterval ? <p>Giữ chu kỳ chuẩn của câu lạc bộ.</p> : <label className="vet-field">Lặp sau bao nhiêu ngày
+            {item?.standardInterval ? <p>Giữ chu kỳ chuẩn của câu lạc bộ.</p> : <label className="vet-field">Chu kỳ lặp (ngày)
               <input type="number" name="repeatEveryDays" min="1" max="3650" step="1" defaultValue={item?.repeatEveryDays ?? ''} placeholder="Để trống nếu làm một lần" />
             </label>}
             <label className="vet-field">Ghi chú<textarea name="note" maxLength={500} rows={3} defaultValue={item?.note ?? ''} /></label>
           </>}
-          {action === 'complete' && item.repeatEveryDays && <p>Hệ thống sẽ tạo lần chăm sóc tiếp theo sau {item.repeatEveryDays} ngày.</p>}
+          {action === 'complete' && item.repeatEveryDays && <p className="vet-message">Hệ thống sẽ tạo lần chăm sóc tiếp theo sau {item.repeatEveryDays} ngày.</p>}
         </fieldset>
         {error && <p role="alert" className="vet-message vet-error">{error}</p>}
         <div className="vet-actions">
@@ -115,6 +120,8 @@ export default function CareSchedule({ token }) {
   const all = query.data ?? []
   const records = all.filter((item) => (!horseFilter || String(item.horseId) === horseFilter) && (!type || item.type === type) && (!status || item.status === status) && (!date || item.dueDate === date))
   const horses = roster.data ?? []
+  const filtering = Boolean(date || horseFilter || type || status)
+  const today = getOwnerToday()
 
   function start(action, item) {
     setMessage('')
@@ -129,15 +136,21 @@ export default function CareSchedule({ token }) {
 
   return (
     <div className="vet-live-care">
-      <DashboardHeading title="Chăm sóc dự phòng" description="Quản lý lịch tiêm phòng, tẩy giun và kiểm tra móng.">
-        <button className="vet-button vet-primary" type="button" onClick={() => start('create')} disabled={roster.loading || horses.length === 0}>
+      <DashboardHeading title="Chăm sóc dự phòng" description="Quản lý lịch tiêm phòng, tẩy giun và kiểm tra móng."
+        controls={<button className="vet-button vet-primary" type="button" onClick={() => start('create')} disabled={roster.loading || horses.length === 0}>
           <VetIcon name="plus" />Thêm lịch chăm sóc
-        </button>
-      </DashboardHeading>
+        </button>} />
       {roster.error && <div className="vet-actions"><p className="vet-message vet-error" role="alert">{roster.error.message}</p><button className="vet-button" type="button" onClick={roster.reload}>Tải lại danh sách ngựa</button></div>}
+      {roster.data && !horses.length && <p className="vet-message vet-warning">Chưa có ngựa trong câu lạc bộ để lên lịch chăm sóc.</p>}
       {message && <p className="vet-message" role="status">{message}</p>}
       <section className="vet-panel" aria-labelledby="live-care-title">
-        <header className="vet-panel-header"><h2 id="live-care-title">Lịch chăm sóc</h2></header>
+        <header className="vet-panel-header"><h2 id="live-care-title">Lịch chăm sóc</h2>
+          <div className="vet-actions">
+            {filtering && <button className="vet-button" type="button" onClick={() => { setDate(''); setType(''); setHorseFilter(''); setStatus('') }}>Xóa bộ lọc</button>}
+            <button className={date === today ? 'vet-button vet-primary' : 'vet-button'} type="button" aria-pressed={date === today}
+              onClick={() => setDate(date === today ? '' : today)}><VetIcon name="calendar" />Hôm nay</button>
+          </div>
+        </header>
         <div className="vet-live-care-body">
           <div className="vet-live-care-filters">
             <label className="vet-field">Ngựa<select value={horseFilter} onChange={(event) => setHorseFilter(event.target.value)}>
@@ -151,38 +164,37 @@ export default function CareSchedule({ token }) {
               <option value="">Tất cả</option>{Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
             <label className="vet-field">Ngày xem lịch<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
-            {date && <button className="vet-button" type="button" onClick={() => setDate('')}>Bỏ lọc ngày</button>}
           </div>
-          {query.loading && <p role="status">Đang tải lịch chăm sóc…</p>}
-          {query.error && <div className="vet-actions">
-            <p className="vet-message vet-error" role="alert">{query.error.message}</p>
-            <button className="vet-button" type="button" onClick={query.reload}>Thử lại</button>
-          </div>}
+          <QueryNotice query={query} empty={!records.length && (filtering ? 'Không có lịch phù hợp. Thử xóa bộ lọc.' : 'Chưa có lịch chăm sóc.')} />
           {query.data && noticeId && !all.some((item) => String(item.id) === noticeId) && <p>Không tìm thấy lịch trong thông báo.</p>}
-          {query.data && records.length === 0 && <p>Không có lịch chăm sóc phù hợp.</p>}
           {Object.entries(statuses).map(([value, label]) => {
             const group = records.filter((record) => record.status === value)
             if (!group.length) return null
             return <section key={value}>
-              <h3>{label}</h3>
+              <header className="vet-area-header"><h3>{label}</h3><span>{group.length} lịch</span></header>
               <ul className="vet-live-care-list">{group.map((item) => {
-              const scheduled = item.status === 'SCHEDULED'
-              const overdue = item.overdue === true
-              return <li key={item.id} className="vet-live-care-item" data-selected={String(item.id) === noticeId}>
-                <div className="vet-live-care-info">
-                  <div><strong>{types[item.type] || item.type} · {item.horseName}</strong>
-                    <p>Ngày hẹn {formatDay(item.dueDate)}{item.standardInterval ? ' · Chu kỳ chuẩn' : item.repeatEveryDays ? ` · Lặp mỗi ${item.repeatEveryDays} ngày` : ''}</p>
-                    {item.note && <p className="vet-live-care-note">{item.note}</p>}
-                    {item.completedAt && <p>Đã thực hiện ngày {formatDay(item.completedAt)}</p>}
+                const scheduled = item.status === 'SCHEDULED'
+                const overdue = item.overdue === true
+                return <li key={item.id} className="vet-live-care-item" data-selected={String(item.id) === noticeId}>
+                  <div className="vet-live-care-info">
+                    <time dateTime={item.dueDate} aria-label={`Ngày hẹn ${formatDay(item.dueDate)}`} className="vet-care-date" data-overdue={overdue}>
+                      <strong>{item.dueDate?.slice(8, 10)}</strong>
+                      <span>{item.dueDate?.slice(5, 7)}/{item.dueDate?.slice(0, 4)}</span>
+                    </time>
+                    <div className="vet-care-summary"><strong>{item.horseName}</strong>
+                      <p className="tw:flex tw:items-center tw:gap-2"><VetIcon name={careIcons[item.type]} />{types[item.type] || item.type}{item.standardInterval ? ' · Chu kỳ chuẩn' : item.repeatEveryDays ? ` · Lặp mỗi ${item.repeatEveryDays} ngày` : ''}</p>
+                      {item.note && <p className="vet-live-care-note">{item.note}</p>}
+                      {item.completedAt && <p>Đã thực hiện ngày {formatDay(item.completedAt)}</p>}
+                    </div>
+                    {overdue ? <span className="vet-badge" data-tone="injured">Quá hạn</span>
+                      : scheduled && item.dueDate === today && <span className="vet-badge" data-tone="watch">Hôm nay</span>}
                   </div>
-                  <span className="vet-badge" data-tone={overdue ? 'injured' : item.status === 'COMPLETED' ? 'ready' : 'neutral'}>{overdue ? 'Quá hạn' : statuses[item.status] || item.status}</span>
-                </div>
-                {scheduled && <div className="vet-actions">
-                  <button className="vet-button" type="button" onClick={() => start('edit', item)} disabled={query.loading}>Sửa lịch</button>
-                  <button className="vet-button vet-primary" type="button" onClick={() => start('complete', item)} disabled={query.loading}>Đã thực hiện</button>
-                  <button className="vet-button vet-delete-button" type="button" onClick={() => start('cancel', item)} disabled={query.loading}>Hủy lịch</button>
-                </div>}
-              </li>
+                  {scheduled && <div className="vet-actions">
+                    <button className="vet-button" type="button" onClick={() => start('edit', item)} disabled={query.loading}>Sửa lịch</button>
+                    <button className="vet-button vet-primary" type="button" onClick={() => start('complete', item)} disabled={query.loading}><VetIcon name="check" />Đã thực hiện</button>
+                    <button className="vet-button vet-delete-button" type="button" onClick={() => start('cancel', item)} disabled={query.loading}>Hủy lịch</button>
+                  </div>}
+                </li>
               })}</ul>
             </section>
           })}
