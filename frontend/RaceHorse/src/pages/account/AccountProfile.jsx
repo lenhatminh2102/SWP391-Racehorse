@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
+import horseMasterLogo from '../../assets/images/horse-mark.svg'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 
 const panelClass = 'tw:min-w-0 tw:rounded-2xl tw:border tw:border-solid tw:border-(--hm-line) tw:bg-(--hm-surface) tw:shadow-(--hm-shadow)'
@@ -37,14 +37,19 @@ export default function AccountProfile({ user, name, role, signingOut, onSignOut
   const displayName = name || 'Tài khoản HorseMaster'
 
   return (
-    <div className="tw:grid tw:w-full tw:max-w-[70rem] tw:min-w-0 tw:gap-4 tw:text-(--hm-ink) tw:sm:gap-5">
-      <section className="tw:relative tw:isolate tw:grid tw:min-w-0 tw:gap-5 tw:overflow-hidden tw:rounded-2xl tw:bg-(--hm-espresso)
+    <div className="tw:grid tw:w-full tw:mx-auto tw:max-w-[74rem] tw:min-w-0 tw:gap-4 tw:text-(--hm-ink) tw:sm:gap-5">
+      <section className="tw:relative tw:isolate tw:grid tw:min-w-0 tw:gap-5 tw:overflow-hidden tw:rounded-2xl tw:bg-(--hm-chocolate)
         tw:px-[clamp(1.15rem,3.25vw,2.4rem)] tw:py-[clamp(1.35rem,3.2vw,2.35rem)] tw:text-[#fff9f2]"
         aria-labelledby="account-profile-title">
-        <img className="tw:pointer-events-none tw:absolute tw:-z-10 tw:-right-6 tw:-bottom-12 tw:hidden tw:size-72 tw:opacity-[.12] tw:sm:block"
+        <img className="tw:pointer-events-none tw:absolute tw:-z-10 tw:right-7 tw:top-[-2rem] tw:rotate-[-10deg] tw:hidden tw:size-60 tw:opacity-[.12] tw:sm:block"
           src={horseMasterLogo} width="288" height="288" alt="" aria-hidden="true" />
-        <h1 id="account-profile-title" className="tw:m-0 tw:font-(family-name:--hm-font-display) tw:text-[clamp(1.85rem,3.4vw,2.65rem)]
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+          <h1 id="account-profile-title" className="tw:m-0 tw:font-(family-name:--hm-font-display) tw:text-[clamp(1.85rem,3.4vw,2.65rem)]
           tw:font-bold tw:tracking-tight">Hồ sơ cá nhân</h1>
+          {user?.role === 'HORSE_OWNER' && <a className="profile-password-link" href="#security-title">
+            <VetIcon name="lock" />Đổi mật khẩu
+          </a>}
+        </div>
         <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-3.5 tw:border-t tw:border-white/20 tw:pt-5 tw:sm:gap-5">
           <ProfileAvatar name={displayName} url={user?.avatarUrl} />
           <div className="tw:grid tw:min-w-0 tw:justify-items-start tw:gap-2">
@@ -56,7 +61,7 @@ export default function AccountProfile({ user, name, role, signingOut, onSignOut
         </div>
       </section>
 
-      <div className={`tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:sm:gap-5 ${children ? 'tw:lg:grid-cols-[minmax(0,1.55fr)_minmax(16rem,1fr)]' : ''}`}>
+      <div className={`tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:sm:gap-5 ${children ? 'tw:lg:grid-cols-[minmax(0,1fr)_minmax(17rem,32%)]' : ''}`}>
         {children}
         <div className={`tw:grid tw:min-w-0 tw:items-start tw:gap-4 tw:sm:gap-5 ${children ? '' : 'tw:md:grid-cols-[minmax(0,1.6fr)_minmax(13rem,1fr)]'}`}>
           <section className={`${panelClass} tw:p-4 tw:sm:p-5`} aria-labelledby="account-contact-title">

@@ -93,7 +93,8 @@ function AdmissionHorseRoute({ id, user, session }) {
   }
   const content = horseId != null
     ? <ManagerWorkspace page="horses" user={user} session={session} initialHorseId={horseId} initialAdmissionId={id} />
-    : <section aria-label="Hồ sơ nhập chuồng">
+    : <section className="dashboard-panel dashboard-panel-note" aria-label="Hồ sơ nhập chuồng">
+        <h1>Hồ sơ nhập chuồng</h1>
         {query.loading ? <p role="status">Đang tải hồ sơ nhập chuồng…</p>
           : <><p role="alert">{query.error?.message || 'Không tìm thấy hồ sơ nhập chuồng.'}</p>
               {query.error && ![403, 404].includes(query.error.status) && <button type="button" onClick={query.reload}>Thử lại</button>}
@@ -227,6 +228,7 @@ export default function App() {
     const sessionId = ownerTrainingSessionId(path)
     const training = sessionId ? (
       <div className="training-workspace owner-training">
+        <h1>Chi tiết buổi tập</h1>
         <TrainingSchedule token={token} role={user.role} sessionId={sessionId} readOnly
           onBack={() => window.location.assign('/owner/training')} />
       </div>
@@ -271,6 +273,7 @@ export default function App() {
     if (path === '/owner/horses' && new URLSearchParams(window.location.search).get('profile') === '1') {
       return <Redirect to="/owner/profile" />
     }
+    if (OwnerPage === OwnerProfile) return <OwnerProfile user={user} onChanged={(updated) => setSession({ ...getCurrentSession(), user: updated })} />
     return OwnerPage ? <OwnerPage user={user} session={session} /> : <Redirect to={`/owner/dashboard${window.location.search}`} />
   }
 

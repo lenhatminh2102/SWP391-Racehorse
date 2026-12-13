@@ -45,3 +45,33 @@
 .owner-site .owner-secondary-button { color: var(--owner-ink); border-color: var(--owner-rule); background: var(--owner-card); }
 .owner-site .owner-secondary-button:hover { background: var(--owner-sand); }
 @media (max-width: 44rem) { .owner-account-name { display: none; } }
+
+
+.profile-password-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .55rem;
+  padding: .5rem 1rem;
+  border-radius: .8rem;
+  border: 1px solid #ffffff65;
+  background: var(--hm-chocolate);
+  font-size: .87rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.profile-password-link:hover { background: var(--hm-espresso); }
+#security-title { scroll-margin-block-start: 2rem; }
+.profile-security {
+  padding: clamp(1rem,2.6vw,1.75rem);
+  border: 1px solid var(--hm-line);
+  background: var(--hm-surface);
+  border-radius: var(--hm-radius);
+  box-shadow: var(--hm-shadow);
+}
+.profile-security h2 { display:flex; align-items:center; gap:.65rem; font: 720 1.5rem/1.25 var(--hm-font-display); }
+.profile-security h2 svg { color:var(--hm-copper); }
+.profile-security > p { margin: .6rem 0 1.2rem; }
+.profile-security fieldset { border:0; padding:0; margin:0; display:grid; gap:1rem; min-width:0; }
+.profile-security .owner-primary-button { justify-self:end; }
+.profile-security input[aria-invalid=true] { border-color:#923629; }
