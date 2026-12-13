@@ -1,4 +1,4 @@
-import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
+import horseMasterLogo from '../../assets/images/horse-mark.svg'
 import rolePhoto from '../../assets/images/pexels-1996338.jpg'
 import stablePhoto from '../../assets/images/pexels-1996333.jpg'
 import liquidType from '../../assets/liquidType.mjs'
