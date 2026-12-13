@@ -54,6 +54,7 @@ const cases = [
   ['getTrainingSession', 'GET', '/api/training-sessions/15', { id: 15 }],
   ['createTrainingSession', 'POST', '/api/training-plans/12/sessions', { planId: 12, body: sessionBody }, sessionBody],
   ['updateTrainingSession', 'PUT', '/api/training-sessions/15', { id: 15, body: sessionBody }, sessionBody],
+  ['assignTrainingGroom', 'PUT', '/api/training-sessions/15/groom', { id: 15, groomId: 33 }, { groomId: 33 }],
   ['completeTrainingSession', 'POST', '/api/training-sessions/15/complete', { id: 15 }],
   ['evaluateTrainingSession', 'POST', '/api/training-sessions/15/evaluate', { id: 15, body: evaluation }, evaluation],
   ['cancelTrainingSession', 'POST', '/api/training-sessions/15/cancel', { id: 15, body: cancellation }, cancellation],
