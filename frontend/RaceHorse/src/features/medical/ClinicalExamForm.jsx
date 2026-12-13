@@ -1,3 +1,5 @@
+import InjuryMap from './InjuryMap.jsx'
+import { injuryFields } from './injuryLocations.js'
 import { useRef, useState } from 'react'
 import { getHorse, horseHealthStatuses } from '../../../api/horseService.js'
 import { updateIncident } from '../../../api/incidentService.js'
@@ -17,6 +19,7 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
   const stock = useApiQuery(listMedicines, token, { keepPreviousData: true })
   const [outcome, setOutcome] = useState('')
   const [injury, setInjury] = useState(false)
+  const [selected, setSelected] = useState([])
   const [severity, setSeverity] = useState('')
   const [initialHealth, setInitialHealth] = useState('')
   const [lock, setLock] = useState(false)
@@ -43,18 +46,20 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
     const value = (name) => form.get(name)?.trim() || null
     const body = {
       symptoms: value('symptoms'), diagnosis: value('diagnosis'), treatmentPlan: value('treatmentPlan'),
-      injuryLocation: hasInjury ? value('injuryLocation') : null,
+      injuryLocation: null,
       severity: hasInjury ? value('severity') : null,
       healthStatus: canChooseHealth ? initialHealth : null,
       weightKg: value('weightKg') === null ? null : Number(value('weightKg')),
       followUpDate: recovered ? null : value('followUpDate'),
       examFee: examFee === '' ? null : Number(examFee),
       placeLock, lockReason: placeLock ? value('lockReason') : null,
+      ...(incident ? { careWarning: value('careWarning') } : {}),
       ...(incident ? {} : { recovered }),
     }
     setError(null)
     try {
       if (!body.diagnosis || (incident && !body.symptoms)) throw new Error('Nhập chẩn đoán và các triệu chứng bắt buộc.')
+      if (hasInjury) Object.assign(body, injuryFields(selected, body.symptoms))
       body.medicines = readMedicines(form, stock.loading || stock.error ? [] : stock.data ?? [])
     } catch (validationError) {
       setError(validationError)
@@ -91,6 +96,7 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
     setOutcome(event.target.value)
     if (event.target.value !== 'true') return
     setInjury(false)
+    setSelected([])
     setSeverity('')
     setLock(false)
   }
@@ -114,13 +120,11 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
         <label className="vet-field">Phác đồ<textarea name="treatmentPlan" maxLength={1000} rows={2} /></label>
         {!recovered && <label><input type="checkbox" checked={injury} onChange={(event) => {
           setInjury(event.target.checked)
-          if (!event.target.checked) setSeverity('')
+          if (!event.target.checked) { setSeverity(''); setSelected([]) }
         }} /> Có chấn thương</label>}
         {hasInjury && <>
           <QueryNotice query={locations} />
-          <label className="vet-field">Vị trí chấn thương<select name="injuryLocation" required defaultValue="">
-            <option value="">Chọn vị trí</option>{locations.data?.map((location) => <option key={location}>{location}</option>)}
-          </select></label>
+          {locations.data && <InjuryMap locations={locations.data} selected={selected} onChange={setSelected} />}
           <label className="vet-field">Mức độ<select name="severity" required value={severity} onChange={(event) => setSeverity(event.target.value)}>
             <option value="">Chọn mức độ</option><option value="MILD">Nhẹ · Theo dõi</option><option value="MODERATE">Vừa · Chấn thương</option><option value="SEVERE">Nặng · Chấn thương và khóa tập</option>
           </select></label>
@@ -137,8 +141,9 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
         </div>
         {!recovered && !horseState?.trainingLocked && <>
           <label><input type="checkbox" checked={placeLock} disabled={hasInjury && severity === 'SEVERE'} onChange={(event) => setLock(event.target.checked)} /> Đặt khóa huấn luyện</label>
-          {placeLock && <label className="vet-field">Lý do khóa<input name="lockReason" maxLength={500} /></label>}
+          {placeLock && <label className="vet-field">Lý do khóa<input name="lockReason" required={!(hasInjury && severity === 'SEVERE')} maxLength={500} /></label>}
         </>}
+        {incident && <label className="vet-field">Lưu ý cho người chăm ngựa<textarea name="careWarning" maxLength={250} rows={2} /></label>}
         {recovered && <p className="vet-message">Phiếu này xác nhận hồi phục. Bác sĩ gỡ khóa bằng thao tác riêng.</p>}
         {!recovered && projectedHealth && <p className="vet-medical-summary">Dự kiến sau khám <strong>{horseHealthStatuses[projectedHealth]}</strong></p>}
         {!recovered && (placeLock || horseState?.trainingLocked || ['INJURED', 'QUARANTINE'].includes(projectedHealth)) && <p className="vet-message vet-warning" role="status">Lượt đăng ký đua còn hiệu lực sẽ bị hủy.{placeLock && ' Các buổi Vừa/Nặng đã lên lịch từ hôm nay cũng sẽ bị hủy.'}</p>}

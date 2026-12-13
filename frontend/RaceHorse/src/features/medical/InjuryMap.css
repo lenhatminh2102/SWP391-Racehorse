@@ -1,0 +1,68 @@
+.vet-dialog:has(.injury-map) { width: min(51rem, 96vw); }
+.injury-map {
+  --map-ink: #512e20;
+  --map-red: #b43722;
+  --map-line: #e9d7c4;
+  min-width: 0;
+  background: #fffcf7;
+  border: 1px solid var(--map-line);
+  border-radius: 1rem;
+  overflow: hidden;
+  color: var(--map-ink);
+  font-size: .87rem;
+}
+.vet-medical-entry > .injury-map { margin-top: 1rem; }
+.injury-map button { font: inherit; cursor: pointer; color: inherit; }
+.injury-map button:focus-visible { outline: 3px solid #00696b; outline-offset: 2px; }
+.injury-top, .injury-top div, .injury-list, .injury-list > * { display: flex; align-items: center; flex-wrap: wrap; }
+.injury-top { padding: .85rem 1rem; justify-content: space-between; gap: .6rem; }
+.injury-top strong { font-size: 1.04rem; }
+.injury-top .injury-toggle { margin-left: auto; text-decoration: underline; text-underline-offset: .2em; }
+.injury-top div { padding: 3px; background: #f5ebdf; border-radius: 2rem; }
+.injury-top button { font-size: .8rem; font-weight: 650; border: 0; border-radius: 2rem; padding: .45rem .95rem; background: transparent; }
+.injury-top button[aria-pressed=true] { background: var(--map-ink); color: white; }
+.injury-view {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 50% 91%, #98724d45, transparent 32%) center bottom / 100% 28% no-repeat,
+    radial-gradient(ellipse at 50% 44%, #fffdf6 0%, #f5eadd 80%, #efdfcd);
+  border-block: 1px solid var(--map-line);
+  min-height: 12rem;
+}
+.injury-view::before { content: ''; display: block; width: min(100%, 39rem); aspect-ratio: 6.7/4.25; margin: auto; }
+.injury-stage { position: absolute; inset: 0; width: min(100%, 39rem); aspect-ratio: 6.7/4.25; margin: auto; }
+.injury-stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.injury-stage canvas:active { cursor: grabbing; }
+.injury-hint { position: absolute; top: .75rem; left: 1rem; font-size: .74rem; color: #744e39; pointer-events: none; }
+.injury-fallback { position: absolute; inset: 35% 10% auto; text-align: center; }
+.injury-map .injury-pin, .injury-list b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+  font: 700 .8rem/1 system-ui;
+}
+.injury-map .injury-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 1.55rem;
+  width: 1.55rem;
+  padding: 0;
+  background: #fffaf2;
+  border: 2px solid white;
+  color: var(--map-ink);
+  box-shadow: 0 0 0 4px #ffffff44, 0 2px 7px #3517074d;
+}
+.injury-map .injury-pin:is(:hover,:focus-visible,[aria-pressed=true],[data-marked]) {
+  background: var(--map-red);
+  color: white;
+  box-shadow: 0 0 0 6px #d33e2538, 0 2px 6px #661b1338;
+  z-index: 1;
+}
+.injury-info { padding: 1rem; display: grid; gap: .65rem; }
+.injury-info p { font-size: .84rem; margin: 0; color: #74513f; }
+.injury-list { gap: .45rem; }
+.injury-list > * { gap: .35rem; padding: .4rem .68rem; border-radius: .6rem; border: 1px solid var(--map-line); background: white; }
+.injury-list button:hover { border-color: #b87852; }
+.injury-list > span, .injury-list button[aria-pressed=true] { border-color: #df9e8f; background: #fff1eb; color: #922918; }
+.injury-list b { background: var(--map-red); width: 1.15rem; height: 1.15rem; font-size: .71rem; }

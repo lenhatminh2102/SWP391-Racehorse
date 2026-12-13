@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react'
 import { getHorse, horseHealthStatuses } from '../../../../api/horseService.js'
-import { getRoutineExamSchedule, listMedicalHorses, listTreatmentQueue, recordRoutineExam } from '../../../../api/medicalRecordsService.js'
+import { getRoutineExamSchedule, listInjuryLocations, listMedicalHorses, listTreatmentQueue, recordRoutineExam } from '../../../../api/medicalRecordsService.js'
 import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { medicalPaths } from '../../../routes/workspaceRoutes.js'
 import ClinicalExamForm from '../../../features/medical/ClinicalExamForm.jsx'
+import InjuryMap from '../../../features/medical/InjuryMap.jsx'
+import { routineNote } from '../../../features/medical/injuryLocations.js'
 import MedicalHistory from '../../../features/medical/MedicalHistory.jsx'
 import { HealthMap } from '../../../features/medical/MedicalReadViews.jsx'
 import { DetailBack, HorsePhoto, MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
@@ -70,6 +72,9 @@ function RoutineSchedule({ query, focus, onSelect }) {
 }
 
 function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRefresh }) {
+  const [status, setStatus] = useState(needsFollowUp && horse.healthStatus === 'ELIGIBLE' ? '' : horse.healthStatus ?? '')
+  const [selected, setSelected] = useState([])
+  const locations = useApiQuery(listInjuryLocations, token, { enabled: status === 'INJURED' })
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   const [uncertain, setUncertain] = useState(false)
@@ -79,6 +84,12 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
     event.preventDefault()
     if (sending.current || uncertain) return
     const form = new FormData(event.currentTarget)
+    let note
+    try {
+      note = routineNote(status === 'INJURED' ? selected : [], form.get('note'))
+    } catch (validationError) {
+      return setError(validationError)
+    }
     sending.current = true
     setPending(true)
     setError(null)
@@ -86,7 +97,7 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
       await recordRoutineExam({ token, id: horse.id, body: {
         healthStatus: form.get('healthStatus'),
         weightKg: Number(form.get('weightKg')),
-        note: form.get('note').trim() || null,
+        note: note || null,
         examFee: form.get('examFee') ? Number(form.get('examFee')) : null,
         ...(slot ? { scheduledFor: slot.scheduledFor, stallId: slot.stallId } : {}),
       } })
@@ -110,7 +121,7 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
       </div>
       <fieldset className="vet-medical-form" disabled={pending || uncertain}>
         <label className="vet-field">Tình trạng sức khỏe
-          <select name="healthStatus" required defaultValue={needsFollowUp && horse.healthStatus === 'ELIGIBLE' ? '' : horse.healthStatus ?? ''}>
+          <select name="healthStatus" required value={status} onChange={event => setStatus(event.target.value)}>
             <option value="">Chọn tình trạng</option>
             {Object.entries(horseHealthStatuses).map(([value, label]) => <option key={value} value={value} disabled={needsFollowUp && value === 'ELIGIBLE'}>{label}</option>)}
           </select>
@@ -120,6 +131,10 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
           <label className="vet-field">Phí khám (VND)<input name="examFee" type="number" min="0" max="999999999999" step="1" /></label>
         </div>
         <label className="vet-field">Ghi chú<textarea name="note" rows={2} maxLength={1000} /></label>
+        {status === 'INJURED' && <>
+          <QueryNotice query={locations} />
+          {locations.data && <InjuryMap routine locations={locations.data} selected={selected} onChange={setSelected} />}
+        </>}
       </fieldset>
       <MedicalError error={error} />
       {uncertain && <p role="alert">Kiểm tra hồ sơ và lịch sau khi tải lại trước khi gửi phiếu mới.</p>}
