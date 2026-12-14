@@ -48,7 +48,7 @@ const managerPages = {
 }
 
 const groomNavigation = [
-  { key: 'daily', label: 'Chăm sóc hôm nay', href: '/groom/daily', icon: 'clipboard' },
+  { key: 'daily', label: 'Chăm sóc và dinh dưỡng', href: '/groom/daily', icon: 'clipboard' },
   { key: 'inventory', label: 'Vật tư', href: '/groom/inventory', icon: 'farrier' },
   { key: 'training', label: 'Lịch tập được giao', href: groomTrainingPath, icon: 'calendar' },
   { key: 'incidents', label: 'Sự cố chuồng trại', href: '/groom/incidents', icon: 'bell' },
@@ -204,6 +204,9 @@ export default function App() {
 
   const medicalRole = getMedicalSupportRole(path)
   const raceEntryId = getRaceEntryId(path)
+  if (path === '/training/daily' || path === '/owner/daily') {
+    return <Redirect to={getLoginDestination(user?.role) || '/login'} />
+  }
   const operation = operationRole(path)
   if (medicalRole || raceEntryId || operation) {
     if (!user) return <Redirect to={`/login?${new URLSearchParams({ next: path + window.location.search })}`} />

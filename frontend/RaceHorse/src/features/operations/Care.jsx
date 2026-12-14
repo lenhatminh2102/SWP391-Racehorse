@@ -2,16 +2,18 @@ import { useState } from 'react'
 import { careConfirmation, dietRequest } from '../../../api/operationFields.js'
 import { saveOperation } from '../../../api/operationsService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { Action, Field, HorseSelect, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
-import { linkedId, dateLabel, useHorses, useResource } from './resources.js'
+import { Action, DateRange, Field, HorseSelect, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
+import { linkedId, dateLabel, useApprovedHorses, useHorses, useResource } from './resources.js'
+import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath } from './workflowRules.js'
 
 const meals = [['MORNING', 'Bữa sáng'], ['NOON', 'Bữa trưa'], ['EVENING', 'Bữa tối']]
 
 function ConfirmTask({ task }) {
   const [abnormal, setAbnormal] = useState(false)
   return <>
+    <p className="op-wide">{task.stallCode} · {task.mealName || task.taskTypeName} · {task.dueTime?.slice(0, 5)}</p>
     {task.items.map(item => <Field key={item.supplyId} name={'quantity-' + item.supplyId}
-      label={item.supplyName + ' thực tế (' + item.unit + ')'} type="number" step="any" min="0" defaultValue={item.plannedQuantity} />)}
+      label={item.supplyName + ' thực tế (' + item.unit + ') · Dự kiến ' + item.plannedQuantity} type="number" step="any" min="0" defaultValue={item.plannedQuantity} />)}
     {task.items.length > 0 && <Text name="varianceReason" label="Lý do nếu lượng thực tế chênh lệch" maxLength={200} />}
     <label className="op-check op-wide"><input type="checkbox" name="abnormal" checked={abnormal}
       onChange={e => setAbnormal(e.target.checked)} />Có dấu hiệu bất thường, gửi sự cố cho bác sĩ</label>
@@ -19,19 +21,45 @@ function ConfirmTask({ task }) {
   </>
 }
 
-function Tasks({ user, token, notify }) {
+function TaskProgress({ tasks, value, onFilter }) {
+  const { total, pending, overdue, done, missed } = careSummary(tasks)
+  return <div className="op-progress" aria-label="Tiến độ công việc">
+    <div><strong>{done}/{total} việc hoàn thành</strong>
+      <progress max={total || 1} value={done} aria-label="Số việc đã làm" />
+    </div>
+    <div className="op-tools">
+      {[['', 'Tất cả', total], ['PENDING', 'Chưa làm', pending], ['OVERDUE', 'Quá giờ', overdue],
+        ['DONE', 'Đã làm', done], ['MISSED', 'Bỏ lỡ', missed]].map(([status, label, count]) =>
+          <button type="button" key={status} aria-pressed={value === status} onClick={() => onFilter(status)}>
+            {label} · {count}
+          </button>)}
+    </div>
+  </div>
+}
+
+function Tasks({ user, token, notify, onHistory, onDiet }) {
   const today = getOwnerToday()
   const [day, setDay] = useState(today)
-  const manager = user.role === 'CLUB_MANAGER'
   const groom = user.role === 'GROOM'
-  const create = !manager && !groom
+  const create = user.role === 'VETERINARIAN'
   const [filter, setFilter] = useState(() => {
     const params = new URLSearchParams(window.location.search)
-    if (params.get('overdue') === 'true') return '&overdue=true'
-    return params.get('status') === 'MISSED' ? '&status=MISSED' : ''
+    if (params.get('overdue') === 'true') return 'OVERDUE'
+    return params.get('status') === 'MISSED' ? 'MISSED' : ''
   })
-  const tasks = useResource(token, groom ? 'care-tasks/today' : 'care-tasks?date=' + day + filter)
-  const staff = useResource(token, manager && 'staff-accounts/workload')
+  const [horse, setHorse] = useState('')
+  const [employee, setEmployee] = useState('')
+  const tasks = useResource(token, groom ? 'care-tasks/today' : 'care-tasks?date=' + day)
+  const reportable = useResource(token, groom && 'incidents/reportable-horses')
+  const horseChoices = new Map((tasks.data ?? []).map(t => [t.horseId, t.horseName + ' · ' + t.horseCode]))
+  const people = new Map((tasks.data ?? []).filter(t => t.groomId).map(t => [t.groomId, t.groomName]))
+  const assigned = filterTasks(tasks.data ?? [], '', horse, employee)
+  const visible = filterTasks(assigned, filter, '', '')
+  function clearFilters() {
+    setFilter('')
+    setHorse('')
+    setEmployee('')
+  }
   const horses = useHorses(token, create)
   function saved(result) {
     tasks.reload()
@@ -39,15 +67,12 @@ function Tasks({ user, token, notify }) {
   }
   return <>
     <div className="op-tools">
-      {groom ? <strong>Hôm nay · {dateLabel(today)}</strong> : <Field type="date" label="Ngày thực hiện" value={day} onChange={e => e.target.value && setDay(e.target.value)} />}
-      {!groom && <Select label="Lọc công việc" required={false} placeholder="Tất cả" options={[
-        ['&status=PENDING', 'Chưa làm'], ['&status=DONE', 'Đã làm'], ['&overdue=true', 'Quá giờ'], ['&status=MISSED', 'Bỏ lỡ'],
-      ]} value={filter} onChange={e => setFilter(e.target.value)} />}
-      {manager && day === today && <Action primary label="Tạo việc hôm nay" onSaved={saved}
-        submit={() => saveOperation(token, 'care-tasks/generate', 'POST')}>
-        <p>Tạo các công việc theo lịch chăm sóc cho ngày {dateLabel(today)}.</p>
-      </Action>}
-      {create && <Action primary label="Thêm công việc" onSaved={result => { setDay(result.taskDate); saved(result) }}
+      {groom ? <strong>Hôm nay · {dateLabel(today)}</strong> : <Field type="date" label="Ngày thực hiện" value={day}
+        onChange={e => { if (e.target.value) { setDay(e.target.value); clearFilters() } }} />}
+      <Select label="Ngựa" required={false} placeholder="Tất cả ngựa" options={[...horseChoices]} value={horse} onChange={e => setHorse(e.target.value)} />
+      {!groom && <Select label="Nhân viên" required={false} placeholder="Tất cả nhân viên"
+        options={[['unassigned', 'Chưa giao'], ...people]} value={employee} onChange={e => setEmployee(e.target.value)} />}
+      {create && <Action primary label="Thêm công việc" onSaved={result => { setDay(result.taskDate); clearFilters(); saved(result) }}
         submit={fields => saveOperation(token, 'care-tasks', 'POST', {
           horseId: Number(fields.get('horseId')), taskType: fields.get('taskType'), taskDate: fields.get('taskDate'),
           dueTime: fields.get('dueTime') || null, note: fields.get('note').trim() || null,
@@ -59,37 +84,46 @@ function Tasks({ user, token, notify }) {
         <Text />
       </Action>}
       <button onClick={tasks.reload}>Làm mới</button>
+      {groom && <a className="op-link" href="/groom/inventory?tab=requests">Yêu cầu vật tư</a>}
     </div>
-    <Records query={tasks} empty="Chưa có việc chăm sóc trong ngày này.">{task =>
-      <article key={task.id}>
-        <div><h3>{task.dueTime?.slice(0, 5)} · {task.taskTypeName} {task.mealName} · {task.horseName}</h3>
+    {tasks.data && <TaskProgress tasks={assigned} value={filter} onFilter={setFilter} />}
+    <Records query={tasks} rows={tasks.data && visible} empty={tasks.data?.length ? 'Không có việc phù hợp với bộ lọc.' : 'Chưa có việc chăm sóc trong ngày này.'}>{task =>
+      <article key={task.id} data-overdue={task.overdue}>
+        <div><h3>{task.dueTime?.slice(0, 5) || 'Trong ngày'} · {task.taskTypeName} {task.mealName} · {task.horseName}</h3>
           <small>{[task.stallCode, task.groomName || 'Chưa giao', task.statusName, task.overdue && 'Quá giờ'].filter(Boolean).join(' · ')}</small>
           <Quantities items={task.items} />
           {task.groomNote && <p>{task.groomNote}</p>}
-          {task.varianceReason && <p>{task.varianceReason}</p>}
+          {task.varianceReason && <p>Lý do chênh lệch · {task.varianceReason}</p>}
+          {task.doneAt && <small>Đã xác nhận lúc {dateLabel(task.doneAt)}</small>}
         </div>
-        {task.status === 'PENDING' && groom && <Action label="Xác nhận đã làm" title={task.horseName + ' · ' + task.taskTypeName}
-          onSaved={saved} submit={fields => saveOperation(token, 'care-tasks/' + task.id + '/confirm', 'POST', careConfirmation(task, fields))}>
-          <ConfirmTask task={task} />
-        </Action>}
-        {manager && task.status === 'PENDING' && day >= today && <Action label="Giao lại" title={'Giao lại · ' + task.horseName}
-          onSaved={saved} submit={fields => saveOperation(token, 'care-tasks/' + task.id + '/reassign', 'PUT', { groomId: Number(fields.get('groomId')) })}>
-          <Notice query={staff} />
-          <Select label="Nhân viên" name="groomId" options={(staff.data?.grooms ?? []).filter(g => g.id !== task.groomId).map(g => [g.id, g.fullName + ' · #' + g.id])} />
-        </Action>}
+        <div className="op-tools">
+          {(!groom || reportable.data?.some(h => h.id === task.horseId)) && <>
+            <button onClick={() => onHistory(String(task.horseId))}>Nhật ký ngựa</button>
+            {groom && task.meal && <button onClick={() => onDiet(String(task.horseId))}>Xem khẩu phần</button>}
+            {groom && <a className="op-link" href={'/groom/incidents?reportHorse=' + task.horseId}>Báo sự cố</a>}
+          </>}
+          {task.status === 'PENDING' && groom && <Action primary label="Xác nhận đã làm" title={task.horseName + ' · ' + task.taskTypeName}
+            onSaved={saved} submit={fields => saveOperation(token, 'care-tasks/' + task.id + '/confirm', 'POST', careConfirmation(task, fields))}>
+            <ConfirmTask task={task} />
+          </Action>}
+        </div>
       </article>}
     </Records>
   </>
 }
 
 function Quantities({ items }) {
-  return items.map(item => <p key={item.meal + '-' + item.supplyId}>{item.mealName} {item.supplyName} · {item.actualQuantity ?? item.plannedQuantity ?? item.quantity} {item.unit}</p>)
+  return orderByMeal(items).map(item => <p key={item.meal + '-' + item.supplyId}>
+    {item.mealName} {item.supplyName} · {item.actualQuantity != null
+      ? <>Thực tế <strong>{item.actualQuantity} {item.unit}</strong> / dự kiến {item.plannedQuantity} {item.unit}</>
+      : <>{item.plannedQuantity ?? item.quantity} {item.unit}</>}
+  </p>)
 }
 
 function DietFields({ plan, token }) {
   const horses = useHorses(token, !plan)
   const feed = useResource(token, 'supplies?category=FEED')
-  const [lines, setLines] = useState(plan?.items ?? [{}])
+  const [lines, setLines] = useState(() => plan ? orderByMeal(plan.items) : [{}])
   return <>
     {plan ? <><strong>{plan.horseName}</strong><input type="hidden" name="horseId" value={plan.horseId} /></> : <HorseSelect query={horses} />}
     <Notice query={feed} empty={feed.data?.length === 0 && 'Kho chưa có thức ăn.'} />
@@ -103,7 +137,7 @@ function DietFields({ plan, token }) {
   </>
 }
 
-function Diets({ user, token, notify }) {
+export function Diets({ user, token, notify }) {
   const trainer = user.role === 'HEAD_TRAINER'
   const vet = user.role === 'VETERINARIAN'
   const [page, setPage] = useState(0)
@@ -130,12 +164,14 @@ function Diets({ user, token, notify }) {
       const path = 'diet-plans/' + plan.id
       return <article key={plan.id}>
         <div><h3>{plan.horseName} · {plan.statusName}</h3><small>{plan.proposedByName} · {dateLabel(plan.createdAt)} {plan.validFrom && ' · Áp dụng từ ' + dateLabel(plan.validFrom)}</small>
-          <Quantities items={plan.items} />
+          {single && <Quantities items={plan.items} />}
+          {single && plan.approvedByName && <p>Người duyệt · {plan.approvedByName}</p>}
           {plan.vetNote && <p>{plan.vetNote}</p>}
         </div>
-        {trainer && ['PROPOSED','RETURNED'].includes(plan.status) && <Action label="Sửa khẩu phần" onSaved={saved}
+        {!single && <button onClick={() => setSingle(String(plan.id))}>Xem khẩu phần</button>}
+        {single && trainer && ['PROPOSED','RETURNED'].includes(plan.status) && <Action label="Sửa khẩu phần" onSaved={saved}
           submit={f => saveOperation(token, path, 'PUT', dietRequest(f))}><DietFields plan={plan} token={token} /></Action>}
-        {vet && plan.status === 'PROPOSED' && <div className="op-tools">
+        {single && vet && plan.status === 'PROPOSED' && <div className="op-tools">
           <Action label="Duyệt" title={'Duyệt khẩu phần · ' + plan.horseName} primary onSaved={saved}
             submit={f => saveOperation(token, path + '/approve', 'POST', { validFrom: f.get('validFrom'), note: f.get('note').trim() || null })}>
             <Field type="date" name="validFrom" label="Áp dụng từ" min={getOwnerToday()} defaultValue={getOwnerToday()} /><Text />
@@ -150,33 +186,85 @@ function Diets({ user, token, notify }) {
   </>
 }
 
-function History({ token }) {
-  const [horse, setHorse] = useState(() => linkedId('horse') ?? '')
-  const [page, setPage] = useState(0)
-  const horses = useHorses(token)
-  const tasks = useResource(token, horse && 'horses/' + horse + '/care-log?page=' + page)
-  const diets = useResource(token, horse && 'horses/' + horse + '/diet-plans')
+function ActiveDiet({ token, horse, setHorse }) {
+  const horses = useResource(token, 'incidents/reportable-horses')
+  const allowed = horse && horses.data?.some(h => String(h.id) === horse)
+  const diet = useResource(token, allowed && 'horses/' + horse + '/diet')
   return <>
-    <div className="op-tools"><HorseSelect query={horses} value={horse} onChange={e => { setHorse(e.target.value); setPage(0) }} /></div>
-    {horse && <>
-      <h2>Khẩu phần</h2>
-      <Records query={diets}>{d => <article key={d.id}><div><h3>{d.statusName} · {dateLabel(d.validFrom || d.createdAt)}</h3><Quantities items={d.items} /></div></article>}</Records>
+    <div className="op-tools">
+      <HorseSelect query={horses} value={horse} onChange={e => setHorse(e.target.value)} />
+      {allowed && <button onClick={diet.reload}>Làm mới</button>}
+    </div>
+    {!horse && <p className="op-muted">Chọn ngựa để xem khẩu phần đang áp dụng.</p>}
+    {horse && horses.data && !allowed && <p role="alert">Ngựa này không thuộc ô chuồng bạn phụ trách.</p>}
+    {allowed && (diet.error?.status === 404
+      ? <p className="op-muted">Ngựa này chưa có khẩu phần đang áp dụng.</p>
+      : <Notice query={diet} />)}
+    {diet.data && <div className="op-list"><article><div>
+      <h3>{diet.data.horseName} · Áp dụng từ {dateLabel(diet.data.validFrom)}</h3>
+      <Quantities items={diet.data.items} />
+      {diet.data.vetNote && <p>Ghi chú của bác sĩ · {diet.data.vetNote}</p>}
+    </div></article></div>}
+  </>
+}
+
+function History({ token, user, horse, setHorse }) {
+  const [page, setPage] = useState(0)
+  const [[from, to], setRange] = useState(['', ''])
+  const groom = user.role === 'GROOM'
+  const roster = useApprovedHorses(token, !groom)
+  const reportable = useResource(token, groom && 'incidents/reportable-horses')
+  const horses = groom ? reportable : roster
+  const allowed = horse && horses.data?.some(h => String(h.id) === horse)
+  const costs = horseCostPath(user.role, horse, to || from)
+  const tasks = useResource(token, allowed && careLogPath(horse, page, from, to))
+  const diets = useResource(token, !groom && allowed && 'horses/' + horse + '/diet-plans')
+  return <>
+    <div className="op-tools">
+      <HorseSelect query={horses} value={horse} onChange={e => { setHorse(e.target.value); setPage(0) }} />
+      {allowed && costs && <a className="op-link" href={costs}>Xem chi phí theo tháng</a>}
+    </div>
+    {horse && horses.data && !allowed && <p role="alert">Ngựa này không thuộc danh sách bạn được xem.</p>}
+    {allowed && <>
+      {!groom && <>
+        <h2>Khẩu phần</h2>
+        <Records query={diets}>{d => <article key={d.id}><div><h3>{d.statusName} · {dateLabel(d.validFrom || d.createdAt)}</h3><Quantities items={d.items} /></div></article>}</Records>
+      </>}
       <h2>Nhật ký</h2>
+      <div className="op-tools">
+        <DateRange from={from} to={to} onChange={(a, b) => { setRange([a, b]); setPage(0) }} />
+        {!from && !to && <small>30 ngày gần nhất</small>}
+      </div>
       <Records query={tasks} page={page} onPage={setPage}>{t => <article key={t.id}>
         <div><h3>{dateLabel(t.taskDate)} · {t.taskTypeName} {t.mealName}</h3><small>{t.groomName} · {t.statusName}</small>
-          <Quantities items={t.items} />{t.groomNote && <p>{t.groomNote}</p>}</div>
+          <Quantities items={t.items} />{t.groomNote && <p>{t.groomNote}</p>}
+          {t.varianceReason && <p>Lý do chênh lệch · {t.varianceReason}</p>}
+          {t.doneAt && <small>Đã xác nhận lúc {dateLabel(t.doneAt)}</small>}
+        </div>
       </article>}</Records>
     </>}
   </>
 }
 
 export default function Care(props) {
-  const [tab, setTab] = useState(() => linkedId('horse') ? 'history'
-    : props.user.role !== 'GROOM' && linkedId('diet') ? 'diets' : 'tasks')
-  if (props.user.role === 'HORSE_OWNER') return <History {...props} />
-  const items = { tasks: 'Công việc', ...(props.user.role === 'GROOM' ? {} : { diets: 'Khẩu phần' }), history: 'Nhật ký' }
+  const groom = props.user.role === 'GROOM'
+  const [tab, setTab] = useState(() => {
+    if (groom ? linkedId('dietHorse') : linkedId('diet')) return 'diets'
+    return linkedId('horse') ? 'history' : 'tasks'
+  })
+  const [horse, setHorse] = useState(() => (groom && linkedId('dietHorse')) || linkedId('horse') || '')
+  const items = { tasks: 'Công việc', diets: 'Khẩu phần', history: 'Nhật ký' }
+  function openHorse(id, next) {
+    setHorse(id)
+    setTab(next)
+  }
   return <>
+    {props.user.role === 'CLUB_MANAGER' && <p className="op-muted">Chế độ chỉ xem · Theo dõi công việc, khẩu phần và nhật ký chăm sóc.</p>}
     <Tabs items={items} value={tab} onChange={setTab} />
-    {tab === 'tasks' ? <Tasks {...props} /> : tab === 'diets' ? <Diets {...props} /> : <History {...props} />}
+    {tab === 'tasks' && <Tasks {...props} onHistory={id => openHorse(id, 'history')} onDiet={id => openHorse(id, 'diets')} />}
+    {tab === 'diets' && (groom
+      ? <ActiveDiet token={props.token} horse={horse} setHorse={setHorse} />
+      : <Diets {...props} />)}
+    {tab === 'history' && <History {...props} horse={horse} setHorse={setHorse} />}
   </>
 }

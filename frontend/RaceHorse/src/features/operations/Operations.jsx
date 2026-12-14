@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import Care from './Care.jsx'
+import Care, { Diets } from './Care.jsx'
 import Races from './Races.jsx'
 import Inventory from './Inventory.jsx'
 import { Costs, Routine } from './Management.jsx'
 import './operations.css'
 
 const screens = {
+  'diet-plans': ['Đề xuất khẩu phần', Diets],
   daily: ['Chăm sóc và dinh dưỡng', Care],
   races: ['Giải đua', Races],
   inventory: ['Kho vật tư', Inventory],

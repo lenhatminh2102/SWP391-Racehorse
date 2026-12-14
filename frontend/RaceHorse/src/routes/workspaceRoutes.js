@@ -22,9 +22,10 @@ export function getMedicalNotificationPath(link, role) {
     return link.replace('care-tasks', 'daily')
   }
   const diet = readMedicalId(/^\/diet-plans\/(\d+)$/.exec(link)?.[1])
-  if (diet && ['VETERINARIAN', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(role)) return prefix + '/daily?diet=' + diet
+  if (diet && role === 'HEAD_TRAINER') return prefix + '/diet-plans?diet=' + diet
+  if (diet && ['VETERINARIAN', 'CLUB_MANAGER'].includes(role)) return prefix + '/daily?diet=' + diet
   const horseDiet = readMedicalId(/^\/horses\/(\d+)\/diet$/.exec(link)?.[1])
-  if (horseDiet && role === 'GROOM') return prefix + '/daily?horse=' + horseDiet
+  if (horseDiet && role === 'GROOM') return prefix + '/daily?dietHorse=' + horseDiet
   if (operationRoles.inventory.includes(role)) {
     if (link === '/supply-requests') return prefix + '/inventory?tab=requests'
     if (link === '/supplies/stocks') return prefix + '/inventory'
@@ -63,7 +64,8 @@ const rolePrefixes = {
 }
 
 const operationRoles = {
-  daily: Object.keys(rolePrefixes),
+  'diet-plans': ['HEAD_TRAINER'],
+  daily: ['GROOM', 'VETERINARIAN', 'CLUB_MANAGER'],
   races: ['HEAD_TRAINER', 'CLUB_MANAGER', 'HORSE_OWNER', 'VETERINARIAN'],
   inventory: ['CLUB_MANAGER', 'GROOM', 'VETERINARIAN'],
   finance: ['CLUB_MANAGER', 'HORSE_OWNER'],

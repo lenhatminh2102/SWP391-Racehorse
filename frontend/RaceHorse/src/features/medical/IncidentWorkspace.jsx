@@ -29,7 +29,7 @@ function IncidentStatus({ incident }) {
 
 const photoHelp = 'Chọn 1–5 ảnh JPG hoặc PNG, mỗi ảnh tối đa 5 MB.'
 
-function ReportForm({ token, onClose, onSaved, onRefresh }) {
+function ReportForm({ token, onClose, onSaved, onRefresh, horseId: initialHorse }) {
   const horses = useApiQuery(listReportableHorses, token)
   const [type, setType] = useState('')
   const [photos, setPhotos] = useState([])
@@ -98,7 +98,7 @@ function ReportForm({ token, onClose, onSaved, onRefresh }) {
     <form onSubmit={submit} onReset={() => { setPhotos([]); setPhotoError(''); setType(''); setError(null) }}>
       <QueryNotice query={horses} empty={!horses.data?.length && 'Chưa có ngựa được giao.'} />
       <fieldset className="vet-medical-form" disabled={pending || uncertain || !horses.data?.length}>
-        <label className="vet-field">Ngựa<select name="horseId" defaultValue="" required>
+        <label className="vet-field">Ngựa<select name="horseId" key={horses.data ? 'ready' : 'loading'} defaultValue={initialHorse ?? ''} required>
           <option value="">Chọn ngựa</option>{horses.data?.map((horse) => <option key={horse.id} value={horse.id}>
             {horse.name} · {horse.code} · Ô {horse.stallCode}
           </option>)}
@@ -231,7 +231,16 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
 
 export default function IncidentWorkspace({ user, token }) {
   const [selected, setSelected] = useState(() => readMedicalId(new URLSearchParams(window.location.search).get('incidentId')))
-  const [creating, setCreating] = useState(false)
+  const [reportHorse, setReportHorse] = useState(() => user.role === 'GROOM'
+    ? readMedicalId(new URLSearchParams(window.location.search).get('reportHorse')) : null)
+  const [creating, setCreating] = useState(Boolean(reportHorse))
+  function closeReport() {
+    setCreating(false)
+    if (reportHorse) {
+      setReportHorse(null)
+      window.history.replaceState(null, '', '/groom/incidents')
+    }
+  }
   const [savedId, setSavedId] = useState(null)
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(0)
@@ -269,8 +278,8 @@ export default function IncidentWorkspace({ user, token }) {
       </section>
       {selected && <IncidentDetail key={selected} id={selected} user={user} token={token} onRefresh={list.reload} onBack={() => setSelected(null)} />}
     </div>
-    {creating && <ReportForm token={token} onClose={() => setCreating(false)} onRefresh={list.reload} onSaved={(saved) => {
-      setCreating(false); setStatus(''); setPage(0); setSelected(String(saved.id)); setSavedId(String(saved.id)); list.reload()
+    {creating && <ReportForm token={token} horseId={reportHorse} onClose={closeReport} onRefresh={list.reload} onSaved={(saved) => {
+      closeReport(); setStatus(''); setPage(0); setSelected(String(saved.id)); setSavedId(String(saved.id)); list.reload()
     }} />}
   </div>
 }
