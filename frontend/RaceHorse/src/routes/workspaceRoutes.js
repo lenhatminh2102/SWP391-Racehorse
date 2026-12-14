@@ -16,6 +16,23 @@ export function readMedicalId(value) {
 
 export function getMedicalNotificationPath(link, role) {
   if (typeof link !== 'string') return null
+  const prefix = rolePrefixes[role]
+  if (link === '/groom/care-tasks' && role === 'GROOM') return prefix + '/daily'
+  if (role === 'CLUB_MANAGER' && /^\/manager\/care-tasks(\?(overdue=true|status=MISSED))?$/.test(link)) {
+    return link.replace('care-tasks', 'daily')
+  }
+  const diet = readMedicalId(/^\/diet-plans\/(\d+)$/.exec(link)?.[1])
+  if (diet && ['VETERINARIAN', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(role)) return prefix + '/daily?diet=' + diet
+  const horseDiet = readMedicalId(/^\/horses\/(\d+)\/diet$/.exec(link)?.[1])
+  if (horseDiet && role === 'GROOM') return prefix + '/daily?horse=' + horseDiet
+  if (operationRoles.inventory.includes(role)) {
+    if (link === '/supply-requests') return prefix + '/inventory?tab=requests'
+    if (link === '/supplies/stocks') return prefix + '/inventory'
+    const count = readMedicalId(/^\/stock-counts\/(\d+)$/.exec(link)?.[1])
+    if (count && role === 'CLUB_MANAGER') return prefix + '/inventory?count=' + count
+  }
+  const race = readMedicalId(/^\/races\/(\d+)$/.exec(link)?.[1])
+  if (race && operationRoles.races.includes(role)) return prefix + '/races?race=' + race
   const incident = /^\/(vet|groom)\/incidents\/(\d+)$/.exec(link)
   const incidentId = readMedicalId(incident?.[2])
   if (incidentId && role === 'GROOM' && incident[1] === 'groom') return '/groom/incidents?incidentId=' + incidentId
@@ -28,9 +45,9 @@ export function getMedicalNotificationPath(link, role) {
   const careId = readMedicalId(/^\/vet\/preventive-care\/([1-9]\d*)$/.exec(link)?.[1])
   if (careId) return medicalPaths.care + '?careId=' + careId
 
-  const prefix = '/horse-workflow.html?'
-  if (!link.startsWith(prefix)) return null
-  const query = new URLSearchParams(link.slice(prefix.length))
+  const legacyPrefix = '/horse-workflow.html?'
+  if (!link.startsWith(legacyPrefix)) return null
+  const query = new URLSearchParams(link.slice(legacyPrefix.length))
   const routineDate = query.get('routineDate')
   const areaId = readMedicalId(query.get('areaId'))
   if (!/^\d{4}-\d{2}-\d{2}$/.test(routineDate) || !areaId) return null
@@ -39,6 +56,25 @@ export function getMedicalNotificationPath(link, role) {
 
 export const ownerClubHorsesPath = '/owner/club-horses'
 export const groomTrainingPath = '/groom/training'
+
+const rolePrefixes = {
+  CLUB_MANAGER: '/manager', HEAD_TRAINER: '/training', VETERINARIAN: '/medical',
+  HORSE_OWNER: '/owner', GROOM: '/groom',
+}
+
+const operationRoles = {
+  daily: Object.keys(rolePrefixes),
+  races: ['HEAD_TRAINER', 'CLUB_MANAGER', 'HORSE_OWNER', 'VETERINARIAN'],
+  inventory: ['CLUB_MANAGER', 'GROOM', 'VETERINARIAN'],
+  finance: ['CLUB_MANAGER', 'HORSE_OWNER'],
+  routine: ['CLUB_MANAGER'],
+}
+
+export function operationRole(path) {
+  const page = path.split('/').at(-1)
+  if (!Object.hasOwn(operationRoles, page)) return null
+  return operationRoles[page].find(role => path === rolePrefixes[role] + '/' + page) ?? null
+}
 
 const workspacePaths = {
   CLUB_MANAGER: '/manager/dashboard',
@@ -114,6 +150,7 @@ export function getAdmissionRoute(path) {
 export function getLoginDestination(role, requested) {
   if (requested) {
     const path = requested.split('?')[0].replace(/\/$/, '')
+    if (role && operationRole(path) === role) return requested
     if (role && getAdmissionRoute(path)?.role === role) return requested
     if (role && getTrainingRole(path) === role) return requested
     if (role && getMedicalSupportRole(path) === role) return requested

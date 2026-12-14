@@ -10,20 +10,6 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import './ManagerWorkspace.css'
 
 const unavailable = {
-  inventory: {
-    icon: 'box',
-    title: 'Chưa có số liệu tồn kho',
-    description: 'Bạn có thể xem số ô đang sử dụng theo khu chuồng để chuẩn bị vật tư chăm sóc.',
-    href: '/manager/stalls',
-    action: 'Xem chuồng trại',
-  },
-  finance: {
-    icon: 'chart',
-    title: 'Chưa có báo cáo thu chi',
-    description: 'Dữ liệu tài chính chưa được kết nối. Các chỉ số vận hành của câu lạc bộ vẫn có trong mục Tổng quan.',
-    href: '/manager/dashboard',
-    action: 'Xem tổng quan',
-  },
   audit: {
     icon: 'list',
     title: 'Chưa thể tra cứu lịch sử thay đổi',

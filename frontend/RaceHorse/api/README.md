@@ -8,6 +8,21 @@ Xem thêm [endpoint còn thiếu hoặc chưa tích hợp](#endpoint-còn-thiế
 
 Riêng Flow 1, xem [ghi chú endpoint còn thiếu và vị trí cần tích hợp](../docs/FLOW_1_ENDPOINT_GAPS.md).
 
+## Tích hợp với BE `6ae1659`
+
+Các màn hình trong `src/features/operations` dùng `operationsService.js` và `operationFields.js`. Các đường dẫn API bên dưới có tiền tố `/api`.
+
+| Màn hình | API | Quyền thao tác |
+| --- | --- | --- |
+| Chăm sóc hằng ngày | `care-tasks`, `horses/{id}/care-log` | HLV và bác sĩ thêm việc, quản lý tạo việc và giao lại, Groom xác nhận và báo bất thường |
+| Khẩu phần | `diet-plans`, `horses/{id}/diet-plans` | HLV đề xuất và sửa, bác sĩ duyệt hoặc trả lại |
+| Giải đua | `races`, `race-entries` | Quản lý tạo giải và nhập kết quả, HLV đăng ký, chủ ngựa quyết định tham gia |
+| Kho vật tư | `supplies`, `supply-requests`, `stock-counts` | Bác sĩ và Groom yêu cầu vật tư, quản lý duyệt, nhập kho và kiểm kê |
+| Chi phí | `horses/{id}/costs` | Quản lý và chủ ngựa xem theo tháng |
+| Khám định kỳ | `routine-exams/plans` | Quản lý thiết lập chu kỳ khám và ca theo khu |
+
+BE chưa có controller để tra cứu Audit Log hoặc báo cáo doanh thu. API danh sách công việc cung cấp gợi ý người chăm theo ngày, không xác nhận được nhân viên đang phụ trách ô chuồng khi phân công buổi tập.
+
 ## Tìm nhanh theo công việc
 
 | Cần sửa/thêm gì? | File cần mở |
@@ -206,7 +221,7 @@ Bằng chứng: backend có entity `MedicalRecord` phục vụ khám nhập chu�
 - `GET/PUT /api/owner/profile` đã có service và UI; không ghi thiếu hồ sơ chủ ngựa. Backend cũng đã nhận `sireId`/`damId` qua request sửa ngựa; việc UI chưa cho chỉnh phả hệ là thiếu UI, chưa chứng minh cần endpoint mới.
 - `GET /api/staff` backend có query `role` và `active`, nhưng `listStaff()` mới truyền `search`, `page`, `size`. Đây là thiếu bộ lọc trong service/UI, không tính thêm endpoint.
 - README backend còn nhắc `/api/auth/verify-email` và `/api/auth/resend-code`, nhưng chưa thấy mapping tương ứng trong controller hiện tại. Chưa coi đây là endpoint đã có; cần chốt lại luồng đăng ký/xác minh với backend.
-- Chăm sóc chuồng/dinh dưỡng (Flow 4), thi đấu/thành tích (Flow 5), kho, tài chính và audit là phần tùy chọn/mở rộng theo README gốc. Chưa thấy API controller tương ứng trong backend này; không gộp chúng vào các bước bắt buộc cần hoàn thành trước của Flow 1–3.
+- Xem phần tích hợp với BE `6ae1659` ở đầu tài liệu để biết các API đã nối cho Flow 4, Flow 5, kho và chi phí.
 
 ## Quy ước khi thêm hoặc sửa endpoint
 

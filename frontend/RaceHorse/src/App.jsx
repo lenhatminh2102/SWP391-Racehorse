@@ -13,7 +13,7 @@ import OwnerProfile from './pages/horse-owner/Profile/OwnerProfile.jsx'
 import StaffProfile from './pages/account/StaffProfile.jsx'
 import AdmissionNotifications from './components/common/AdmissionNotifications.jsx'
 import MedicalReadWorkspace from './features/medical/MedicalReadViews.jsx'
-import RaceEntryView from './features/medical/RaceEntryView.jsx'
+import { operationRole } from './routes/workspaceRoutes.js'
 import DashboardShell from './layouts/DashboardShell.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
@@ -25,6 +25,7 @@ import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
 import { getAdmissionRoute, getLoginDestination, getMedicalPage, getMedicalSupportRole, getRaceEntryId, getStaffProfileRole, getTrainingRole, ownerTrainingSessionId, groomTrainingPath, medicalPaths, ownerClubHorsesPath, readMedicalId } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
 
+const Operations = lazy(() => import('./features/operations/Operations.jsx'))
 const IncidentWorkspace = lazy(() => import('./features/medical/IncidentWorkspace.jsx'))
 
 const ownerPages = {
@@ -42,13 +43,13 @@ const managerPages = {
   '/manager/stalls': 'stalls',
   '/manager/staff': 'staff',
   '/manager/vet-shifts': 'vet-shifts',
-  '/manager/inventory': 'inventory',
-  '/manager/finance': 'finance',
   '/manager/audit': 'audit',
   '/manager/access': 'access',
 }
 
 const groomNavigation = [
+  { key: 'daily', label: 'Chăm sóc hôm nay', href: '/groom/daily', icon: 'clipboard' },
+  { key: 'inventory', label: 'Vật tư', href: '/groom/inventory', icon: 'farrier' },
   { key: 'training', label: 'Lịch tập được giao', href: groomTrainingPath, icon: 'calendar' },
   { key: 'incidents', label: 'Sự cố chuồng trại', href: '/groom/incidents', icon: 'bell' },
   { key: 'profile', label: 'Hồ sơ cá nhân', href: '/groom/profile', icon: 'clipboard' },
@@ -203,17 +204,20 @@ export default function App() {
 
   const medicalRole = getMedicalSupportRole(path)
   const raceEntryId = getRaceEntryId(path)
-  if (medicalRole || raceEntryId) {
+  const operation = operationRole(path)
+  if (medicalRole || raceEntryId || operation) {
     if (!user) return <Redirect to={`/login?${new URLSearchParams({ next: path + window.location.search })}`} />
-    const allowed = medicalRole ? user.role === medicalRole : ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(user.role)
+    const allowed = operation ? user.role === operation : medicalRole ? user.role === medicalRole : ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(user.role)
     if (!allowed) return <Redirect to={getLoginDestination(user.role) || '/'} />
-    const page = path.endsWith('/incidents') ? 'incidents' : 'health'
-    const content = raceEntryId ? <RaceEntryView token={token} entryId={raceEntryId} />
+    const page = raceEntryId ? 'races' : path.split('/').at(-1)
+    const content = operation || raceEntryId
+      ? <Suspense fallback={<p role="status">Đang tải…</p>}><Operations key={path} page={page} user={user} token={token} entryId={raceEntryId} /></Suspense>
       : page === 'incidents' ? <Suspense fallback={<p role="status">Đang mở sự cố…</p>}><IncidentWorkspace user={user} token={token} /></Suspense>
         : <MedicalReadWorkspace token={token} role={user.role} />
+    if (user.role === 'VETERINARIAN') return <VetLayout user={user} session={session} page={page}>{content}</VetLayout>
     if (user.role === 'GROOM') return <GroomWorkspace user={user} token={token} page={page}>{content}</GroomWorkspace>
     if (user.role === 'CLUB_MANAGER') return <ManagerLayout user={user} token={token} page={page}>{content}</ManagerLayout>
-    if (user.role === 'HORSE_OWNER') return <OwnerLayout user={user} page="health">{content}</OwnerLayout>
+    if (user.role === 'HORSE_OWNER') return <OwnerLayout user={user} page={page}>{content}</OwnerLayout>
     return <TrainingWorkspace user={user} token={token} medicalPage={page}>{content}</TrainingWorkspace>
   }
 
