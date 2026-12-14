@@ -25,6 +25,15 @@ export function Records({ query, children, page, onPage, empty = 'Chưa có dữ
   </div>
 }
 
+export function DateRange({ from, to, onChange }) {
+  return <>
+    <Field label="Từ ngày" type="date" required={false} value={from} onChange={e => onChange(e.target.value, to)} />
+    <Field label="Đến ngày" type="date" required={false} value={to} onChange={e => onChange(from, e.target.value)} />
+    {(from || to) && <button type="button" onClick={() => onChange('', '')}>Xóa mốc ngày</button>}
+    {from && to && from > to && <p role="alert">Ngày kết thúc phải từ ngày bắt đầu trở đi.</p>}
+  </>
+}
+
 export function Select({ label, options, placeholder = 'Chọn…', ...props }) {
   return <label>{label}<select required {...props}>
     <option value="">{placeholder}</option>

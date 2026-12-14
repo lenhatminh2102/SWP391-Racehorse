@@ -54,6 +54,21 @@ export function getHorseMedicalHistory({ id, token, signal, page = 0, weightsOnl
   return apiRequest(`/api/horses/${id}/medical-history?page=${page}&size=10&weightsOnly=${weightsOnly}`, { token, signal })
 }
 
+// Historical results remain visible after a horse leaves the club.
+export async function listApprovedHorses({ token, signal }) {
+  const horses = []
+  let page = 0
+  let totalPages = 1
+  while (page < totalPages) {
+    const query = new URLSearchParams({ registrationStatus: 'APPROVED', page, size: 100 })
+    const result = await apiRequest('/api/horses?' + query, { token, signal })
+    horses.push(...result.items)
+    totalPages = result.totalPages
+    page++
+  }
+  return horses
+}
+
 export function getHorseRaceHistory({ id, token, signal }) {
   return apiRequest(`/api/horses/${id}/race-history`, { token, signal })
 }

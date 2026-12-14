@@ -1,6 +1,7 @@
 import { readMedicalId } from '../../routes/workspaceRoutes.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { readOperations } from '../../../api/operationsService.js'
+import { listApprovedHorses } from '../../../api/horseService.js'
 import { listAllClubTrainingHorses } from '../../../api/trainingService.js'
 
 export function linkedId(key) {
@@ -9,6 +10,10 @@ export function linkedId(key) {
 
 export function useResource(token, path) {
   return useApiQuery(readOperations, token, { id: path, enabled: Boolean(path) })
+}
+
+export function useApprovedHorses(token, enabled = true) {
+  return useApiQuery(listApprovedHorses, token, { enabled })
 }
 
 export function useHorses(token, enabled = true) {

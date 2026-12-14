@@ -74,7 +74,28 @@
 .ops .op-success, .ops .op-balance { justify-content: space-between; padding: 12px 18px; background: #f1e7db; border-radius: 12px; }
 .ops .op-success { background: #edf4e8; color: #345329; }
 .ops .op-balance strong { font-size: 1.42rem; font-variant-numeric: tabular-nums; }
+.ops .op-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 6px 8px;
+  color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: 4px;
+}
+.ops .op-progress {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 18px 20px; border: 1px solid var(--line); background: #fffaf4; border-radius: 14px;
+}
+.ops .op-progress > div:first-child { display: grid; gap: 7px; flex: 1 1 180px; }
+.ops .op-progress progress { width: 100%; max-width: 360px; height: 9px; accent-color: var(--accent); }
+.ops .op-progress button[aria-pressed=true] { background: var(--accent); color: white; border-color: var(--accent); }
+.ops article[data-overdue=true] h3 { color: #993b18; }
+.ops .op-race-summary { padding: clamp(18px, 2.4vw, 32px); background: #512e20; color: #fffaf3; border-radius: 16px; }
+.ops .op-race-summary h2 { color: inherit; }
+.ops .op-race-summary dl { margin: 16px 0 0; display: flex; gap: 16px 42px; flex-wrap: wrap; }
+.ops .op-race-summary dt { color: #f6d9bc; font-size: .9rem; }
+.ops .op-race-summary dd { margin: 2px 0 0; font-size: clamp(1.3rem, 2.5vw, 1.9rem); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
+  .ops .op-progress { padding: 14px; }
+  .ops .op-progress .op-tools { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+  .ops .op-progress button { padding-inline: 5px; }
+  .ops .op-progress button:first-child { grid-column: 1 / -1; }
   .ops .op-dialog fieldset { grid-template-columns: minmax(0,1fr); }
   .ops .op-tools > label { width: 100%; }
   .ops .op-line { padding-block: 8px; border-top: 1px solid var(--line); }
