@@ -126,7 +126,8 @@ export default function Inventory({ user, token, notify }) {
           <p>{item.horseName} {item.note}</p></div><strong>{item.quantity} {item.unit}</strong>
       </article>
       return <article key={item.id}><div><h3>{item.areaName} · {dateLabel(item.countedAt)}</h3><small>{item.countedByName} · {item.note}</small>
-        {item.items.map(row => <p key={row.supplyId}>{row.supplyName} · Sổ kho {row.bookQuantity} · Thực tế {row.countedQuantity} {row.unit} · Chênh lệch {row.difference} {row.reason}</p>)}
+        {!single && <button onClick={() => setSingle(String(item.id))}>Xem kiểm kê</button>}
+        {single && item.items.map(row => <p key={row.supplyId}>{row.supplyName} · Sổ kho {row.bookQuantity} · Thực tế {row.countedQuantity} {row.unit} · Chênh lệch {row.difference} {row.reason}</p>)}
       </div></article>
     }}</Records>}
   </>

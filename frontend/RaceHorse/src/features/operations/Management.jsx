@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { saveOperation } from '../../../api/operationsService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { Action, Field, HorseSelect, Notice, Records, Select } from './Controls.jsx'
-import { dateLabel, money, useHorses, useResource } from './resources.js'
+import { linkedId, dateLabel, money, useApprovedHorses, useResource } from './resources.js'
 
 const days = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY']
 const shifts = { MORNING: 'Ca sáng', AFTERNOON: 'Ca chiều' }
@@ -58,15 +58,20 @@ export function Routine({ token, notify }) {
 }
 
 export function Costs({ token }) {
-  const [horse, setHorse] = useState('')
-  const [month, setMonth] = useState(getOwnerToday().slice(0, 7))
-  const horses = useHorses(token)
-  const costs = useResource(token, horse && month && 'horses/' + horse + '/costs?month=' + month)
+  const [horse, setHorse] = useState(() => linkedId('horse') ?? '')
+  const [month, setMonth] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get('month')
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : getOwnerToday().slice(0, 7)
+  })
+  const horses = useApprovedHorses(token)
+  const allowed = horse && horses.data?.some(h => String(h.id) === horse)
+  const costs = useResource(token, allowed && month && 'horses/' + horse + '/costs?month=' + month)
   return <>
     <div className="op-tools">
       <HorseSelect query={horses} value={horse} onChange={e => setHorse(e.target.value)} />
       <Field label="Tháng" type="month" value={month} onChange={e => setMonth(e.target.value)} />
     </div>
+    {horse && horses.data && !allowed && <p role="alert">Ngựa này không thuộc danh sách bạn được xem.</p>}
     <Notice query={costs} />
     {costs.data && <>
       <div className="op-balance"><span>{costs.data.horseName} · Tổng chi phí tháng {month}</span><strong>{money.format(costs.data.total)}</strong></div>
