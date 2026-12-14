@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   assignTrainingGroom, cancelTrainingSession, completeTrainingSession, createTrainingSession, startTrainingSession,
   evaluateTrainingSession, getHorseFitness, getTrainingDashboard, getTrainingPlan, getTrainingSession, listTrainingSessions,
@@ -9,6 +9,8 @@ import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { buildTrainingSessionRequest, canCompleteTrainingSession, canEvaluateTrainingSession, canScheduleTrainingSession, sessionTimeRange, exerciseLabels, formatTime, isWithinSessionHours, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { trainingWeek } from './trainingWeek.js'
 import './TrainingSchedule.css'
+
+const TrainingTrack = lazy(() => import('./TrainingTrack.jsx'))
 
 const surfaceLabels = { TURF: 'Cỏ', DIRT: 'Đất', SYNTHETIC: 'Tổng hợp', SAND: 'Cát' }
 const intensityLabels = { LIGHT: 'Nhẹ', MEDIUM: 'Vừa', HEAVY: 'Nặng' }
@@ -414,6 +416,11 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
       {noAssignment && <p className="training-session-empty" role="status">Buổi tập này không còn được giao cho bạn.</p>}
       {session && (
         <>
+          {inProgress && !health.data?.trainingLocked && (
+            <Suspense fallback={<p role="status">Đang dựng trường đua…</p>}>
+              <TrainingTrack horseName={session.horseName} />
+            </Suspense>
+          )}
           <dl className="training-session-details">
             <div><dt>Trạng thái</dt><dd>{planned && blocked
               ? <span className="training-session-status" data-status="CANCELED">Tạm chặn</span>

@@ -1,3 +1,24 @@
+.training-track {
+  margin: 1rem 1rem 0;
+  border-radius: .85rem;
+  overflow: hidden;
+  background: #402419;
+  color: #fff7e9;
+}
+.training-track canvas { display: block; width: 100%; height: clamp(290px, 31vw, 460px); }
+.training-track figcaption { display: flex; align-items: center; gap: .6rem; padding: .65rem 1rem; }
+.training-track strong { margin-right: auto; }
+.training-track button {
+  border: 1px solid #ebbf8e;
+  border-radius: .6rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: .45rem .8rem;
+  cursor: pointer;
+}
+.training-track button:is(:hover, :focus-visible) { background: #f3c28b; color: #402419; }
+
 .training-panel.training-session-panel {
   min-width: 0;
   padding: 0;
