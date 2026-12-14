@@ -4,6 +4,7 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { buildHorse } from '../medical/horseModel.js'
+import { addRider } from './trainingRider.js'
 
 const radius = 20
 const straight = 46
@@ -103,6 +104,7 @@ export function createRacecourse(canvas) {
   landscape(scene)
   const rig = { legs: [] }
   const horse = buildHorse(rig)
+  const poseRider = addRider(horse)
   const shadow = new Mesh(new CylinderGeometry(1, 1, .01, 32), new MeshBasicMaterial({
     color: 0x472211, transparent: true, opacity: .27,
   }))
@@ -118,6 +120,7 @@ export function createRacecourse(canvas) {
     horse.rotation.y = shadow.rotation.y = yaw
     shadow.position.set(x, .01, z)
     rig.tail.rotation.z = .85 + .14*Math.sin(phase)
+    poseRider(phase)
     for (const { upper, lower, front, side } of rig.legs) {
       const stride = phase + side*.43 + (front ? 0 : Math.PI*.84)
       const fold = Math.max(0, -Math.cos(stride))
@@ -135,7 +138,7 @@ export function createRacecourse(canvas) {
       const range = Math.max(10.5, 14 / camera.aspect)
       eye.set(range*Math.sin(azimuth), 4.1, range*Math.cos(azimuth)).applyQuaternion(horse.quaternion)
       camera.position.copy(eye).add(horse.position)
-      camera.lookAt(x - .65*Math.cos(yaw), 1.8, z + .65*Math.sin(yaw))
+      camera.lookAt(x - .65*Math.cos(yaw), 1.96, z + .65*Math.sin(yaw))
     }
     if (camera.zoom !== zoom) {
       camera.zoom = zoom

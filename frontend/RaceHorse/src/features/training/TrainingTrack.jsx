@@ -116,7 +116,7 @@ export default function TrainingTrack({ horseName }) {
       </div>
       <div className="track-stage">
         {failed ? <p>Không thể hiển thị cảnh 3D. Các thông số mô phỏng vẫn hoạt động.</p> :
-          <canvas ref={canvas} aria-label={`${horseName} chạy quanh trường đua. Kéo để xoay, cuộn để thu phóng.`}
+          <canvas ref={canvas} aria-label={`Người cưỡi ${horseName} chạy quanh trường đua. Kéo để xoay, cuộn để thu phóng.`}
             onWebGLContextLost={() => setFailed(true)} />}
         <span className="track-phase">{stage}</span>
         <span className="track-time">{clock(time)} / {clock(duration)}</span>
