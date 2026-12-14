@@ -68,7 +68,7 @@
 .auth-back-home-top { margin-block: 0 .4rem; }
 .auth-back-home:hover, .auth-form-link:hover { text-decoration: underline; text-underline-offset: .26em; }
 .auth-form-link { justify-self: center; padding: .25rem .45rem; border: 0; background: transparent; font-family: inherit; cursor: pointer; }
-.auth-help-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; margin-block-start: .65rem; }
+.auth-help-links { display: flex; justify-content: flex-end; margin-block-start: .65rem; }
 .auth-help-links a, .auth-switch a { text-decoration: underline; text-underline-offset: .26em; }
 .auth-help-links a:hover, .auth-switch a:hover { color: var(--auth-ink) !important; }
 .auth-page .auth-switch { margin-block-start: .65rem; border-block-start: 1px solid var(--auth-line); color: var(--auth-muted); text-align: center; font-size: .82rem; }

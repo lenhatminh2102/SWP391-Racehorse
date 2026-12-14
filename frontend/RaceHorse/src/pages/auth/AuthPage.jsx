@@ -262,7 +262,7 @@ export default function AuthPage({ mode }) {
             <p className="auth-switch"><button className="auth-form-link" type="button" disabled={isSubmitting} onClick={signOut}>Đăng xuất</button></p>
           )}
           {!isRegister && !isChangePassword && !isVerify && !isForgot && (
-            <nav className="auth-help-links" aria-label="Hỗ trợ tài khoản"><a href="/forgot-password">Quên mật khẩu?</a><a href="/verify-email">Xác minh email</a></nav>
+            <nav className="auth-help-links" aria-label="Hỗ trợ tài khoản"><a href="/forgot-password">Quên mật khẩu?</a></nav>
           )}
           {!isChangePassword && !isVerify && !isForgot && (
             <p className="auth-switch">
