@@ -1,8 +1,14 @@
-# Đề nghị BE hỗ trợ nhiều vị trí chấn thương trên một phiếu khám
+# Vị trí chấn thương trên phiếu khám
 
-Ngày đối chiếu 14/12/2026 · BE `ec203fd` · HorseMaster
+## Tích hợp với BE `6ae1659`
 
-## Kết quả đối chiếu
+FE gửi mảng `injuryLocations` theo thứ tự chọn khi khám định kỳ, khám sự cố và tái khám. Khi sửa bệnh án, FE chỉ gửi lại mảng nếu dữ liệu thay đổi hoặc cần chuyển đổi phiếu cũ. FE đọc được cả trường đơn và các vị trí từng lưu kèm triệu chứng hoặc ghi chú. Khi thử khám định kỳ trên H2, API tạo phiếu và API lịch sử cùng trả về hai vị trí “Vai”, “Hông” theo đúng thứ tự.
+
+## Đề xuất ban đầu cho BE `ec203fd` ngày 14/12/2026
+
+Phần dưới giữ lại định dạng cũ để đối chiếu.
+
+### Kết quả đối chiếu
 
 Đã gọi `GET /api/treatment/injury-locations` trên BE cục bộ bằng vai trò Vet. **Cả 16 giá trị đều khớp với FE.** Không cần thêm tên vị trí hay lưu tọa độ Three.js.
 
@@ -14,7 +20,7 @@ Ngày đối chiếu 14/12/2026 · BE `ec203fd` · HorseMaster
 
 FE có 15 điểm trên mô hình. “Khác” chỉ hiển thị trong danh sách vì không có tọa độ cố định.
 
-## Phần cần BE hỗ trợ
+### Phần cần BE hỗ trợ ở bản cũ
 
 Hiện `MedicalRecord`, `TreatmentExamRequest`, `TreatmentExamRequest.Edit` và `HorseMedicalHistoryResponse` chỉ có một chuỗi `injuryLocation`. `HorseTreatmentService.validateLocation` kiểm tra chuỗi này theo danh mục nên không thể ghép nhiều tên vào cùng trường. `RoutineExamRequest` chưa có trường vị trí.
 
@@ -38,10 +44,10 @@ Ví dụ phần dữ liệu vị trí của một phiếu khám
 | `GET /api/horses/{id}/medical-history` | Trả mảng theo từng phiếu cho Vet, Head Trainer, Horse Owner và các vai trò đã có quyền đọc. |
 | `GET /api/horses/{id}/treatment-exams` | Trả cùng danh sách trong lịch sử điều trị của Vet. |
 
-## Tương thích với phiếu cũ
+### Tương thích với phiếu cũ
 
-- FE hiện lưu vị trí chính trong `injuryLocation`. Vị trí bổ sung nằm ở dòng cuối của `symptoms`, ví dụ `Vị trí chấn thương bổ sung: Chân trước bên trái, Chân sau bên phải`.
-- Với khám định kỳ, FE ghi dòng `Vị trí chấn thương: Vai, Lưng` ở cuối `note`. `RoutineExamService` lưu nội dung này vào `diagnosis`.
+- FE cũ lưu vị trí chính trong `injuryLocation`. Vị trí bổ sung nằm ở dòng cuối của `symptoms`, ví dụ `Vị trí chấn thương bổ sung: Chân trước bên trái, Chân sau bên phải`.
+- Với khám định kỳ, FE cũ ghi dòng `Vị trí chấn thương: Vai, Lưng` ở cuối `note`. `RoutineExamService` lưu nội dung này vào `diagnosis`.
 - Khi chuyển đổi, giữ nguyên văn bản gốc. Với phiếu cũ chưa có dữ liệu mảng, đề nghị trả `null` hoặc bỏ trường để FE tiếp tục đọc theo định dạng cũ. Phân biệt với `[]` là phiếu mới không có vị trí. Thống nhất với FE trước khi dừng cách lưu tạm.
 
 ## Kiểm tra trước khi bàn giao

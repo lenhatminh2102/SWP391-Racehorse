@@ -7,7 +7,7 @@ import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { medicalPaths } from '../../../routes/workspaceRoutes.js'
 import ClinicalExamForm from '../../../features/medical/ClinicalExamForm.jsx'
 import InjuryMap from '../../../features/medical/InjuryMap.jsx'
-import { routineNote } from '../../../features/medical/injuryLocations.js'
+
 import MedicalHistory from '../../../features/medical/MedicalHistory.jsx'
 import { HealthMap } from '../../../features/medical/MedicalReadViews.jsx'
 import { DetailBack, HorsePhoto, MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
@@ -84,12 +84,7 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
     event.preventDefault()
     if (sending.current || uncertain) return
     const form = new FormData(event.currentTarget)
-    let note
-    try {
-      note = routineNote(status === 'INJURED' ? selected : [], form.get('note'))
-    } catch (validationError) {
-      return setError(validationError)
-    }
+    const note = form.get('note').trim()
     sending.current = true
     setPending(true)
     setError(null)
@@ -98,6 +93,7 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
         healthStatus: form.get('healthStatus'),
         weightKg: Number(form.get('weightKg')),
         note: note || null,
+        injuryLocations: status === 'INJURED' ? selected : [],
         examFee: form.get('examFee') ? Number(form.get('examFee')) : null,
         ...(slot ? { scheduledFor: slot.scheduledFor, stallId: slot.stallId } : {}),
       } })

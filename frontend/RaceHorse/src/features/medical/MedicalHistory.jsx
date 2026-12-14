@@ -1,5 +1,5 @@
 import InjuryMap from './InjuryMap.jsx'
-import { injuryFields, readInjuries, routineNote } from './injuryLocations.js'
+import { readInjuries } from './injuryLocations.js'
 import { useEffect, useRef, useState } from 'react'
 import { getHorseMedicalHistory, horseHealthStatuses } from '../../../api/horseService.js'
 import { addMedicalNote, listInjuryLocations, updateMedicalRecord } from '../../../api/medicalRecordsService.js'
@@ -27,14 +27,14 @@ function RecordDialog({ token, entry, action, latest, onClose, onSaved }) {
   const initial = readInjuries(entry)
   const [selected, setSelected] = useState(initial.selected)
   const editing = action === 'edit'
-  const routine = entry.examType === 'ROUTINE' && !entry.injuryLocation
-  const showMap = !!entry.injuryLocation || (routine && (entry.healthStatus === 'INJURED' || initial.selected.length > 0))
+  const routine = entry.examType === 'ROUTINE'
+  const showMap = initial.selected.length > 0 || (routine && (entry.healthStatus === 'INJURED' || initial.selected.length > 0))
   const locations = useApiQuery(listInjuryLocations, token, { enabled: editing && showMap })
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const sending = useRef(false)
-  const canChangeSeverity = latest && !entry.recovered && entry.examType !== 'ADMISSION' && !!entry.injuryLocation
+  const canChangeSeverity = latest && !entry.recovered && !routine && entry.examType !== 'ADMISSION' && initial.selected.length > 0
 
   async function submit(event) {
     event.preventDefault()
@@ -42,20 +42,13 @@ function RecordDialog({ token, entry, action, latest, onClose, onSaved }) {
     const form = new FormData(event.currentTarget)
     if (editing && showMap) {
       if (entry.incidentId != null && !form.get('symptoms').trim()) return setError(new Error('Nhập triệu chứng.'))
-      try {
-        if (routine) {
-          form.set('diagnosis', routineNote(selected, form.get('diagnosis')))
-        } else {
-          const fields = injuryFields(selected, form.get('symptoms'))
-          form.set('symptoms', fields.symptoms ?? '')
-          form.set('injuryLocation', fields.injuryLocation)
-        }
-      } catch (validationError) {
-        return setError(validationError)
-      }
+      if (!routine && !selected.length) return setError(new Error('Chọn ít nhất một vị trí chấn thương.'))
     }
     const body = editing ? Object.fromEntries([...form].map(([key, value]) => [key, value.trim()])
       .filter(([key, value]) => value !== (entry[key] ?? '') && (key !== 'followUpDate' || value))) : { note: form.get('note').trim() }
+    if (editing && showMap && JSON.stringify(selected) !== JSON.stringify(entry.injuryLocations ?? [])) {
+      body.injuryLocations = selected
+    }
     if (!editing && !body.note) return setError(new Error('Nhập nội dung ghi chú.'))
     if (editing && !Object.keys(body).length) return setError(new Error('Chưa có nội dung thay đổi.'))
     sending.current = true
@@ -144,7 +137,7 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
         const facts = [
           ['Sức khỏe', horseHealthStatuses[entry.healthStatus]], ['Triệu chứng', injuries.symptoms],
           ['Chẩn đoán', injuries.diagnosis], ['Phác đồ', entry.treatmentPlan], ['Đơn thuốc ghi trước đây', entry.prescription],
-          ['Vị trí chính', entry.injuryLocation], ['Mức độ', levels[entry.severity]], ['Tái khám', medicalDate(entry.followUpDate)],
+          ['Vị trí chấn thương', injuries.selected.join(', ')], ['Mức độ', levels[entry.severity]], ['Tái khám', medicalDate(entry.followUpDate)],
           ['Hồi phục', entry.recovered ? 'Đã xác nhận' : null], ['Phí khám', entry.examFee == null ? null : vnd.format(entry.examFee)],
           ['Cân nặng', entry.weightKg == null ? null : `${entry.weightKg} kg`],
           ['Nhịp tim', health?.heartRateBpm && `${health.heartRateBpm} bpm`],

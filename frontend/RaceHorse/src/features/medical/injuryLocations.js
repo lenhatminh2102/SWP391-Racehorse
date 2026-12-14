@@ -30,28 +30,18 @@ function splitLocations(text, label) {
 }
 
 export function readInjuries(entry) {
-  if (entry.examType === 'ROUTINE' && !entry.injuryLocation) {
-    const { names, text } = splitLocations(entry.diagnosis ?? '', routineLabel)
-    return { selected: names, diagnosis: text, symptoms: entry.symptoms ?? '' }
-  }
-  const { names, text } = splitLocations(entry.symptoms ?? '', extraLabel)
+  // Keep older records readable while migrating the original text suffixes on edit.
+  const routine = entry.examType === 'ROUTINE'
+  const { names, text } = splitLocations(routine ? entry.diagnosis ?? '' : entry.symptoms ?? '', routine ? routineLabel : extraLabel)
+  const saved = entry.injuryLocations?.length ? entry.injuryLocations : [entry.injuryLocation].filter(Boolean)
   return {
-    selected: entry.injuryLocation ? [...new Set([entry.injuryLocation, ...names])] : [],
-    symptoms: entry.injuryLocation ? text : entry.symptoms ?? '',
-    diagnosis: entry.diagnosis ?? '',
+    selected: [...new Set([...saved, ...names])],
+    symptoms: routine ? entry.symptoms ?? '' : text,
+    diagnosis: routine ? text : entry.diagnosis ?? '',
   }
-}
-
-export function routineNote(selected, note) {
-  const text = [note.trim(), selected.length ? routineLabel + selected.join(', ') : ''].filter(Boolean).join('\n')
-  if (text.length > 1000) throw new Error('Ghi chú và vị trí chấn thương không được vượt quá 1.000 ký tự.')
-  return text
 }
 
 export function injuryFields(selected, symptoms) {
   if (!selected.length) throw new Error('Chọn ít nhất một vị trí chấn thương.')
-  const [injuryLocation, ...extra] = selected
-  const text = [symptoms?.trim(), extra.length ? extraLabel + extra.join(', ') : ''].filter(Boolean).join('\n')
-  if (text.length > 1000) throw new Error(`Triệu chứng và vị trí bổ sung vượt giới hạn 1.000 ký tự. Hãy rút gọn ${text.length - 1000} ký tự.`)
-  return { injuryLocation, symptoms: text || null }
+  return { injuryLocations: [...new Set(selected)], symptoms: symptoms?.trim() || null }
 }

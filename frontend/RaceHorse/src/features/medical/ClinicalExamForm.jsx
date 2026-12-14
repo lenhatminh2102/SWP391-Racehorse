@@ -46,7 +46,7 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
     const value = (name) => form.get(name)?.trim() || null
     const body = {
       symptoms: value('symptoms'), diagnosis: value('diagnosis'), treatmentPlan: value('treatmentPlan'),
-      injuryLocation: null,
+      injuryLocations: [],
       severity: hasInjury ? value('severity') : null,
       healthStatus: canChooseHealth ? initialHealth : null,
       weightKg: value('weightKg') === null ? null : Number(value('weightKg')),

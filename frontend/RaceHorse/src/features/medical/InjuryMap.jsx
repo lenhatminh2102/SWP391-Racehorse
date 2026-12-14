@@ -54,7 +54,7 @@ export default function InjuryMap({ selected, locations = selected, onChange, ro
       <span className="injury-hint">↔ Kéo để xoay 360°</span>
     </div>
     <div className="injury-info">
-      {onChange && <p>Chọn dấu + hoặc tên vị trí. {routine ? 'Các vị trí sẽ được lưu vào ghi chú.' : 'Điểm đầu tiên là vị trí chính.'}</p>}
+      {onChange && <p>Chọn dấu + hoặc tên vị trí. {routine ? 'Các vị trí đã chọn sẽ được lưu trong bệnh án.' : 'Điểm đầu tiên là vị trí chính.'}</p>}
       <div className="injury-list" aria-label="Vị trí trên cơ thể">
         {locations.map(name => {
           const index = selected.indexOf(name)
@@ -64,7 +64,7 @@ export default function InjuryMap({ selected, locations = selected, onChange, ro
             : <span key={name}>{content}</span>
         })}
       </div>
-      {selected.length > 1 && onChange && !routine && <p>Vị trí bổ sung sẽ được ghi vào mục Triệu chứng.</p>}
+      {selected.length > 1 && onChange && !routine && <p>Tất cả vị trí đã chọn sẽ được lưu trong cùng phiếu khám.</p>}
       {selected.includes('Khác') && <p>Vị trí “Khác” không có điểm tương ứng trên mô hình.</p>}
     </div>
   </div>
