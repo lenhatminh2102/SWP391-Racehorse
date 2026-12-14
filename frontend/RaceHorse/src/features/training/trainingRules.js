@@ -34,16 +34,34 @@ export function buildTrainingSessionRequest(form, session) {
   const endTime = form.get('endTime')
   if (!startTime || !endTime) throw new Error('Vui lòng nhập giờ bắt đầu và giờ kết thúc.')
   if (endTime <= startTime) throw new Error('Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.')
-  const volume = form.get('volume').trim()
+  const load = form.get('volume').trim()
+  const exercise = form.get('exercise') ?? readSessionVolume(session?.volume).exercise
+  const volume = exercise ? ('[' + exercise + ' ' + endTime + '] ' + load).trim() : load
+  if (volume.length > 100) throw new Error('Vui lòng rút ngắn mô tả khối lượng.')
   return {
     sessionDate: form.get('sessionDate'),
     startTime,
     endTime,
     distanceM: Number(form.get('distanceM')),
-    volume: session?.volume && readSessionVolume(session.volume).load === volume ? session.volume : volume || null,
+    volume: volume || null,
     surface: form.get('surface'),
     intensity: form.get('intensity'),
     groomId: session?.groomId ?? null,
+  }
+}
+
+// The board is scoped to one day. Older rows may only have a start time.
+export function checkSchedule(board, candidate) {
+  const start = candidate.startTime?.slice(0, 5)
+  const end = candidate.endTime?.slice(0, 5)
+  if (end && start >= end) throw new Error('Giờ kết thúc phải sau giờ bắt đầu.')
+  for (const row of board) {
+    if (sameTrainingId(row.id, candidate.id) || ['CANCELED', 'MISSED'].includes(row.status)) continue
+    const from = row.startTime?.slice(0, 5)
+    const to = row.endTime?.slice(0, 5)
+    if (!from || !start || (end ? from >= end : from > start) || (to ? to <= start : from < start)) continue
+    if (sameTrainingId(row.horseId, candidate.horseId)) throw new Error('Ngựa đã có buổi tập trùng giờ.')
+    if (sameTrainingId(row.groomId, candidate.groomId)) throw new Error('Nhân viên đã được giao buổi tập khác trùng giờ.')
   }
 }
 

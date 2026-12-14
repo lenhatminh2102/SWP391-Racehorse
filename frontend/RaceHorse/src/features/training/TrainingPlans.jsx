@@ -197,7 +197,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const detail = useApiQuery(getTrainingPlan, token, { id })
   const plan = detail.data
   const responsible = role === 'HEAD_TRAINER' && sameTrainingId(plan?.trainerId, userId)
-  const canClose = responsible && plan?.status === 'ACTIVE'
+  const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
   const today = getOwnerToday()
   const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today)
   const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: showScheduleAction })
