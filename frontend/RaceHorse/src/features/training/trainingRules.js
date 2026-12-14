@@ -38,6 +38,13 @@ export function buildTrainingSessionRequest(form, session) {
   const exercise = form.get('exercise') ?? readSessionVolume(session?.volume).exercise
   const volume = exercise ? ('[' + exercise + ' ' + endTime + '] ' + load).trim() : load
   if (volume.length > 100) throw new Error('Vui lòng rút ngắn mô tả khối lượng.')
+  // Manager edits and failed roster requests omit the selector. Keep the existing assignment.
+  const selection = form.get('groomId')
+  const groomId = selection == null ? session?.groomId ?? null
+    : selection === '' || selection === 'none' ? null : Number(selection)
+  if (groomId != null && (!Number.isSafeInteger(groomId) || groomId < 1)) {
+    throw new Error('Vui lòng chọn nhân viên chăm ngựa hợp lệ.')
+  }
   return {
     sessionDate: form.get('sessionDate'),
     startTime,
@@ -46,7 +53,7 @@ export function buildTrainingSessionRequest(form, session) {
     volume: volume || null,
     surface: form.get('surface'),
     intensity: form.get('intensity'),
-    groomId: session?.groomId ?? null,
+    groomId,
   }
 }
 

@@ -4,7 +4,6 @@ import {
   evaluateTrainingSession, getHorseFitness, getTrainingDashboard, getTrainingPlan, getTrainingSession, listTrainingSessions,
   listTrainingGrooms, recordTrainingVitals, updateTrainingSession,
 } from '../../../api/trainingService.js'
-import { useResource } from '../operations/resources.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { checkSchedule, buildTrainingSessionRequest, canCompleteTrainingSession, canEvaluateTrainingSession, canScheduleTrainingSession, sessionTimeRange, exerciseLabels, formatTime, isWithinSessionHours, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
@@ -285,40 +284,39 @@ async function sessionOperation(action, token, session, plan, form) {
   }
 }
 
-function GroomField({ token, session, options }) {
-  const tasks = useResource(token, 'care-tasks?date=' + session.sessionDate)
-  const staff = new Map((tasks.data ?? []).filter(t => sameTrainingId(t.horseId, session.horseId) && t.groomId)
-    .map(t => [t.groomId, t.groomName]))
-  return <label className="training-field">
-    <span>{options ? 'Nhân viên chăm ngựa' : 'Mã tài khoản nhân viên chăm ngựa'}</span>
-    {options ? (
-      <select name="groomId" required aria-describedby="training-groom-hint"
-        defaultValue={options.some(g => sameTrainingId(g.id, session.groomId)) ? session.groomId : ''}>
-        <option value="" disabled>Chọn nhân viên chăm ngựa</option>
-        {options.map(groom => <option key={groom.id} value={groom.id}>{groom.fullName} · #{groom.id}</option>)}
+function GroomField({ session, options, required }) {
+  const current = options.find(groom => sameTrainingId(groom.id, session?.groomId))
+  const unavailable = session?.groomId != null && !current
+  const names = new Set()
+  const duplicates = new Set()
+  for (const { fullName } of options) {
+    if (names.has(fullName)) duplicates.add(fullName)
+    names.add(fullName)
+  }
+  return (
+    <label className="training-field">
+      <span>Nhân viên chăm ngựa</span>
+      <select name="groomId" required={required || unavailable} defaultValue={current?.id ?? ''}>
+        {(required || unavailable) && <option value="" disabled>Chọn nhân viên chăm ngựa</option>}
+        {!required && <option value={unavailable ? 'none' : ''}>Chưa phân công</option>}
+        {options.map(({ id, fullName }) => (
+          <option key={id} value={id}>{fullName}{duplicates.has(fullName) && ` · #${id}`}</option>
+        ))}
       </select>
-    ) : (
-      <>
-        <input name="groomId" inputMode="numeric" pattern="[1-9][0-9]*" defaultValue={session.groomId ?? ''}
-          list="groom-candidates" aria-describedby="training-groom-hint" required />
-        <datalist id="groom-candidates">{[...staff].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</datalist>
-      </>
-    )}
-    <small id="training-groom-hint">
-      {staff.size > 0 && 'Có việc chăm sóc trong ngày · ' + [...staff].map(([id, name]) => name + ' (#' + id + ')').join(', ') + '. '}
-      Chỉ giao cho nhân viên phụ trách ô chuồng. Người ngoài ô sẽ không thấy lịch tập.
-    </small>
-  </label>
+      {unavailable && <small>Nhân viên cũ không còn trong danh sách. Vui lòng chọn lại.</small>}
+      <small>Nhân viên chỉ thấy lịch của ngựa thuộc ô chuồng mình phụ trách.</small>
+    </label>
+  )
 }
 
-function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
+function SessionActionForm({ action, role, session, plan, token, onClose, onSaved }) {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
-  const grooms = useApiQuery(listTrainingGrooms, token, { enabled: action === 'assignGroom' })
-  // Older servers match /grooms as the numeric /{id} route and return 400.
-  const manualGroom = [400, 404, 405].includes(grooms.error?.status)
-  const missingGrooms = action === 'assignGroom' && !manualGroom && !grooms.data?.length
+  const assigning = action === 'assignGroom'
+  const showGrooms = role === 'HEAD_TRAINER' && (assigning || action === 'create' || action === 'edit')
+  const grooms = useApiQuery(listTrainingGrooms, token, { enabled: showGrooms })
+  const missingGrooms = assigning ? !grooms.data?.length : showGrooms && grooms.loading
 
   async function submit(event) {
     event.preventDefault()
@@ -343,12 +341,13 @@ function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
       <fieldset disabled={pending}>
         <legend>{action === 'create' ? 'Thông tin buổi tập' : actionLabels[action]}</legend>
         {(action === 'create' || action === 'edit') && <SessionFields key={plan?.id} session={session} plan={plan} />}
-        {action === 'assignGroom' && (
+        {showGrooms && (
           <>
-            {!manualGroom && <QueryFeedback query={grooms} loadingText="Đang tải danh sách nhân viên…"
-              errorText="Không tải được danh sách nhân viên chăm ngựa." />}
+            <QueryFeedback query={grooms} loadingText="Đang tải danh sách nhân viên…" />
             {grooms.data?.length === 0 && <p role="status">Chưa có nhân viên chăm ngựa đang hoạt động.</p>}
-            {!missingGrooms && <GroomField token={token} session={session} options={grooms.data} />}
+            {grooms.data && !missingGrooms && (
+              <GroomField session={session} options={grooms.data} required={assigning} />
+            )}
           </>
         )}
         {action === 'cancel' && <label className="training-field"><span>Lý do hủy</span><textarea name="reason" rows="3" maxLength="500" required /></label>}
@@ -501,7 +500,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
           {done && responsible && !session.evaluatedAt && !canEvaluate && <p className="training-session-feedback">Đã quá hạn 48 giờ để ghi đánh giá.</p>}
           {done && role === 'VETERINARIAN' && !readOnly && !canRecordVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi Vừa hoặc Nặng.</p>}
           {action && actions.includes(action) ? (
-            <SessionActionForm key={action} action={action} session={session} plan={plan.data} token={token} onClose={() => setAction('')} onSaved={handleSaved} />
+            <SessionActionForm role={role} key={action} action={action} session={session} plan={plan.data} token={token} onClose={() => setAction('')} onSaved={handleSaved} />
           ) : (actions.length > 0 || onHorse) && (
             <div className="training-session-actions training-session-footer">
               {actions.map((item) => <button type="button" className="training-button" key={item} onClick={() => setAction(item)}>{item === 'cancel' && inProgress ? 'Dừng và hủy buổi' : actionLabels[item]}</button>)}
@@ -514,7 +513,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
   )
 }
 
-function CreateSession({ token, plan, onBack, onDone }) {
+function CreateSession({ role, token, plan, onBack, onDone }) {
   const [saved, setSaved] = useState(null)
   return (
     <section className="training-panel training-session-panel" aria-labelledby="training-new-session-title">
@@ -531,7 +530,7 @@ function CreateSession({ token, plan, onBack, onDone }) {
           <button className="training-button training-button-primary" type="button" onClick={() => onDone(saved, { created: true })}>Xem buổi tập</button>
         </div>
       ) : (
-        <SessionActionForm action="create" token={token} plan={plan} onClose={onBack} onSaved={(result) => {
+        <SessionActionForm role={role} action="create" token={token} plan={plan} onClose={onBack} onSaved={(result) => {
           if (result.warnings?.length) setSaved(result)
           else onDone(result, { created: true })
         }} />
@@ -543,7 +542,7 @@ function CreateSession({ token, plan, onBack, onDone }) {
 export default function TrainingSchedule({ token, role, userId, horseIds, assignedHorseIds, sessionId, initialAction, onSession, onBack, planToSchedule, onDone, onHorse, refreshKey, readOnly = false }) {
   const [date, setDate] = useState(getOwnerToday)
   if (planToSchedule && !readOnly && canScheduleTrainingSession(planToSchedule, role, userId, getOwnerToday())) {
-    return <CreateSession key={planToSchedule.id} plan={planToSchedule} token={token} onBack={onBack} onDone={onDone} />
+    return <CreateSession role={role} key={planToSchedule.id} plan={planToSchedule} token={token} onBack={onBack} onDone={onDone} />
   }
   if (sessionId != null) {
     return <SessionDetail key={sessionId} sessionId={sessionId} initialAction={initialAction} token={token} role={role} userId={userId} assignedHorseIds={assignedHorseIds} readOnly={readOnly} onBack={onBack} onDone={onDone} onHorse={onHorse} refreshKey={refreshKey} />
