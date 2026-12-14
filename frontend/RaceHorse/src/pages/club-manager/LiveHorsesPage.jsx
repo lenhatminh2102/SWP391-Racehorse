@@ -13,11 +13,13 @@ import { getOwnerToday } from '../horse-owner/horseDates.js'
 import { HorseMedicalHistory, HorseDocumentLink } from '../horse-owner/MyHorses/HorseRecords.jsx'
 import { ReassignHorseStaff, ResponsibleStaffFields } from './HorseStaffFields.jsx'
 import { ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } from './ManagerPanels.jsx'
+import ManagerHorseForm from './ManagerHorseForm.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 
 const reviewActions = {
   'refer-to-vet': ['Hẹn khám nhập chuồng', 'Đã xử lý yêu cầu chuyển thú y. Kiểm tra trạng thái nhập chuồng để xem kết quả.'],
   'papers-check': ['Xác nhận giấy tờ', 'Đã xác nhận giấy tờ gốc.'],
+  wait: ['Đưa vào hàng chờ', 'Đã đưa hồ sơ vào hàng chờ và thông báo cho chủ ngựa.'],
   admit: ['Nhận vào CLB', 'Đã nhận ngựa vào CLB và xếp ô chuồng.'],
   reject: ['Từ chối hồ sơ', 'Đã từ chối hồ sơ.'],
   return: ['Trả hồ sơ để bổ sung', 'Đã trả hồ sơ để chủ ngựa bổ sung.'],
@@ -27,7 +29,7 @@ const reviewActions = {
 }
 
 const arrivalActions = ['schedule', 'reschedule', 'refer-to-vet']
-const rosterActions = ['refer-to-vet', 'schedule', 'reschedule', 'assigned-vet', 'papers-check', 'admit', 'reject']
+const rosterActions = ['refer-to-vet', 'schedule', 'reschedule', 'assigned-vet', 'papers-check', 'admit', 'wait', 'reject']
 const statusUnavailable = 'Chỉ hồ sơ đang được xử lý mới có thao tác chỉnh sửa trạng thái.'
 
 function canReviewAdmission(horse) {
@@ -101,7 +103,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   }, [registrationOnly])
   if ((dossier || !review.loading) && !review.error) {
     if (!dossier && horse.registrationStatus === 'SUBMITTED' && !horse.external) actions.push('refer-to-vet', 'reject')
-    if (dossier?.status === 'SUBMITTED') actions.push('schedule', 'return', 'reject')
+    if (dossier?.status === 'SUBMITTED') actions.push('schedule', 'wait', 'return', 'reject')
     if (dossier?.status === 'WAITING_STALL') actions.push(examApproved ? 'admit' : 'schedule', 'reject')
     if (dossier?.status === 'SCHEDULED') {
       if (arrived && !dossier.papersChecked) actions.push('papers-check')
@@ -109,7 +111,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
         if (!dossier.papersChecked || !dossier.shiftType) actions.push('reschedule')
         if (dossier.arrivalDate && dossier.shiftType) actions.push('assigned-vet')
       }
-      if (examApproved) actions.push('admit')
+      if (examApproved) actions.push('admit', 'wait')
       actions.push('reject')
     }
   }
@@ -130,7 +132,9 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
     if (pending || !availableActions.includes(action)) return
     const fields = new FormData(event.currentTarget)
     let body
-    if (action === 'papers-check') {
+    if (action === 'wait') {
+      body = { queueReason: fields.get('queueReason') }
+    } else if (action === 'papers-check') {
       body = { papersMatch: true, scannedMicrochipId: fields.get('scannedMicrochipId') || null }
     } else if (action === 'admit') {
       if (!examApproved || !target) {
@@ -234,6 +238,12 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
         {action && (
           <form key={action} className="mgr-fields" onSubmit={submit}>
             <h3>{reviewActions[action][0]}</h3>
+            {action === 'wait' && <label>Lý do chờ
+              <select name="queueReason" required>
+                {dossier.status === 'SUBMITTED' && <option value="NO_STALL">Hết ô chuồng</option>}
+                <option value="NO_STAFF">Thiếu nhân sự</option>
+              </select>
+            </label>}
             {action === 'papers-check' && (
               <>
                 <label className="mgr-check-field"><input type="checkbox" required />Giấy tờ gốc khớp với hồ sơ</label>
@@ -340,6 +350,8 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
     <>
       <Panel title={horse?.name || 'Chi tiết hồ sơ'} action={
         <div className="mgr-list-tools">
+          {horse?.registrationStatus === 'REJECTED' && horse.lifeStatus !== 'ACTIVE' && !horse.stallId &&
+            <ManagerHorseForm horse={horse} token={token} onSaved={refresh} />}
           {horse?.lifeStatus === 'ACTIVE' && <button type="button" className="mgr-secondary-button" onClick={() => setChangingStaff(true)}>Đổi người phụ trách</button>}
           <button ref={listButton} className="mgr-secondary-button" type="button" onClick={onClose}><VetIcon name="chevronLeft" />Danh sách ngựa</button>
         </div>
@@ -445,7 +457,7 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
 
   return (
     <>
-      <PageHeading page="horses" />
+      <PageHeading page="horses" action={!selectedId && <ManagerHorseForm token={token} onSaved={handleSaved} />} />
       {!selectedId && <div className="mgr-switcher" role="group" aria-label="Danh sách ngựa">
         <button type="button" aria-pressed={!showWaiting} onClick={() => setShowWaiting(false)}>Tất cả hồ sơ</button>
         <button type="button" aria-pressed={showWaiting} onClick={() => setShowWaiting(true)}>Hàng chờ nhập chuồng</button>

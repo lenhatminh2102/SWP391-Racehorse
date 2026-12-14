@@ -30,7 +30,7 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
   const loading = admission.loading || horseDocuments.loading
   const loadError = admission.error || horseDocuments.error
   const ready = !loading && !loadError
-  const rejected = dossier?.status === 'REJECTED'
+  const rejected = ['REJECTED', 'CANCELLED'].includes(dossier?.status)
   const canChange = ready && horseEditable
   const canChangeAdmission = canChange && dossier != null && !rejected
   const submissionAdmissionId = rejected && !onlyAdmission ? undefined : dossier?.id

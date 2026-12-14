@@ -6,7 +6,7 @@ import {
 } from '../../../../api/horseService.js'
 import { canDeleteOwnerHorse, canAmendOwnerHorse, getOwnerRegistrationStatus, horseToForm, isAdmittedOwnerHorse, latestOwnerAdmissions, toDossierRequest, toSaveHorseRequest } from '../../../../api/horseForm.js'
 import { getEditableOwnerHorse, submitOwnerHorse, updateOwnerHorse, uploadOwnerHorsePhoto } from '../../../../api/ownerService.js'
-import { registrationDocumentType } from '../../../../api/ownerRegistrationDocuments.js'
+
 import FilePreview from '../../../components/ui/FilePreview.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
@@ -73,7 +73,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const isNewHorse = originalHorse?.id == null
   const isAdmissionForm = isNewHorse || originalHorse?.admissionId != null
   const hasPhoto = Boolean(form?.photo || form?.file)
-  const hasRegistration = Boolean(uploadedDocuments[registrationDocumentType] || documentFiles[registrationDocumentType]?.size)
+  const hasRegistration = Object.values(uploadedDocuments).some(Boolean) || Object.values(documentFiles).some(file => file?.size)
   const term = search.trim().toLocaleLowerCase('vi')
   const visibleHorses = horses.filter((horse) =>
     (filter === 'all' || getOwnerRegistrationStatus(horse.registrationStatus, latestAdmissions.get(horse.apiId)) === filter)
@@ -157,7 +157,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
       const { horse, admission } = await getEditableOwnerHorse(id, token, user)
       openHorseForm({
         ...horse,
-        admissionId: admission?.status === 'REJECTED' ? undefined : admission?.id,
+        admissionId: ['REJECTED', 'CANCELLED'].includes(admission?.status) ? undefined : admission?.id,
         previousRaces: admission?.previousRaces,
       })
     } catch (error) {
@@ -222,7 +222,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
         return
       }
       if (shouldSubmit && (!hasPhoto || !hasRegistration)) {
-        setFormError('Thêm ảnh đại diện và giấy đăng ký ngựa trước khi nộp hồ sơ.')
+        setFormError('Thêm ảnh đại diện và ít nhất một giấy tờ của ngựa trước khi nộp hồ sơ.')
         return
       }
     }
@@ -481,7 +481,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
               {isNewHorse && (
                 <section className="owner-form-field-wide owner-form-documents" aria-labelledby="owner-new-documents">
                   <h3 className="owner-form-subheading" id="owner-new-documents"><VetIcon name="clipboard" />Giấy tờ hồ sơ</h3>
-                  <p className="owner-photo-help" id="owner-new-documents-help">Cần ảnh đại diện và giấy đăng ký ngựa để nộp. Chọn tệp PDF, JPG hoặc PNG{limits.maxFileBytes > 0 && `, tối đa ${limits.maxFileBytes / 1024 / 1024} MB mỗi tệp`}.</p>
+                  <p className="owner-photo-help" id="owner-new-documents-help">Cần ảnh đại diện và ít nhất một giấy tờ của ngựa để nộp. Chọn tệp PDF, JPG hoặc PNG{limits.maxFileBytes > 0 && `, tối đa ${limits.maxFileBytes / 1024 / 1024} MB mỗi tệp`}.</p>
                   <HorseDocumentCards includeOther>
                     {(type, label) => {
                       const file = documentFiles[type]

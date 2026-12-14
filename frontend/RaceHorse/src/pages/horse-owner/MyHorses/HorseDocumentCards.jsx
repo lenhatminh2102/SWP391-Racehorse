@@ -28,13 +28,9 @@ export function HorseDocumentCards({ includeOther, children }) {
   return <>
     <div className="owner-document-cards">
       {mainTypes.map((type) => {
-        const required = type === registrationDocumentType
-        const label = required ? 'Giấy đăng ký ngựa' : horseDocumentTypes[type]
-        return <section className="owner-document-card" data-required={required} key={type} aria-label={label}>
-          <header className="owner-document-card-heading">
-            <h4>{label}</h4>
-            <span>{required ? 'Bắt buộc khi nộp' : 'Tùy chọn'}</span>
-          </header>
+        const label = type === registrationDocumentType ? 'Giấy đăng ký ngựa' : horseDocumentTypes[type]
+        return <section className="owner-document-card" key={type} aria-label={label}>
+          <header className="owner-document-card-heading"><h4>{label}</h4></header>
           {children(type, label)}
         </section>
       })}

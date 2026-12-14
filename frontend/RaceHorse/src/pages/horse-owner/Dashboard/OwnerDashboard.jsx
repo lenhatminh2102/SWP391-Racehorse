@@ -100,7 +100,7 @@ export default function OwnerDashboard({ user, session, page = 'overview' }) {
         {overview && loaded && horses.length === 0 && !admissions.loading && !admissions.error && <section className="owner-empty-state">
           <span aria-hidden="true"><VetIcon name="horse" /></span>
           <h2>Tạo hồ sơ ngựa đầu tiên</h2>
-          <p>Bạn có thể lưu bản nháp với tên, giới tính và ngày sinh. Khi nộp, hãy thêm ảnh đại diện và giấy đăng ký ngựa.</p>
+          <p>Bạn có thể lưu bản nháp với tên, giới tính và ngày sinh. Khi nộp, hãy thêm ảnh đại diện và ít nhất một giấy tờ của ngựa.</p>
           <a className="owner-primary-button" href="/owner/horses?new=1"><VetIcon name="plus" />Tạo hồ sơ</a>
         </section>}
         {loaded && (!overview || horses.length > 0 || admissions.loading || admissions.error) && <AdmittedHorses rows={rows} admissions={admissions} overview={overview} />}
