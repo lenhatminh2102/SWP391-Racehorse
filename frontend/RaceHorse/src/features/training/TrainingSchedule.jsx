@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   assignTrainingGroom, cancelTrainingSession, completeTrainingSession, createTrainingSession, startTrainingSession,
   evaluateTrainingSession, getHorseFitness, getTrainingDashboard, getTrainingPlan, getTrainingSession, listTrainingSessions,
-  recordTrainingVitals, updateTrainingSession,
+  listTrainingGrooms, recordTrainingVitals, updateTrainingSession,
 } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
@@ -51,12 +51,12 @@ function loadDay({ token, search, signal }) {
   return listTrainingSessions({ token, date: search, signal })
 }
 
-function QueryFeedback({ query, loadingText }) {
+function QueryFeedback({ query, loadingText, errorText }) {
   if (query.loading) return <p className="training-session-feedback" role="status">{loadingText}</p>
   if (!query.error) return null
   return (
     <div className="training-session-feedback">
-      <p className="training-error" role="alert">{query.error.message}</p>
+      <p className="training-error" role="alert">{errorText || query.error.message}</p>
       <button type="button" className="training-button" onClick={query.reload}>Thử lại</button>
     </div>
   )
@@ -234,7 +234,7 @@ async function sessionOperation(action, token, session, plan, form) {
   switch (action) {
     case 'assignGroom': {
       const groomId = Number(form.get('groomId'))
-      if (!Number.isSafeInteger(groomId) || groomId < 1) throw new Error('Vui lòng nhập mã tài khoản hợp lệ.')
+      if (!Number.isSafeInteger(groomId) || groomId < 1) throw new Error('Vui lòng chọn nhân viên chăm ngựa.')
       return assignTrainingGroom({ ...options, groomId })
     }
     case 'cancel': {
@@ -277,10 +277,12 @@ function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
+  const grooms = useApiQuery(listTrainingGrooms, token, { enabled: action === 'assignGroom' })
+  const missingGrooms = action === 'assignGroom' && !grooms.data?.length
 
   async function submit(event) {
     event.preventDefault()
-    if (submitting.current) return
+    if (submitting.current || missingGrooms) return
     const form = new FormData(event.currentTarget)
     submitting.current = true
     setPending(true)
@@ -302,12 +304,20 @@ function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
         <legend>{action === 'create' ? 'Thông tin buổi tập' : actionLabels[action]}</legend>
         {(action === 'create' || action === 'edit') && <SessionFields key={plan?.id} session={session} plan={plan} />}
         {action === 'assignGroom' && (
-          <label className="training-field">
-            <span>Mã tài khoản nhân viên chăm ngựa</span>
-            <input name="groomId" inputMode="numeric" pattern="[1-9][0-9]*" defaultValue={session.groomId ?? ''}
-              aria-describedby="training-groom-hint" required />
-            <small id="training-groom-hint">Nhập mã trong Hồ sơ cá nhân của nhân viên đang chăm ngựa này.</small>
-          </label>
+          <>
+            <QueryFeedback query={grooms} loadingText="Đang tải danh sách nhân viên…"
+              errorText="Không tải được danh sách nhân viên chăm ngựa." />
+            {grooms.data?.length === 0 && <p role="status">Chưa có nhân viên chăm ngựa đang hoạt động.</p>}
+            {!missingGrooms && (
+              <label className="training-field">
+                <span>Nhân viên chăm ngựa</span>
+                <select name="groomId" required defaultValue={grooms.data.some(g => sameTrainingId(g.id, session.groomId)) ? session.groomId : ''}>
+                  <option value="" disabled>Chọn nhân viên chăm ngựa</option>
+                  {grooms.data.map(groom => <option key={groom.id} value={groom.id}>{groom.fullName}</option>)}
+                </select>
+              </label>
+            )}
+          </>
         )}
         {action === 'cancel' && <label className="training-field"><span>Lý do hủy</span><textarea name="reason" rows="3" maxLength="500" required /></label>}
         {action === 'start' && <p>Bắt đầu buổi tập của {session.horseName}.</p>}
@@ -317,7 +327,7 @@ function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
         {error && <p role="alert" className="training-error">{error}</p>}
         <div className="training-session-actions">
           <button type="button" className="training-button" onClick={onClose}>{action === 'create' ? 'Quay lại giáo án' : 'Quay lại chi tiết'}</button>
-          <button className="training-button training-button-primary" type="submit">
+          <button className="training-button training-button-primary" type="submit" disabled={missingGrooms}>
             {pending ? 'Đang lưu…' : {
               create: 'Lên lịch buổi tập', edit: 'Lưu lịch tập', assignGroom: 'Lưu phân công',
               start: 'Xác nhận bắt đầu', complete: 'Xác nhận hoàn thành', cancel: 'Xác nhận hủy', evaluate: 'Lưu đánh giá', vitals: 'Lưu sinh hiệu',

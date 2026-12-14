@@ -71,6 +71,14 @@ export function updateTrainingSession({ id, token, signal, body }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { method: 'PUT', token, signal, body })
 }
 
+export async function listTrainingGrooms({ token, signal }) {
+  const grooms = await apiRequest(`${sessionsPath}/grooms`, { token, signal })
+  if (!Array.isArray(grooms) || !grooms.every(groom =>
+    Number.isSafeInteger(groom?.id) && groom.id > 0 && typeof groom.fullName === 'string' && groom.fullName.trim()
+  )) throw new Error('Danh sách nhân viên chăm ngựa không hợp lệ.')
+  return grooms.sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))
+}
+
 export function assignTrainingGroom({ id, groomId, token, signal }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/groom`, { method: 'PUT', token, signal, body: { groomId } })
 }
