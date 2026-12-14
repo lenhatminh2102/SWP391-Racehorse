@@ -285,15 +285,6 @@ async function sessionOperation(action, token, session, plan, form) {
   }
 }
 
-function DemoVitals() {
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick(n => n + 1), 2000)
-    return () => window.clearInterval(timer)
-  }, [])
-  return <p className="training-session-feedback"><strong>DEMO · Sinh hiệu mô phỏng</strong> · {Math.round(105 + Math.sin(tick / 3) * 8)} bpm · {Math.round(32 + Math.cos(tick / 4) * 4)} km/h</p>
-}
-
 function GroomField({ token, session, options }) {
   const tasks = useResource(token, 'care-tasks?date=' + session.sessionDate)
   const staff = new Map((tasks.data ?? []).filter(t => sameTrainingId(t.horseId, session.horseId) && t.groomId)
@@ -461,7 +452,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
       {noAssignment && <p className="training-session-empty" role="status">Buổi tập này không còn được giao cho bạn.</p>}
       {session && (
         <>
-          {inProgress && !health.data?.trainingLocked && (
+          {inProgress && !blocked && !health.data?.trainingLocked && (
             <Suspense fallback={<p role="status">Đang dựng trường đua…</p>}>
               <TrainingTrack horseName={session.horseName} />
             </Suspense>
@@ -504,7 +495,6 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
           <Warnings messages={saved?.session?.warnings} />
           {canCheckPlan && <QueryFeedback query={plan} loadingText="Đang tải thông tin giáo án…" />}
           {((planned && !health.data) || health.error) && <QueryFeedback query={health} loadingText="Đang kiểm tra điều kiện tập…" />}
-          {inProgress && !readOnly && !blocked && <DemoVitals />}
           {planned && blocked && <p className="training-error" role="alert">{blocked}</p>}
           {inProgress && blocked && <p className="training-error" role="alert">Ngựa đang bị khóa tập. HLV phụ trách cần dừng buổi và ghi lý do hủy.</p>}
           {planned && (responsible || groom) && session.sessionDate > today && <p className="training-session-feedback">Có thể xác nhận đã tập từ ngày tập.</p>}

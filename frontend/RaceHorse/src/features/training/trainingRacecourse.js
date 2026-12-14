@@ -111,9 +111,9 @@ export function createRacecourse(canvas) {
   const camera = new PerspectiveCamera(32, 1, .1, 300)
   const eye = new Vector3()
 
-  function render(time, overview) {
-    const phase = time * 2 * Math.PI * 1.65
-    const { x, z, yaw } = track(12 + time * 12)
+  function render(metres, angle, orbit, zoom) {
+    const phase = metres * 2 * Math.PI / 7.25
+    const { x, z, yaw } = track(12 + metres)
     horse.position.set(x, .055 - .06*Math.cos(phase*2), z)
     horse.rotation.y = shadow.rotation.y = yaw
     shadow.position.set(x, .01, z)
@@ -124,16 +124,22 @@ export function createRacecourse(canvas) {
       lower.rotation.z = (front ? 1.23 : -.9) * fold
       upper.rotation.z = .61*Math.sin(stride) - lower.rotation.z*.53
     }
-    if (overview) {
+    if (angle === 'Trên cao') {
       scene.fog = null
       const distance = Math.max(92, 192 / camera.aspect)
-      camera.position.set(0, distance*.8, distance*.6)
+      camera.position.set(distance*.6*Math.sin(orbit), distance*.8, distance*.6*Math.cos(orbit))
       camera.lookAt(0, 0, 0)
     } else {
       scene.fog = trackFog
-      eye.set(-3.5, 4.1, Math.max(11, 14 / camera.aspect)).applyQuaternion(horse.quaternion)
+      const azimuth = orbit + (angle === 'Phía sau' ? Math.PI/2 : -.18)
+      const range = Math.max(10.5, 14 / camera.aspect)
+      eye.set(range*Math.sin(azimuth), 4.1, range*Math.cos(azimuth)).applyQuaternion(horse.quaternion)
       camera.position.copy(eye).add(horse.position)
       camera.lookAt(x - .65*Math.cos(yaw), 1.8, z + .65*Math.sin(yaw))
+    }
+    if (camera.zoom !== zoom) {
+      camera.zoom = zoom
+      camera.updateProjectionMatrix()
     }
     renderer.render(scene, camera)
   }
