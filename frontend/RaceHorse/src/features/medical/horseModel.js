@@ -64,7 +64,7 @@ function blendJoint(limb, torso) {
   }
 }
 
-export function buildHorse() {
+export function buildHorse(rig) {
   const horse = new Group()
   const coat = 0x904325, copper = 0xa6522b, umber = 0x6a311f
   const black = 0x251917, ivory = 0xffebce, hoof = 0x423834
@@ -74,7 +74,16 @@ export function buildHorse() {
   const sphere = new SphereGeometry(1, 24, 16)
   const iris = new MeshStandardMaterial({ color: 0x170c08, roughness: .16 })
   const gleam = new MeshBasicMaterial({ color: 0xfff4de })
-  const shadow = new MeshBasicMaterial({ color: 0x422218, transparent: true, opacity: .075, depthWrite: false })
+  const shadow = !rig && new MeshBasicMaterial({ color: 0x422218, transparent: true, opacity: .075, depthWrite: false })
+
+  function joint(parts, material, x, y, parent = horse) {
+    const mesh = new Mesh(mergeGeometries(parts), material)
+    parts.forEach(part => part.dispose())
+    mesh.geometry.translate(-x, -y, 0)
+    mesh.position.set(x - parent.position.x, y - parent.position.y, 0)
+    parent.add(mesh)
+    return mesh
+  }
 
   function oval(material, x,y,z, rx,ry,rz, angle = 0) {
     const mesh = new Mesh(sphere,material)
@@ -155,6 +164,7 @@ export function buildHorse() {
       [(hind+1.082)/2,1.127,.203,.111,umber],[hind,.921,.097,.081,black]],z,coat)
     blendJoint(shoulder, torso)
     blendJoint(thigh, torso)
+    if (rig) surfaces.splice(-2)
     for (const [x,h] of [[front,1.03],[hind,.949]]) {
       const sock = side === 1 && x > 0
       taper([[x,h,.086,.075],[x,h-.082,.099,.083],[x-.011,h-.17,.078,.071],
@@ -163,7 +173,13 @@ export function buildHorse() {
         [x-.137,.158,.097,.088,sock ? ivory : black]],z,black)
       taper([[x-.137,.186,0,0],[x-.139,.168,.104,.088],[x-.174,.052,.144,.109],
         [x-.181,.014,.146,.113],[x-.18,.009,0,0]],z,hoof)
-      for (const r of [.162,.21,.27,.34]) oval(shadow,x-.18,.008,z,r,.009,r*.8)
+      if (rig) {
+        const upper = x < 0 ? joint([shoulder], skin, -1.05, 1.94) : joint([thigh], skin, 1.22, 1.99)
+        const lower = joint(surfaces.splice(-2), skin, x, h-.02, upper)
+        rig.legs.push({ upper, lower, side, front: x < 0 })
+      } else {
+        for (const r of [.162,.21,.27,.34]) oval(shadow,x-.18,.008,z,r,.009,r*.8)
+      }
     }
   }
   // Staggered locks follow the crest and drape over the neck.
@@ -190,6 +206,7 @@ export function buildHorse() {
     taper([[-2.041,3.4,0,0],[-2.17,3.368,.087,.039],
       [-2.29,3.305,.069,.028],[-2.384,3.183+.036*Math.sin(i),0,0]],(i-4)*.024,tones[i%5],true)
   }
+  const tailStart = locks.length
   for (let i=0;i<26;i++) {
     const f = Math.sin(i*2.4), g = Math.cos(i*2.4)
     const tone = tones[i%5]
@@ -201,6 +218,7 @@ export function buildHorse() {
       [2.194+f*.151,.638+.105*g,.061,.033,tone,g*.129],
       [2.205+f*.173+.055*Math.sin(i),.382+.171*g+.095*f,0,0,tone,g*.128]],0,tone,true)
   }
+  if (rig) rig.tail = joint(locks.splice(tailStart), hair, 1.55, 2.36)
   for (const [parts, material] of [[surfaces,skin],[locks,hair]]) {
     horse.add(new Mesh(mergeGeometries(parts),material))
     parts.forEach(part => part.dispose())
