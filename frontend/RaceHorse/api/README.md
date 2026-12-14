@@ -14,12 +14,17 @@ Các màn hình trong `src/features/operations` dùng `operationsService.js` và
 
 | Màn hình | API | Quyền thao tác |
 | --- | --- | --- |
-| Chăm sóc hằng ngày | `care-tasks`, `horses/{id}/care-log` | HLV và bác sĩ thêm việc, quản lý tạo việc và giao lại, Groom xác nhận và báo bất thường |
-| Khẩu phần | `diet-plans`, `horses/{id}/diet-plans` | HLV đề xuất và sửa, bác sĩ duyệt hoặc trả lại |
-| Giải đua | `races`, `race-entries` | Quản lý tạo giải và nhập kết quả, HLV đăng ký, chủ ngựa quyết định tham gia |
+| Chăm sóc hằng ngày | `care-tasks`, `horses/{id}/care-log` | Bác sĩ thêm việc phụ, Groom xác nhận và báo bất thường. Quản lý chỉ xem, lọc và tra cứu |
+| Khẩu phần | `diet-plans`, `horses/{id}/diet-plans`, `horses/{id}/diet` | HLV đề xuất và sửa tại `/training/diet-plans`, bác sĩ duyệt hoặc trả lại, Groom xem khẩu phần đang áp dụng |
+| Giải đua | `races`, `races/{id}/eligibility`, `race-entries` | Quản lý tạo giải và nhập kết quả, HLV đăng ký, chủ ngựa quyết định tham gia |
+| Thành tích | `horses/{id}/race-history` | Quản lý, HLV, bác sĩ và chủ ngựa xem kết quả theo ngựa được phép truy cập |
 | Kho vật tư | `supplies`, `supply-requests`, `stock-counts` | Bác sĩ và Groom yêu cầu vật tư, quản lý duyệt, nhập kho và kiểm kê |
 | Chi phí | `horses/{id}/costs` | Quản lý và chủ ngựa xem theo tháng |
 | Khám định kỳ | `routine-exams/plans` | Quản lý thiết lập chu kỳ khám và ca theo khu |
+
+Màn hình Chăm sóc và dinh dưỡng chỉ có tại `/groom/daily`, `/medical/daily` và `/manager/daily`. FE không gọi API tạo việc theo lịch hoặc giao lại việc cho quản lý. BE `6ae1659` vẫn cấp hai quyền này cho quản lý ở cấp API.
+
+Khi sửa hoặc duyệt, lấy riêng `diet-plans/{id}` để có đủ các món. Phiếu kiểm kê cũng cần gọi `stock-counts/{id}` để xem từng vật tư. Xem [kịch bản kiểm thử Flow 4 và 5](../docs/FLOW_04_05_QA.md).
 
 BE chưa có controller để tra cứu Audit Log hoặc báo cáo doanh thu. API danh sách công việc cung cấp gợi ý người chăm theo ngày, không xác nhận được nhân viên đang phụ trách ô chuồng khi phân công buổi tập.
 
