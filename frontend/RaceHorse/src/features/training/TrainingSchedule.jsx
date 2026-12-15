@@ -5,6 +5,7 @@ import {
   recordTrainingVitals, updateTrainingSession,
 } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
+import { MedicalError } from '../medical/MedicalFeedback.jsx'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { buildTrainingSessionRequest, canCompleteTrainingSession, canEvaluateTrainingSession, checkSchedule, exerciseLabels, formatTime, isWithinSessionHours, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import './TrainingSchedule.css'
@@ -266,13 +267,14 @@ async function sessionOperation(action, token, session, plan, form) {
 }
 
 function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null)
+  const [uncertain, setUncertain] = useState(false)
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
 
   async function submit(event) {
     event.preventDefault()
-    if (submitting.current) return
+    if (submitting.current || uncertain) return
     const form = new FormData(event.currentTarget)
     submitting.current = true
     setPending(true)
@@ -281,7 +283,8 @@ function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
       const result = await sessionOperation(action, token, session, plan, form)
       onSaved(result)
     } catch (requestError) {
-      setError(requestError.message)
+      setError(requestError)
+      if (action === 'vitals' && (!requestError.status || requestError.status >= 500)) setUncertain(true)
     } finally {
       submitting.current = false
       setPending(false)
@@ -306,10 +309,11 @@ function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
         {action === 'complete' && <p>Xác nhận {session.horseName} đã hoàn thành buổi tập ngày {formatDate(session.sessionDate)}.</p>}
         {action === 'evaluate' && <EvaluationFields />}
         {action === 'vitals' && <VitalsFields />}
-        {error && <p role="alert" className="training-error">{error}</p>}
+        <MedicalError error={error} />
+        {uncertain && <p role="alert">Chưa xác định được kết quả lưu. Hãy tải lại buổi tập để kiểm tra sinh hiệu.</p>}
         <div className="training-session-actions">
-          <button type="button" className="training-button" onClick={onClose}>{action === 'create' ? 'Quay lại giáo án' : 'Quay lại chi tiết'}</button>
-          <button className="training-button training-button-primary" type="submit">
+          <button type="button" className="training-button" onClick={() => onClose(uncertain)}>{uncertain ? 'Tải lại buổi tập' : action === 'create' ? 'Quay lại giáo án' : 'Quay lại chi tiết'}</button>
+          <button className="training-button training-button-primary" type="submit" disabled={uncertain}>
             {pending ? 'Đang lưu…' : {
               create: 'Lên lịch buổi tập', edit: 'Lưu lịch tập', assignGroom: 'Lưu phân công',
               start: 'Xác nhận bắt đầu', complete: 'Xác nhận hoàn thành', cancel: 'Xác nhận hủy', evaluate: 'Lưu đánh giá', vitals: 'Lưu sinh hiệu',
@@ -417,6 +421,8 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
               <p>{[
                 vitals.heartRateBpm != null && `Nhịp tim ${dateNumber.format(vitals.heartRateBpm)} bpm`,
                 vitals.temperatureC != null && `Thân nhiệt ${dateNumber.format(vitals.temperatureC)} °C`,
+                vitals.respiratoryRate != null && `Nhịp thở ${dateNumber.format(vitals.respiratoryRate)} lần/phút`,
+                vitals.weightKg != null && `Cân nặng ${dateNumber.format(vitals.weightKg)} kg`,
                 vitals.speedKmh != null && `Vận tốc ${dateNumber.format(vitals.speedKmh)} km/h`,
               ].filter(Boolean).join(' · ')}</p>
             </section>
@@ -430,6 +436,8 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
             }[saved.type] || 'Đã cập nhật buổi tập.'}
             {saved.type === 'vitals' && saved.result.alerts?.length > 0 && ' Đã tạo ' + saved.result.alerts.length + ' cảnh báo vượt ngưỡng.'}
           </p>}
+          {saved?.type === 'vitals' && <Warnings messages={saved.result.alerts?.map((alert) =>
+            `${alert.metricName} · ${alert.value} ${alert.unit} (ngưỡng ${alert.threshold} ${alert.unit})`)} />}
           <Warnings messages={saved?.session?.warnings} />
           {canCheckPlan && <QueryFeedback query={plan} loadingText="Đang tải thông tin giáo án…" />}
           {((planned && !health.data) || health.error) && <QueryFeedback query={health} loadingText="Đang kiểm tra điều kiện tập…" />}
@@ -439,7 +447,10 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
           {done && responsible && !session.evaluatedAt && !canEvaluate && <p className="training-session-feedback">Đã quá hạn 48 giờ để ghi đánh giá.</p>}
           {done && role === 'VETERINARIAN' && !readOnly && !canRecordVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi Vừa hoặc Nặng.</p>}
           {action && actions.includes(action) ? (
-            <SessionActionForm key={action} action={action} session={session} plan={plan.data} token={token} onClose={() => setAction('')} onSaved={handleSaved} />
+            <SessionActionForm key={action} action={action} session={session} plan={plan.data} token={token} onClose={(reload) => {
+              setAction('')
+              if (reload) { detail.reload(); health.reload() }
+            }} onSaved={handleSaved} />
           ) : (actions.length > 0 || onHorse) && (
             <div className="training-session-actions training-session-footer">
               {actions.map((item) => <button type="button" className="training-button" key={item} onClick={() => setAction(item)}>{item === 'cancel' && inProgress ? 'Dừng và hủy buổi' : actionLabels[item]}</button>)}

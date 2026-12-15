@@ -6,6 +6,7 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import { medicalPaths, readMedicalId } from '../../routes/workspaceRoutes.js'
 import ClinicalExamForm from './ClinicalExamForm.jsx'
+import MedicalNotices, { OpenedNotice } from './MedicalNotices.jsx'
 import { LockImpact, MedicalError, QueryNotice } from './MedicalFeedback.jsx'
 import '../../pages/veterinarian/MedicalRecords/MedicalWorkspace.css'
 
@@ -17,6 +18,7 @@ const types = {
 function ReportForm({ token, onClose, onSaved, onRefresh }) {
   const horses = useApiQuery(listReportableHorses, token)
   const [type, setType] = useState('')
+  const [hasPhotos, setHasPhotos] = useState(false)
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   const [uncertain, setUncertain] = useState(false)
@@ -26,18 +28,21 @@ function ReportForm({ token, onClose, onSaved, onRefresh }) {
     event.preventDefault()
     if (sending.current || uncertain) return
     const fields = new FormData(event.currentTarget)
-    const photos = fields.getAll('photos')
+    const photos = fields.getAll('photos').filter((file) => file.name)
     const description = fields.get('description').trim()
-    if (type === 'OTHER' && !description) return setError(new Error('Nhập mô tả cho loại sự cố Khác.'))
-    if (photos.length < 1 || photos.length > 5 || photos.some((file) => !['image/jpeg', 'image/png'].includes(file.type)
+    if ((!photos.length || !type || type === 'OTHER') && !description) return setError(new Error('Nhập mô tả tình trạng của ngựa.'))
+    if (photos.length > 5 || photos.some((file) => !['image/jpeg', 'image/png'].includes(file.type)
         || file.size < 1 || file.size > 5 * 1024 * 1024)) {
       return setError(new Error('Chọn 1–5 ảnh JPG hoặc PNG, mỗi ảnh tối đa 5 MB.'))
     }
-    const body = new FormData()
-    body.set('horseId', fields.get('horseId'))
-    body.set('incidentType', type)
-    body.set('description', description)
-    photos.forEach((photo) => body.append('photos', photo))
+    let body = { horseId: Number(fields.get('horseId')), description, ...(type && { incidentType: type }) }
+    if (photos.length) {
+      body = new FormData()
+      body.set('horseId', fields.get('horseId'))
+      body.set('incidentType', type || 'OTHER')
+      body.set('description', description)
+      photos.forEach((photo) => body.append('photos', photo))
+    }
     sending.current = true
     setPending(true)
     setError(null)
@@ -68,11 +73,11 @@ function ReportForm({ token, onClose, onSaved, onRefresh }) {
             {horse.name} · {horse.code} · Ô {horse.stallCode}
           </option>)}
         </select></label>
-        <label className="vet-field">Loại sự cố<select value={type} required onChange={(event) => setType(event.target.value)}>
-          <option value="">Chọn loại</option>{Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        <label className="vet-field">Loại sự cố<select value={type} onChange={(event) => setType(event.target.value)}>
+          <option value="">Chưa xác định</option>{Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
-        <label className="vet-field">Mô tả<textarea name="description" rows={3} required={type === 'OTHER'} maxLength={1000} /></label>
-        <label className="vet-field">Ảnh sự cố (1–5 ảnh JPG/PNG, tối đa 5 MB mỗi ảnh)<input name="photos" type="file" accept="image/jpeg,image/png" multiple required /></label>
+        <label className="vet-field">Mô tả<textarea name="description" rows={3} required={!hasPhotos || !type || type === 'OTHER'} maxLength={1000} /></label>
+        <label className="vet-field">Ảnh nếu có (tối đa 5 ảnh JPG/PNG, 5 MB mỗi ảnh)<input name="photos" type="file" accept="image/jpeg,image/png" multiple onChange={(event) => setHasPhotos(event.target.files.length > 0)} /></label>
       </fieldset>
       <MedicalError error={error} />
       {uncertain && <p role="alert">Kiểm tra danh sách sự cố trước khi gửi lại.</p>}
@@ -84,8 +89,7 @@ function ReportForm({ token, onClose, onSaved, onRefresh }) {
   </VetDialog>
 }
 
-function IncidentDetail({ user, token, id, onRefresh }) {
-  const detail = useApiQuery(getIncident, token, { id, keepPreviousData: true })
+function IncidentDetail({ user, token, id, detail, onRefresh }) {
   const incident = detail.data
   const [action, setAction] = useState('')
   const [error, setError] = useState(null)
@@ -125,11 +129,13 @@ function IncidentDetail({ user, token, id, onRefresh }) {
     <div className="vet-medical-stack">
       <QueryNotice query={detail} />
       {incident && <>
+        {(vet || user.role === 'GROOM') && String(incident.id) === new URLSearchParams(window.location.search).get('incidentId') && <OpenedNotice token={token} />}
         <p>{[incident.horseCode, incident.stallCode, incident.statusLabel].filter(Boolean).join(' · ')} {incident.urgent && <strong>· Khẩn</strong>}</p>
         <p>{incident.description}</p>
         <p>Người báo: {incident.reportedByName} · {incident.reportedAt?.replace('T', ' ').slice(0, 16)}</p>
         {incident.handledByName && <p>Tiếp nhận: {incident.handledByName} · {incident.handledAt?.replace('T', ' ').slice(0, 16)}</p>}
-        {incident.handlingNote && <p>{incident.handlingNote}</p>}
+        {vet && incident.status === 'IN_PROGRESS' && !assigned && <p className="vet-medical-muted">Ca do {incident.handledByName || 'bác sĩ khác'} phụ trách. Bạn chỉ có quyền xem.</p>}
+        {incident.handlingNote && <p className="vet-message">{incident.handlingNote}</p>}
         <div className="vet-incident-photos">
           {incident.photos?.map((photo, index) => {
             const url = apiAssetUrl(photo)
@@ -137,6 +143,7 @@ function IncidentDetail({ user, token, id, onRefresh }) {
           })}
         </div>
         <MedicalError error={error} />
+        {result?.exam && <p role="status">Đã lưu bệnh án #{result.exam.id} và đóng sự cố.</p>}
         <LockImpact result={result?.lock} />
         <div className="vet-actions">
           {vet && incident.status === 'OPEN' && <button className="vet-button vet-primary" type="button" disabled={!ready} onClick={() => process('acknowledge')}>Tiếp nhận</button>}
@@ -171,12 +178,18 @@ export default function IncidentWorkspace({ user, token }) {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(0)
   const list = useApiQuery(listIncidents, token, { page, search: status })
+  const detail = useApiQuery(getIncident, token, { id: selected, enabled: !!selected, keepPreviousData: true })
   return <div className="vet-medical-workspace">
-    <DashboardHeading title="Sự cố chuồng trại" controls={user.role === 'GROOM' &&
+    <DashboardHeading title={user.role === 'VETERINARIAN' ? 'Hộp thư sự cố' : 'Sự cố chuồng trại'} controls={user.role === 'GROOM' &&
       <button className="vet-button vet-primary" type="button" onClick={() => setCreating(true)}>Báo sự cố</button>} />
+    {['VETERINARIAN', 'GROOM'].includes(user.role) && <MedicalNotices token={token} role={user.role} />}
     <div className="vet-medical-columns" data-detail={!!selected}>
       <section className="vet-panel">
-        <header className="vet-panel-header"><h2>Danh sách sự cố</h2></header>
+        <header className="vet-panel-header">
+          <h2>Danh sách sự cố</h2>
+          <button className="vet-button" type="button" disabled={list.loading || detail.loading}
+            onClick={() => { list.reload(); detail.reload() }}>Làm mới</button>
+        </header>
         <div className="vet-medical-stack">
           <label className="vet-field">Trạng thái<select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
             <option value="">Tất cả</option><option value="OPEN">Mới báo</option><option value="IN_PROGRESS">Đang xử lý</option><option value="CLOSED">Đã đóng</option>
@@ -184,14 +197,15 @@ export default function IncidentWorkspace({ user, token }) {
           <QueryNotice query={list} empty={!list.data?.items.length && 'Chưa có sự cố phù hợp.'} />
           <ul className="vet-medical-list">{list.data?.items.map((incident) => <li key={incident.id}>
             <button className="vet-medical-row" type="button" aria-pressed={selected === String(incident.id)} onClick={() => setSelected(String(incident.id))}>
-              <span><strong>{incident.horseName} · {incident.typeLabel}</strong><small>{incident.horseCode} · {incident.statusLabel}</small></span>
+              <span><strong>{incident.horseName} · {incident.typeLabel}</strong><small>{incident.horseCode} · {incident.statusLabel}</small>
+                <small>{[incident.reportedByName, incident.reportedAt?.replace('T', ' ').slice(0, 16), incident.handledByName].filter(Boolean).join(' · ')}</small></span>
               {incident.urgent && <span className="vet-badge" data-tone="injured">Khẩn</span>}
             </button>
           </li>)}</ul>
           {list.data?.totalPages > 1 && <VetPagination page={page + 1} totalPages={list.data.totalPages} onPage={(next) => setPage(next - 1)} />}
         </div>
       </section>
-      {selected && <IncidentDetail key={selected} id={selected} user={user} token={token} onRefresh={list.reload} />}
+      {selected && <IncidentDetail key={selected} id={selected} user={user} token={token} detail={detail} onRefresh={list.reload} />}
     </div>
     {creating && <ReportForm token={token} onClose={() => setCreating(false)} onRefresh={list.reload} onSaved={(saved) => {
       setCreating(false); setStatus(''); setPage(0); setSelected(String(saved.id)); list.reload()

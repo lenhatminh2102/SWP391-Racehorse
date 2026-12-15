@@ -187,3 +187,6 @@
 .vet-account .vet-notices { max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain; }
 .vet-profile-popover { overflow-wrap: anywhere; }
 .vet-app :is(.vet-button, .vet-header-button) { min-height: 2.75rem; }
+@media (min-width: 46.01rem) {
+  .vet-app .dashboard-heading-with-photo > img { max-height: none; height: 0; min-height: 100%; }
+}

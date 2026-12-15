@@ -45,6 +45,8 @@ export default function PrescriptionFields({ stock, examFee }) {
         <label className="vet-field">Liều dùng<input name="dosage" maxLength={100} required /></label>
         <label className="vet-field">Hướng dẫn<textarea name="instructions" rows={2} maxLength={500} /></label>
         {medicine && <p>Tạm tính {vnd.format(Math.round(medicine.unitPrice * Number(row.quantity)))}</p>}
+        {medicine && Number(row.quantity) > medicine.quantity &&
+          <p className="vet-message vet-error" role="alert">Kho còn {medicine.quantity} {medicine.unit}. Hãy giảm số lượng hoặc đổi thuốc.</p>}
         <button type="button" className="vet-button" onClick={() => setRows((current) => current.filter(({ key }) => key !== row.key))}>Xóa dòng thuốc</button>
       </fieldset>
     })}

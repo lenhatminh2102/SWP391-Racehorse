@@ -2,6 +2,18 @@ import { apiRequest } from './apiClient.js'
 
 const preventiveCarePath = '/api/preventive-care'
 
+export function getCareTemplate({ token, signal }) {
+  return apiRequest(`${preventiveCarePath}/template`, { token, signal })
+}
+
+export function saveCareTemplate({ token, body }) {
+  return apiRequest(`${preventiveCarePath}/template`, { method: 'PUT', token, body })
+}
+
+export function getCareMonitoring({ token, signal }) {
+  return apiRequest(`${preventiveCarePath}/monitoring`, { token, signal })
+}
+
 function carePath(id) {
   return `${preventiveCarePath}/${encodeURIComponent(id)}`
 }

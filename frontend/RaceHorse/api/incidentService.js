@@ -17,7 +17,11 @@ export function getIncident({ id, token, signal }) {
 }
 
 export function reportIncident({ token, body }) {
-  return apiRequest(path, { token, body, method: 'POST' })
+  return apiRequest(body instanceof FormData ? path : `${path}/condition-reports`, { token, body, method: 'POST' })
+}
+
+export function listIncidentNotifications({ token, signal }) {
+  return apiRequest(`${path}/notifications?page=0&size=5`, { token, signal })
 }
 
 export function updateIncident({ id, token, action, body }) {

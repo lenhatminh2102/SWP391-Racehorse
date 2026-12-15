@@ -29,6 +29,52 @@ export function clinicalDateTime(value) {
 }
 
 export function canLiftTrainingLock(horse, lock, exam) {
-  return Boolean(horse?.healthStatus === 'ELIGIBLE' && exam?.examType === 'FOLLOW_UP' && exam.recovered
-    && (!lock || (exam.id > lock.medicalRecordId && clinicalDateTime(exam.examDate) >= clinicalDateTime(lock.placedAt))))
+  if (!horse?.trainingLocked || !lock || lock.liftedAt || horse.healthStatus !== 'ELIGIBLE'
+    || exam?.examType !== 'FOLLOW_UP' || exam.recovered !== true) return false
+  const elapsed = clinicalDateTime(exam.examDate) - clinicalDateTime(lock.placedAt)
+  // The server also compares record IDs when timestamps have the same precision.
+  return lock.medicalRecordId == null ? elapsed > 0 : elapsed >= 0 && Number(exam.id) > Number(lock.medicalRecordId)
+}
+
+export function recordLocations(entry) {
+  return entry.injuryLocations ?? (entry.injuryLocation ? [entry.injuryLocation] : [])
+}
+
+export function mayEditRecord(user, entry, now) {
+  const age = now - clinicalDateTime(entry.examDate)
+  return user?.role === 'VETERINARIAN' && entry.vetId != null && String(entry.vetId) === String(user.id)
+    && age >= 0 && age < 86400000
+}
+
+export function recordChanges(form, entry, locations) {
+  const changes = {}
+  for (const key of ['symptoms', 'diagnosis', 'treatmentPlan', 'severity', 'followUpDate']) {
+    const value = form.get(key)?.trim()
+    if (value == null || value === (entry[key] ?? '').trim()) continue
+    if (!value && (key === 'followUpDate' || key === 'severity')) continue
+    changes[key] = value
+  }
+  const before = recordLocations(entry)
+  if (before.length !== locations.length || before.some((location, index) => location !== locations[index])) {
+    changes.injuryLocations = locations
+  }
+  if (entry.severity && !locations.length) throw new Error('Phiếu có mức độ chấn thương cần ít nhất một vị trí.')
+  if (entry.examType !== 'ROUTINE' && locations.length && !changes.severity && !entry.severity) {
+    throw new Error('Hãy chọn mức độ chấn thương.')
+  }
+  return changes
+}
+
+export function examRestrictions({ recovered, injury, locations, severity, placeLock, reason, followUpDate }) {
+  const injured = injury && !recovered
+  if (injured && (!locations.length || !severity)) throw new Error('Chọn vị trí và mức độ chấn thương.')
+  const locked = !recovered && placeLock
+  if (locked && !reason?.trim()) throw new Error('Hãy nhập lý do khóa tập.')
+  return {
+    injuryLocations: injured ? locations : [],
+    ...(injured && { severity }),
+    ...(!recovered && followUpDate && { followUpDate }),
+    placeLock: locked,
+    ...(locked && { lockReason: reason.trim() }),
+  }
 }

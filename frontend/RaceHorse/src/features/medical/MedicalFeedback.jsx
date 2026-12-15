@@ -9,11 +9,11 @@ export function QueryNotice({ query, empty }) {
 
 export function MedicalError({ error }) {
   if (!error) return null
-  const messages = [...new Set(Object.values(error.fields ?? {}))].filter((message) => typeof message === 'string')
+  const messages = Object.entries(error.fields ?? {}).filter(([, message]) => typeof message === 'string')
   return <div className="vet-message vet-error" role="alert">
-    <p>{error.message}</p>
-    {messages.some((message) => message !== error.message) && <ul>
-      {Object.entries(error.fields).filter(([, message]) => typeof message === 'string').map(([field, message]) => (
+    {(error.status === 409 || !messages.some(([, text]) => text === error.message)) && <p>{error.status === 409 && '409 · '}{error.message}</p>}
+    {messages.length > 0 && <ul>
+      {messages.map(([field, message]) => (
         <li key={field}>{field} · {message}</li>
       ))}
     </ul>}

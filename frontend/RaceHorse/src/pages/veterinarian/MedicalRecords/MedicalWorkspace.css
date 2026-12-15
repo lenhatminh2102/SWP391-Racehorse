@@ -25,3 +25,21 @@
 .vet-incident-photos img { width: 7rem; aspect-ratio: 1; object-fit: cover; border-radius: .5rem; }
 .vet-medical-entry p { overflow-wrap: anywhere; }
 .vet-medical-entry > label + label { margin-top: .65rem; }
+.vet-medical-notices { border: 1px solid var(--vet-line); background: var(--vet-paper); border-radius: var(--vet-radius); padding: .85rem 1rem; }
+.vet-medical-notices summary { font-weight: 650; cursor: pointer; }
+.vet-medical-notices > :not(summary) { margin-top: .55rem; }
+.vet-medical-notices .vet-medical-slot > div { flex: 1 1 14rem; }
+.vet-routine-round { display: grid; gap: .5rem; }
+.vet-medical-impact:not(:empty) { padding: .8rem .95rem; background: var(--vet-warning-bg); color: var(--vet-warning); border-radius: var(--vet-radius); }
+.vet-dialog:has(.vet-clinical-form, .vet-injury-picker) { width: min(42rem, calc(100% - 2rem)); }
+.vet-injury-picker { margin: .35rem 0; border: 0; min-width: 0; padding: 0; }
+.vet-injury-picker legend { font-weight: 650; margin-bottom: .5rem; }
+.vet-injury-picker > div { display: grid; gap: .35rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.vet-injury-picker label { display: flex; align-items: center; gap: .35rem; padding: .38rem; border: 1px solid var(--vet-line); border-radius: .35rem; cursor: pointer; }
+.vet-injury-picker label:has(:checked) { background: var(--vet-tint); border-color: var(--vet-focus); }
+.vet-medical-form input[type=checkbox] { width: 1rem; height: 1rem; accent-color: var(--vet-brand); vertical-align: middle; }
+.vet-clinical-form .vet-medical-entry { display: grid; gap: .6rem; min-width: 0; margin: 0; background: var(--vet-subtle); }
+.vet-clinical-form .vet-medical-entry .vet-field { min-width: 0; }
+.vet-medical-stack, .vet-medical-entry, .vet-medical-row span { overflow-wrap: anywhere; }
+.vet-medical-entry > .vet-actions { margin-top: .75rem; }
+.vet-medical-row[aria-pressed=true] { border-color: var(--vet-focus); }
