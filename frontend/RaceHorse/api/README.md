@@ -8,7 +8,7 @@ Xem thêm [endpoint còn thiếu hoặc chưa tích hợp](#endpoint-còn-thiế
 
 Riêng Flow 1, xem [ghi chú endpoint còn thiếu và vị trí cần tích hợp](../docs/FLOW_1_ENDPOINT_GAPS.md).
 
-## Tích hợp với BE `6ae1659`
+## Tích hợp với BE `1a557bb`
 
 Các màn hình trong `src/features/operations` dùng `operationsService.js` và `operationFields.js`. Các đường dẫn API bên dưới có tiền tố `/api`.
 
@@ -19,10 +19,18 @@ Các màn hình trong `src/features/operations` dùng `operationsService.js` và
 | Giải đua | `races`, `races/{id}/eligibility`, `race-entries` | Quản lý tạo giải và nhập kết quả, HLV đăng ký, chủ ngựa quyết định tham gia |
 | Thành tích | `horses/{id}/race-history` | Quản lý, HLV, bác sĩ và chủ ngựa xem kết quả theo ngựa được phép truy cập |
 | Kho vật tư | `supplies`, `supply-requests`, `stock-counts` | Bác sĩ và Groom yêu cầu vật tư, quản lý duyệt, nhập kho và kiểm kê |
+| Dụng cụ dùng chung | `POST supplies/shared-usage` | Groom ghi tại khu mình phụ trách, quản lý ghi tại các khu có tồn kho |
+| Phân bổ theo tháng | `POST supplies/shared-usage/allocate?month=YYYY-MM` | Quản lý chạy cho mọi khu chưa phân bổ trong tháng, kết quả trả về `areas` và `entries` |
+| Ngựa rời trung tâm | `POST horses/{id}/departure` | Quản lý xác nhận trên hồ sơ ngựa đang hoạt động |
+| Cho thuốc | `POST care-tasks/{id}/confirm` | Groom xác nhận lượng thực tế của từng việc `MEDICATION` |
 | Chi phí | `horses/{id}/costs` | Quản lý và chủ ngựa xem theo tháng |
 | Khám định kỳ | `routine-exams/plans` | Quản lý thiết lập chu kỳ khám và ca theo khu |
 
-Màn hình Chăm sóc và dinh dưỡng chỉ có tại `/groom/daily`, `/medical/daily` và `/manager/daily`. FE không gọi API tạo việc theo lịch hoặc giao lại việc cho quản lý. BE `6ae1659` vẫn cấp hai quyền này cho quản lý ở cấp API.
+Màn hình Chăm sóc và dinh dưỡng chỉ có tại `/groom/daily`, `/medical/daily` và `/manager/daily`. FE không gọi API tạo việc theo lịch hoặc giao lại việc cho quản lý. BE `1a557bb` vẫn cấp hai quyền này cho quản lý ở cấp API.
+
+Khi khám sự cố và tái khám, mỗi dòng `medicines[]` gửi `dosesPerDay` và `doseQuantity`. Bỏ trống lượng mỗi liều để BE chia đều tổng cấp theo số ngày và số liều. Thuốc được trừ kho lúc kê đơn. FE không gọi API xuất kho khi Groom xác nhận.
+
+Với cơ sở dữ liệu MySQL tạo từ bản cũ, kiểm tra bốn cột mới của `prescriptions` và giá trị `SHARED_USE` trong ràng buộc của `supply_transactions` trước khi chạy.
 
 Khi sửa hoặc duyệt, lấy riêng `diet-plans/{id}` để có đủ các món. Phiếu kiểm kê cũng cần gọi `stock-counts/{id}` để xem từng vật tư. Xem [kịch bản kiểm thử Flow 4 và 5](../docs/FLOW_04_05_QA.md).
 
@@ -226,7 +234,7 @@ Bằng chứng: backend có entity `MedicalRecord` phục vụ khám nhập chu�
 - `GET/PUT /api/owner/profile` đã có service và UI; không ghi thiếu hồ sơ chủ ngựa. Backend cũng đã nhận `sireId`/`damId` qua request sửa ngựa; việc UI chưa cho chỉnh phả hệ là thiếu UI, chưa chứng minh cần endpoint mới.
 - `GET /api/staff` backend có query `role` và `active`, nhưng `listStaff()` mới truyền `search`, `page`, `size`. Đây là thiếu bộ lọc trong service/UI, không tính thêm endpoint.
 - README backend còn nhắc `/api/auth/verify-email` và `/api/auth/resend-code`, nhưng chưa thấy mapping tương ứng trong controller hiện tại. Chưa coi đây là endpoint đã có; cần chốt lại luồng đăng ký/xác minh với backend.
-- Xem phần tích hợp với BE `6ae1659` ở đầu tài liệu để biết các API đã nối cho Flow 4, Flow 5, kho và chi phí.
+- Xem phần tích hợp với BE `1a557bb` ở đầu tài liệu để biết các API đã nối cho Flow 4, Flow 5, kho và chi phí.
 
 ## Quy ước khi thêm hoặc sửa endpoint
 
