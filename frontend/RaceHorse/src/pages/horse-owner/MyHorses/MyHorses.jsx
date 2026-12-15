@@ -9,6 +9,7 @@ import { getEditableOwnerHorse, submitOwnerHorse, updateOwnerHorse, uploadOwnerH
 
 import FilePreview from '../../../components/ui/FilePreview.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
+import { servicePackages } from '../../../../api/packageFields.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
@@ -232,7 +233,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
     try {
       const values = { ...form, id: target.horseId }
       const body = toSaveHorseRequest(values)
-      const dossier = isAdmissionForm ? toDossierRequest(body, form.previousRaces) : null
+      const dossier = isAdmissionForm ? toDossierRequest({ ...body, servicePackage: form.servicePackage }, form.previousRaces) : null
       if (target.horseId != null) await getEditableOwnerHorse(target.horseId, token, user)
       if (dossier) {
         const saved = await saveAdmission({ id: target.admissionId, body: dossier, token })
@@ -473,6 +474,16 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
               <p id="owner-parent-help" className="owner-photo-help owner-form-field-wide">Chọn ngựa gợi ý hoặc nhập ID ngựa bố/mẹ đã có trong hệ thống. Để trống nếu chưa có thông tin.</p>
               <h3 className="owner-form-subheading owner-form-field-wide"><VetIcon name="cross" />Sức khỏe</h3>
               <label className="owner-form-field owner-form-field-wide"><span>Tiền sử sức khỏe</span><textarea value={form.medicalHistory} maxLength={1000} onChange={(event) => setForm({ ...form, medicalHistory: event.target.value })} /></label>
+              {isAdmissionForm && <>
+                <h3 className="owner-form-subheading owner-form-field-wide"><VetIcon name="calendar" />Gói dịch vụ</h3>
+                <label className="owner-form-field owner-form-field-wide"><span>Gói dịch vụ</span>
+                  <select name="servicePackage" value={form.servicePackage} disabled={isSaving}
+                    onChange={(event) => setForm({ ...form, servicePackage: event.target.value })}>
+                    {Object.entries(servicePackages).map(([code, item]) =>
+                      <option key={code} value={code}>{item.label} · {item.price.toLocaleString('vi-VN')} đ/tháng</option>)}
+                  </select></label>
+                <p className="owner-photo-help owner-form-field-wide">{servicePackages[form.servicePackage]?.summary} Phí tính theo số ngày ngựa ở trung tâm, thanh toán bằng QR PayOS mỗi tháng.</p>
+              </>}
               {isAdmissionForm && <PreviousRacesFields
                 races={form.previousRaces ?? originalHorse.previousRaces ?? []}
                 onChange={updatePreviousRaces}

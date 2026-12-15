@@ -17,6 +17,7 @@ const navigation = [
   { key: 'training', href: '/owner/training', label: 'Huấn luyện', icon: 'calendar' },
   { key: 'races', href: '/owner/races', label: 'Giải đua', icon: 'horse' },
   { key: 'finance', href: '/owner/finance', label: 'Chi phí', icon: 'calendar' },
+  { key: 'package-fees', href: '/owner/package-fees', label: 'Phí gói', icon: 'clipboard' },
   { key: 'profile', href: '/owner/profile', label: 'Hồ sơ cá nhân', icon: 'clipboard' },
 ]
 

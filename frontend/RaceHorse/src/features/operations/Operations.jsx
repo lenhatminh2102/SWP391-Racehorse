@@ -3,6 +3,7 @@ import Care, { Diets } from './Care.jsx'
 import Races from './Races.jsx'
 import Inventory from './Inventory.jsx'
 import { Costs, Routine } from './Management.jsx'
+import PackageFees from './Packages.jsx'
 import './operations.css'
 
 const screens = {
@@ -11,6 +12,7 @@ const screens = {
   races: ['Giải đua', Races],
   inventory: ['Kho vật tư', Inventory],
   finance: ['Chi phí theo ngựa', Costs],
+  'package-fees': ['Phí gói và thanh toán', PackageFees],
   routine: ['Kế hoạch khám định kỳ', Routine],
 }
 

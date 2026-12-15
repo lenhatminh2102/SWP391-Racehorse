@@ -1,3 +1,4 @@
+import { packageCode } from './packageFields.js'
 import { calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
 
 export function getOwnerRegistrationStatus(registrationStatus, admission) {
@@ -53,6 +54,7 @@ export function horseToForm(horse = {}) {
     damId: horse.damId ?? '',
     external: horse.external ?? false,
     medicalHistory: horse.declaredMedicalHistory ?? '',
+    servicePackage: packageCode(horse.servicePackage),
   }
 }
 
@@ -134,11 +136,12 @@ function toPreviousRaceRequest(race, index) {
   return { raceName, raceDate, racecourse, distanceM, finishPosition, prizeAmount }
 }
 
-export function toDossierRequest({ name, birthDate, sex, color, microchipId, registrationNo, sireId, damId, breed, declaredMedicalHistory }, previousRaces) {
+export function toDossierRequest({ name, birthDate, sex, color, microchipId, registrationNo, sireId, damId, breed, declaredMedicalHistory, servicePackage }, previousRaces) {
   if (!birthDate) throw new Error('Nhập ngày sinh để lưu hồ sơ nhập chuồng.')
   if (previousRaces?.length > previousRaceLimit) throw new Error('Chỉ được nhập tối đa 50 giải đua trước đây.')
   return {
     name, birthDate, sex, color, microchipId, registrationNo, breed, declaredMedicalHistory,
+    ...(servicePackage == null ? {} : { servicePackage: packageCode(servicePackage) }),
     sire: sireId == null ? null : { horseId: sireId },
     dam: damId == null ? null : { horseId: damId },
     ...(previousRaces == null ? {} : { previousRaces: previousRaces.map(toPreviousRaceRequest) }),

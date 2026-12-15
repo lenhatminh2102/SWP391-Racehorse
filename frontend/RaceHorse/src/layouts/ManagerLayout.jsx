@@ -24,6 +24,7 @@ const sections = [
     links: [
       { id: 'inventory', href: '/manager/inventory', label: 'Kho vật tư', icon: 'box' },
       { id: 'finance', href: '/manager/finance', label: 'Chi phí theo ngựa', icon: 'chart' },
+      { id: 'package-fees', href: '/manager/package-fees', label: 'Phí gói', icon: 'list' },
       { id: 'staff', href: '/manager/staff', label: 'Nhân sự', icon: 'users' },
       { id: 'access', href: '/manager/access', label: 'Phân quyền', icon: 'shield' },
     ],
