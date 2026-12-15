@@ -32,6 +32,7 @@ const photoHelp = 'Chọn 1–5 ảnh JPG hoặc PNG, mỗi ảnh tối đa 5 MB
 
 function ReportForm({ token, onClose, onSaved, onRefresh, horseId: initialHorse }) {
   const horses = useApiQuery(listReportableHorses, token)
+  const selected = horses.data?.find((horse) => String(horse.id) === initialHorse)
   const [type, setType] = useState('')
   const [photos, setPhotos] = useState([])
   const [photoError, setPhotoError] = useState('')
@@ -98,8 +99,10 @@ function ReportForm({ token, onClose, onSaved, onRefresh, horseId: initialHorse 
   return <VetDialog title="Báo sự cố chuồng trại" onClose={close}>
     <form onSubmit={submit} onReset={() => { setPhotos([]); setPhotoError(''); setType(''); setError(null) }}>
       <QueryNotice query={horses} empty={!horses.data?.length && 'Chưa có ngựa được giao.'} />
+      {initialHorse && horses.data && !selected &&
+        <p className="vet-message" role="status">Bạn chỉ có thể báo trực tiếp cho ngựa trong ô chuồng mình phụ trách.</p>}
       <fieldset className="vet-medical-form" disabled={pending || uncertain || !horses.data?.length}>
-        <label className="vet-field">Ngựa<select name="horseId" key={horses.data ? 'ready' : 'loading'} defaultValue={initialHorse ?? ''} required>
+        <label className="vet-field">Ngựa<select name="horseId" key={horses.data ? 'ready' : 'loading'} defaultValue={selected?.id ?? ''} required>
           <option value="">Chọn ngựa</option>{horses.data?.map((horse) => <option key={horse.id} value={horse.id}>
             {horse.name} · {horse.code} · Ô {horse.stallCode}
           </option>)}

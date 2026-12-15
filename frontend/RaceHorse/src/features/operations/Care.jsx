@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { careConfirmation, dietRequest } from '../../../api/operationFields.js'
 import { saveOperation } from '../../../api/operationsService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import { groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
 import { Action, DateRange, Field, HorseSelect, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
 import { linkedId, dateLabel, useApprovedHorses, useHorses, useResource } from './resources.js'
 import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath } from './workflowRules.js'
@@ -102,7 +103,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
           {(!groom || reportable.data?.some(h => h.id === task.horseId)) && <>
             <button onClick={() => onHistory(String(task.horseId))}>Nhật ký ngựa</button>
             {groom && task.meal && <button onClick={() => onDiet(String(task.horseId))}>Xem khẩu phần</button>}
-            {groom && <a className="op-link" href={'/groom/incidents?reportHorse=' + task.horseId}>Báo sự cố</a>}
+            {groom && <a className="op-link" href={groomIncidentReportPath(task.horseId)}>Báo sự cố</a>}
           </>}
           {task.status === 'PENDING' && groom && <Action primary label={task.taskType === 'MEDICATION' ? 'Xác nhận cho thuốc' : 'Xác nhận đã làm'} title={task.horseName + ' · ' + task.taskTypeName}
             onSaved={saved} submit={fields => saveOperation(token, 'care-tasks/' + task.id + '/confirm', 'POST', careConfirmation(task, fields))}>

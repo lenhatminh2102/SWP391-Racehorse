@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { getHorseFitness, getTrainingPlan, getTrainingSession } from '../../../api/trainingService.js'
+import { listReportableHorses } from '../../../api/incidentService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import { groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
 import { canCompleteTrainingSession, canEvaluateTrainingSession, canScheduleTrainingSession, sessionTimeRange, exerciseLabels, isWithinSessionHours, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { surfaceLabels, intensityLabels, actionLabels, dateNumber, formatDate } from './sessionFormat.js'
 import { QueryFeedback, SessionStatus } from './SessionFeedback.jsx'
@@ -39,6 +41,8 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
   const groom = role === 'GROOM'
   const noAssignment = groom && currentSession && !sameTrainingId(currentSession.groomId, userId)
   const session = noAssignment || (groom && detail.error) ? null : currentSession
+  const reportableHorses = useApiQuery(listReportableHorses, token, { enabled: groom && !readOnly && Boolean(session) })
+  const canReport = !reportableHorses.error && reportableHorses.data?.some((horse) => sameTrainingId(horse.id, session?.horseId))
   const planned = session?.status === 'PLANNED'
   const temporarilyBlocked = session?.status === 'BLOCKED'
   const inProgress = session?.status === 'IN_PROGRESS'
@@ -167,12 +171,16 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
           {planned && (responsible || groom) && session.sessionDate > today && <p className="training-session-feedback">Có thể xác nhận đã tập từ ngày tập.</p>}
           {done && responsible && !session.evaluatedAt && !canEvaluate && <p className="training-session-feedback">Đã quá hạn 48 giờ để ghi đánh giá.</p>}
           {done && role === 'VETERINARIAN' && !readOnly && !canRecordVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi Vừa hoặc Nặng.</p>}
+          {groom && !readOnly && <QueryFeedback query={reportableHorses} loadingText="Đang kiểm tra quyền báo bác sĩ…" />}
+          {groom && reportableHorses.data && !reportableHorses.error && !canReport &&
+            <p className="training-session-feedback">Chỉ Groom phụ trách ô chuồng của ngựa mới gửi được báo cáo cho bác sĩ.</p>}
           {action && actions.includes(action) ? (
             <SessionActionForm role={role} key={action} action={action} session={session} plan={plan.data} token={token} onClose={() => setAction('')} onSaved={handleSaved} />
-          ) : (actions.length > 0 || onHorse) && (
+          ) : (actions.length > 0 || onHorse || canReport) && (
             <div className="training-session-actions training-session-footer">
               {actions.map((item) => <button type="button" className="training-button" key={item} onClick={() => setAction(item)}>{item === 'cancel' && inProgress ? 'Dừng và hủy buổi' : actionLabels[item]}</button>)}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(session.horseId)}>Xem thể trạng</button>}
+              {canReport && <a className="training-button" href={groomIncidentReportPath(session.horseId)}>Báo bác sĩ</a>}
             </div>
           )}
         </>
