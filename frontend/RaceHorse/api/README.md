@@ -8,6 +8,34 @@ Xem thêm [endpoint còn thiếu hoặc chưa tích hợp](#endpoint-còn-thiế
 
 Riêng Flow 1, xem [ghi chú endpoint còn thiếu và vị trí cần tích hợp](../docs/FLOW_1_ENDPOINT_GAPS.md).
 
+## Tích hợp với BE `1a557bb`
+
+Các màn hình trong `src/features/operations` dùng `operationsService.js` và `operationFields.js`. Các đường dẫn API bên dưới có tiền tố `/api`.
+
+| Màn hình | API | Quyền thao tác |
+| --- | --- | --- |
+| Chăm sóc hằng ngày | `care-tasks`, `horses/{id}/care-log` | Bác sĩ thêm việc phụ, Groom xác nhận và báo bất thường. Quản lý chỉ xem, lọc và tra cứu |
+| Khẩu phần | `diet-plans`, `horses/{id}/diet-plans`, `horses/{id}/diet` | HLV đề xuất và sửa tại `/training/diet-plans`, bác sĩ duyệt hoặc trả lại, Groom xem khẩu phần đang áp dụng |
+| Giải đua | `races`, `races/{id}/eligibility`, `race-entries` | Quản lý tạo giải và nhập kết quả, HLV đăng ký, chủ ngựa quyết định tham gia |
+| Thành tích | `horses/{id}/race-history` | Quản lý, HLV, bác sĩ và chủ ngựa xem kết quả theo ngựa được phép truy cập |
+| Kho vật tư | `supplies`, `supply-requests`, `stock-counts` | Bác sĩ và Groom yêu cầu vật tư, quản lý duyệt, nhập kho và kiểm kê |
+| Dụng cụ dùng chung | `POST supplies/shared-usage` | Groom ghi tại khu mình phụ trách, quản lý ghi tại các khu có tồn kho |
+| Phân bổ theo tháng | `POST supplies/shared-usage/allocate?month=YYYY-MM` | Quản lý chạy cho mọi khu chưa phân bổ trong tháng, kết quả trả về `areas` và `entries` |
+| Ngựa rời trung tâm | `POST horses/{id}/departure` | Quản lý xác nhận trên hồ sơ ngựa đang hoạt động |
+| Cho thuốc | `POST care-tasks/{id}/confirm` | Groom xác nhận lượng thực tế của từng việc `MEDICATION` |
+| Chi phí | `horses/{id}/costs` | Quản lý và chủ ngựa xem theo tháng |
+| Khám định kỳ | `routine-exams/plans` | Quản lý thiết lập chu kỳ khám và ca theo khu |
+
+Màn hình Chăm sóc và dinh dưỡng chỉ có tại `/groom/daily`, `/medical/daily` và `/manager/daily`. FE không gọi API tạo việc theo lịch hoặc giao lại việc cho quản lý. BE `1a557bb` vẫn cấp hai quyền này cho quản lý ở cấp API.
+
+Khi khám sự cố và tái khám, mỗi dòng `medicines[]` gửi `dosesPerDay` và `doseQuantity`. Bỏ trống lượng mỗi liều để BE chia đều tổng cấp theo số ngày và số liều. Thuốc được trừ kho lúc kê đơn. FE không gọi API xuất kho khi Groom xác nhận.
+
+Với cơ sở dữ liệu MySQL tạo từ bản cũ, kiểm tra bốn cột mới của `prescriptions` và giá trị `SHARED_USE` trong ràng buộc của `supply_transactions` trước khi chạy.
+
+Khi sửa hoặc duyệt, lấy riêng `diet-plans/{id}` để có đủ các món. Phiếu kiểm kê cũng cần gọi `stock-counts/{id}` để xem từng vật tư. Xem [kịch bản kiểm thử Flow 4 và 5](../docs/FLOW_04_05_QA.md).
+
+BE chưa có controller để tra cứu Audit Log hoặc báo cáo doanh thu. API danh sách công việc cung cấp gợi ý người chăm theo ngày, không xác nhận được nhân viên đang phụ trách ô chuồng khi phân công buổi tập.
+
 ## Tìm nhanh theo công việc
 
 | Cần sửa/thêm gì? | File cần mở |
@@ -88,7 +116,6 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 | GET | `/api/horses/{id}` | `getHorse` |
 | GET | `/api/horses/{id}/medical-history` | `getHorseMedicalHistory` |
 | GET | `/api/horses/{id}/race-history` | `getHorseRaceHistory` |
-| POST / PUT | `/api/horses[/{id}]` | `saveManagedHorse` |
 | PUT | `/api/horses/{id}/responsible-staff` | `assignHorseStaff` |
 | DELETE | `/api/horses/{id}` | `deleteHorse`: chủ ngựa xác nhận xóa hồ sơ nháp/bị từ chối, BE kiểm tra điều kiện vòng đời và phả hệ |
 | DELETE | `/api/horses/{id}/photo` | `deleteHorsePhoto` |
@@ -161,9 +188,13 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 | Giáo án | `GET/POST /api/training-plans`, `GET /api/training-plans/{id}`, `PUT /api/training-plans/{id}/close`, `GET /api/training-templates`, `GET /api/training-plans/uncovered-horses` | Trainer lập và đóng giáo án của ngựa phụ trách. Owner xem theo ngựa sở hữu. |
 | Lịch tập | `GET /api/training-sessions`, `GET/PUT /api/training-sessions/{id}`, `POST /api/training-plans/{planId}/sessions`, `POST /api/training-sessions/{id}/{start,cancel,complete,evaluate}` | HLV phụ trách bắt đầu buổi vào ngày tập, xác nhận hoàn thành và đánh giá. Lịch hiển thị cả buổi đang thực hiện và buổi tạm chặn. |
 | Sinh hiệu và cảnh báo | `GET /api/training-sessions/pending-vitals`, `POST /api/training-sessions/{sessionId}/vital-signs`, `GET /api/threshold-alerts`, `PUT /api/threshold-alerts/{id}/handle` | Thú y nhập sinh hiệu trong khu y tế. HLV phụ trách và thú y xử lý cảnh báo theo quyền. |
-| Groom | `PUT /api/training-sessions/{id}/groom` | Endpoint có trong Swagger. Phạm vi Flow 2 đã chốt loại thao tác Groom khỏi giao diện. |
+| Groom | `GET /api/training-sessions/grooms`, `PUT /api/training-sessions/{id}/groom` | HLV phụ trách có thể đổi Groom trong ngày khi buổi vẫn ở trạng thái PLANNED. |
 
-Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. API tạo buổi tập hiện chỉ cho `HEAD_TRAINER` phụ trách ngựa gọi. Endpoint đánh giá lưu điểm, nhận xét và video. Backend còn cần phát sinh thông báo cho Owner sau khi lưu đánh giá.
+Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. Manager và HLV phụ trách có thể tạo hoặc sửa buổi tập. Gửi `shift` (MORNING hoặc AFTERNOON) thay cho giờ tự do. Chỉ xếp buổi từ ngày mai theo giờ Việt Nam, nghỉ Chủ nhật. BE quyết định HLV giữ ca và số ngựa tối đa mỗi ca. Khóa sửa và hủy từ ngày tập, ngoại trừ hủy vì ngựa bị khóa tập, chấn thương hoặc cách ly.
+
+Chủ ngựa xem lịch mới nhất qua `GET /api/owner/horses/{horseId}/training-sessions?page=0&size=20`. Chỉ hiện kết quả sau khi HLV đánh giá. Thông báo cho chủ ngựa dùng `/owner/training-sessions/{id}`, thông báo bác sĩ dùng `/vet/training-sessions/{id}`.
+
+Phiên đăng nhập lưu token và thời điểm hết hạn trong localStorage. FE dùng expiresAt do BE cấp (mặc định 24 giờ), không gia hạn khi thao tác.
 
 ### Flow 3 — Sự cố, khám và khóa huấn luyện
 
@@ -207,7 +238,7 @@ Bằng chứng: backend có entity `MedicalRecord` phục vụ khám nhập chu�
 - `GET/PUT /api/owner/profile` đã có service và UI; không ghi thiếu hồ sơ chủ ngựa. Backend cũng đã nhận `sireId`/`damId` qua request sửa ngựa; việc UI chưa cho chỉnh phả hệ là thiếu UI, chưa chứng minh cần endpoint mới.
 - `GET /api/staff` backend có query `role` và `active`, nhưng `listStaff()` mới truyền `search`, `page`, `size`. Đây là thiếu bộ lọc trong service/UI, không tính thêm endpoint.
 - README backend còn nhắc `/api/auth/verify-email` và `/api/auth/resend-code`, nhưng chưa thấy mapping tương ứng trong controller hiện tại. Chưa coi đây là endpoint đã có; cần chốt lại luồng đăng ký/xác minh với backend.
-- Chăm sóc chuồng/dinh dưỡng (Flow 4), thi đấu/thành tích (Flow 5), kho, tài chính và audit là phần tùy chọn/mở rộng theo README gốc. Chưa thấy API controller tương ứng trong backend này; không gộp chúng vào các bước bắt buộc cần hoàn thành trước của Flow 1–3.
+- Xem phần tích hợp với BE `1a557bb` ở đầu tài liệu để biết các API đã nối cho Flow 4, Flow 5, kho và chi phí.
 
 ## Quy ước khi thêm hoặc sửa endpoint
 

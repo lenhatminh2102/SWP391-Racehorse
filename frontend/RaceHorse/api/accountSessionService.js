@@ -16,7 +16,7 @@ export async function changePassword({ currentPassword, newPassword, confirmPass
     throw new Error('Hệ thống trả về phiên đăng nhập không hợp lệ.')
   }
   const user = { ...response.user, mustChangePassword: response.mustChangePassword ?? response.user.mustChangePassword }
-  saveSession({ token, expiresAt, user })
+  saveSession({ token, expiresAt })
   return user
 }
 

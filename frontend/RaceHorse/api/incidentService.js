@@ -24,6 +24,10 @@ export function listIncidentNotifications({ token, signal }) {
   return apiRequest(`${path}/notifications?page=0&size=5`, { token, signal })
 }
 
+export function reportHorseCondition({ token, body }) {
+  return apiRequest(`${path}/condition-reports`, { token, body, method: 'POST' })
+}
+
 export function updateIncident({ id, token, action, body }) {
   return apiRequest(`${path}/${encodeURIComponent(id)}/${action}`, { token, body, method: 'POST' })
 }

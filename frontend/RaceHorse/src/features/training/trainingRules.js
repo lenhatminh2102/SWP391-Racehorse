@@ -1,4 +1,5 @@
-import { groomTrainingPath } from '../../routes/workspaceRoutes.js'
+import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import { groomTrainingPath, ownerTrainingSessionId, readMedicalId } from '../../routes/workspaceRoutes.js'
 
 export const MIN_TRAINING_PLAN_DAYS = 7
 
@@ -23,45 +24,86 @@ export function formatTime(value) {
   return hour == null ? '' : [hour, minute ?? 0].map((part) => String(part).padStart(2, '0')).join(':')
 }
 
-export function buildTrainingSessionRequest(form, session) {
-  const volume = form.get('volume').trim()
+export const shiftLabels = {
+  MORNING: 'Ca sáng · 08:00 – 12:00',
+  AFTERNOON: 'Ca chiều · 13:00 – 17:00',
+}
+
+export function sessionShift(session) {
+  if (session?.shift) return session.shift
+  const start = formatTime(session?.startTime)
+  return start ? (start < '13:00' ? 'MORNING' : 'AFTERNOON') : ''
+}
+
+export function firstTrainingDate(plan, today) {
+  const date = new Date(today + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() + 1)
+  if (plan?.startDate > date.toISOString().slice(0, 10)) date.setTime(Date.parse(plan.startDate))
+  if (date.getUTCDay() === 0) date.setUTCDate(date.getUTCDate() + 1)
+  return date.toISOString().slice(0, 10)
+}
+
+export function sessionTimeRange(session) {
+  if (shiftLabels[session.shift]) return shiftLabels[session.shift]
+  const start = formatTime(session.startTime)
+  const end = formatTime(session.endTime)
+  return start && end ? start + ' – ' + end : start
+}
+
+export function buildTrainingSessionRequest(form, session, today = getOwnerToday()) {
+  const sessionDate = form.get('sessionDate')
+  const shift = form.get('shift')
+  if (!sessionDate || sessionDate <= today) throw new Error('Chỉ được đặt lịch từ ngày mai.')
+  if (new Date(sessionDate).getUTCDay() === 0) throw new Error('CLB nghỉ Chủ nhật. Vui lòng chọn ngày khác.')
+  if (!Object.hasOwn(shiftLabels, shift)) throw new Error('Vui lòng chọn ca tập.')
+  const load = form.get('volume').trim()
+  const exercise = form.get('exercise') ?? readSessionVolume(session?.volume).exercise
+  const volume = exercise ? ('[' + exercise + '] ' + load).trim() : load
+  if (volume.length > 100) throw new Error('Vui lòng rút ngắn mô tả khối lượng.')
+  // Manager edits and failed roster requests omit the selector. Keep the existing assignment.
+  const selection = form.get('groomId')
+  const groomId = selection == null ? session?.groomId ?? null
+    : selection === '' || selection === 'none' ? null : Number(selection)
+  if (groomId != null && (!Number.isSafeInteger(groomId) || groomId < 1)) {
+    throw new Error('Vui lòng chọn nhân viên chăm ngựa hợp lệ.')
+  }
   return {
-    sessionDate: form.get('sessionDate'),
-    startTime: form.get('startTime') || null,
+    sessionDate,
+    shift,
     distanceM: Number(form.get('distanceM')),
-    volume: session?.volume && readSessionVolume(session.volume).load === volume ? session.volume : volume || null,
+    volume: volume || null,
     surface: form.get('surface'),
     intensity: form.get('intensity'),
-    groomId: session?.groomId ?? null,
+    groomId,
+  }
+}
+
+export function checkSchedule(board, candidate) {
+  const shift = sessionShift(candidate)
+  if (!shift) return
+  for (const row of board) {
+    if (sameTrainingId(row.id, candidate.id) || ['CANCELED', 'MISSED'].includes(row.status)) continue
+    if (row.sessionDate && candidate.sessionDate && row.sessionDate !== candidate.sessionDate) continue
+    if (sessionShift(row) !== shift) continue
+    if (sameTrainingId(row.horseId, candidate.horseId)) throw new Error('Ngựa đã có buổi tập trong ca này.')
+    if (sameTrainingId(row.groomId, candidate.groomId)) throw new Error('Nhân viên chăm ngựa đã được phân công trong ca này.')
   }
 }
 
 export function readSessionVolume(volume) {
-  const match = /^\[(ENDURANCE|SPEED|TRIAL) (\d{2}:\d{2})\](?: (.*))?$/s.exec(volume || '')
+  const match = /^\[(ENDURANCE|SPEED|TRIAL)(?: \d{2}:\d{2})?\](?: (.*))?$/s.exec(volume || '')
   return match
-    ? { exercise: match[1], endTime: match[2], load: match[3] || '' }
-    : { exercise: '', endTime: '', load: volume || '' }
+    ? { exercise: match[1], load: match[2] || '' }
+    : { exercise: '', load: volume || '' }
 }
 
 export function sameTrainingId(first, second) {
   return first != null && second != null && String(first) === String(second)
 }
 
-export function checkSchedule(sessions, { id, horseId, startTime, endTime }) {
-  if (!startTime || (endTime && endTime <= startTime)) {
-    throw new Error('Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.')
-  }
-  for (const session of sessions) {
-    if (sameTrainingId(id, session.id) || !['PLANNED', 'IN_PROGRESS', 'DONE'].includes(session.status)) continue
-    const otherStart = formatTime(session.startTime)
-    if (!otherStart) continue
-    const otherEnd = readSessionVolume(session.volume).endTime
-    const overlaps = startTime === otherStart
-      || ((endTime ? otherStart < endTime : otherStart < startTime)
-        && (otherEnd ? startTime < otherEnd : startTime < otherStart))
-    if (!overlaps) continue
-    if (sameTrainingId(horseId, session.horseId)) throw new Error('Ngựa đã có buổi tập trùng giờ.')
-  }
+export function canScheduleTrainingSession(plan, role, userId, today) {
+  if (plan?.status !== 'ACTIVE' || !plan.endDate || plan.endDate < firstTrainingDate(plan, today)) return false
+  return role === 'CLUB_MANAGER' || (role === 'HEAD_TRAINER' && sameTrainingId(plan.trainerId, userId))
 }
 
 export function trainingRestriction(health, intensity) {
@@ -96,6 +138,9 @@ export function canCompleteTrainingSession(session, role, userId, trainerId, tod
 }
 
 export function trainingNotificationPath(path, role) {
+  const vetSession = readMedicalId(/^\/vet\/training-sessions\/(\d+)$/.exec(path)?.[1])
+  if (role === 'VETERINARIAN' && vetSession) return '/medical/training?sessionId=' + vetSession
+  if (role === 'HORSE_OWNER' && ownerTrainingSessionId(path)) return path
   const assignedHorse = /^\/(?:training\/)?horses\/([1-9]\d*)$/.exec(path)?.[1]
   if (role === 'HEAD_TRAINER' && assignedHorse) return '/training?view=fitness&horse=' + assignedHorse
   if (role === 'HORSE_OWNER' && /^\/owner\/training\?view=fitness&horse=[1-9]\d*$/.test(path)) return path
@@ -113,4 +158,19 @@ export function trainingNotificationPath(path, role) {
     if (role === 'GROOM') return groomTrainingPath
   }
   return null
+}
+
+export function videoError(files, limits) {
+  if (files.length > 10) return 'Chỉ đính kèm tối đa 10 video.'
+  for (const file of files) {
+    if (!file.size) return `Tệp ${file.name} trống.`
+    if (!/\.(mp4|webm|mov)$/i.test(file.name) || (file.type && !file.type.startsWith('video/'))) {
+      return `${file.name} không phải video MP4, WebM hoặc MOV.`
+    }
+    if (limits?.maxFileBytes > 0 && file.size > limits.maxFileBytes) return `${file.name} vượt giới hạn dung lượng mỗi tệp.`
+  }
+  if (limits?.maxRequestBytes > 0 && files.reduce((sum, f) => sum + f.size, 0) >= limits.maxRequestBytes) {
+    return 'Tổng dung lượng video quá lớn. Vui lòng gỡ bớt tệp.'
+  }
+  return ''
 }

@@ -24,12 +24,13 @@ test('edit access requires a matching owner and a status the API allows editing'
   }
 })
 
-test('submission requires a registration paper from the current dossier or the horse profile', () => {
+test('submission requires a document on the current dossier or horse, never a previous admission', () => {
   const oldPaper = { docType: 'REGISTRATION_PAPER', source: 'ADMISSION', admissionId: 8 }
   const optional = ['OWNERSHIP_PROOF', 'VACCINATION_BOOK', 'OTHER'].map((docType) => ({ docType, source: 'HORSE' }))
 
   assert.equal(hasRegistrationDocument([], 9), false)
-  assert.equal(hasRegistrationDocument([...optional, oldPaper], 9), false)
+  assert.equal(hasRegistrationDocument([...optional, oldPaper], 9), true)
+  assert.equal(hasRegistrationDocument([oldPaper], 9), false)
   assert.equal(hasRegistrationDocument([oldPaper], undefined), false)
   assert.equal(hasRegistrationDocument([oldPaper], 8), true)
   assert.equal(hasRegistrationDocument([{ docType: 'REGISTRATION_PAPER', source: 'HORSE' }], 9), true)

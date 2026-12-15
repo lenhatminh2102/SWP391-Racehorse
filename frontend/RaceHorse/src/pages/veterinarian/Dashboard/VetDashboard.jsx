@@ -4,7 +4,8 @@ import { horseHealthStatuses } from '../../../../api/horseService.js'
 import MedicalNotices from '../../../features/medical/MedicalNotices.jsx'
 import '../MedicalRecords/MedicalWorkspace.css'
 import { getTrainingDashboard } from '../../../../api/trainingService.js'
-import stablePortrait from '../../../assets/images/horsemaster-portrait.webp'
+import stablePortrait from '../../../assets/images/pexels-1996337.jpg'
+import { HorsePhoto } from '../../../features/medical/MedicalFeedback.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { DashboardHeading, DashboardMetrics } from '../../../layouts/DashboardShell.jsx'
@@ -35,11 +36,11 @@ export default function VetDashboard({ token }) {
 
   return (
     <div className="dashboard-overview">
-      <DashboardHeading title="Tổng quan thú y" description="Tiếp nhận sự cố, theo dõi điều trị và kiểm tra các ca khám trong tuần." image={stablePortrait} featured
+      <DashboardHeading title="Tổng quan thú y" description="Kiểm tra lịch khám nhập chuồng và các cảnh báo sau buổi tập." image={stablePortrait} featured
         controls={<div className="dashboard-date"><VetIcon name="calendar" /><div><span>Hôm nay</span><time dateTime={today}>{formatExamDay(today)}</time></div></div>}>
-        <a className="vet-button vet-primary" href={medicalPaths.incidents}><VetIcon name="bell" />Hộp thư sự cố</a>
-        <a className="vet-button" href={`${medicalPaths.health}?view=routine`}><VetIcon name="calendar" />Lịch khám định kỳ</a>
-        <a className="vet-button" href={`${medicalPaths.training}?view=pending`}>Xem sinh hiệu</a>
+        <a className="vet-button vet-primary" href={medicalPaths.admissions}><VetIcon name="clipboard" />Mở hàng chờ khám</a>
+        <a className="vet-button" href={medicalPaths.health}><VetIcon name="cross" />Khám và điều trị</a>
+        <a className="vet-button" href={medicalPaths.incidents}><VetIcon name="bell" />Sự cố chuồng trại</a>
       </DashboardHeading>
       <DashboardMetrics label="Tổng hợp công việc thú y" items={[
         { title: 'Chờ khám nhập chuồng', value: queue.data?.totalItems, icon: 'clipboard' },
@@ -72,6 +73,7 @@ export default function VetDashboard({ token }) {
             const status = getExamStatus(entry)
             return <li key={entry.id}>
               <a className="dashboard-row" href={`/vet/admission-exams/${entry.id}`}>
+                <HorsePhoto horse={entry.horse} />
                 <span className="dashboard-row-body">
                   <strong>{entry.horse?.name || `Hồ sơ #${entry.id}`}</strong>
                   <small>{[entry.horse?.code, formatExamDay(entry.arrivalDate)].filter(Boolean).join(' · ')}</small>
@@ -90,14 +92,20 @@ export default function VetDashboard({ token }) {
           <PanelNotice query={training} loading="Đang tải cảnh báo…" empty={!alerts.length && 'Chưa có cảnh báo cần xử lý.'} />
           {alerts.length > 0 && <ul className="dashboard-panel-list">{alerts.slice(0, 4).map((alert) => (
             <li key={alert.id}>
-              <div className="dashboard-row">
+              <a className="dashboard-row" href={`${medicalPaths.training}?view=alerts`}>
+                <span className="vet-row-symbol" data-urgent="true"><VetIcon name="bell" /></span>
                 <span className="dashboard-row-body"><strong>{alert.horseName}</strong><small>{alert.metricName || (alert.metric === 'HEART_RATE' ? 'Nhịp tim' : 'Nhiệt độ')}</small></span>
                 <span className="vet-badge" data-tone="watch">{alert.value} {alert.unit}</span>
-              </div>
+              </a>
             </li>
           ))}</ul>}
         </section>
       </div>
+      <nav className="vet-quick-links" aria-label="Việc thường ngày">
+        <a href={`${medicalPaths.training}?view=pending`}><VetIcon name="clipboard" />Xem sinh hiệu <VetIcon name="chevronRight" /></a>
+        <a href={medicalPaths.care}><VetIcon name="vaccine" />Chăm sóc dự phòng <VetIcon name="chevronRight" /></a>
+        <a href={medicalPaths.locks}><VetIcon name="lock" />Khóa huấn luyện <VetIcon name="chevronRight" /></a>
+      </nav>
     </div>
   )
 }

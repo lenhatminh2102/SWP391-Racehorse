@@ -9,7 +9,7 @@ import {
   listTrainingPlans,
   listTrainingTemplates,
 } from '../../../api/trainingService.js'
-import { exerciseLabels, formatTime, getEarliestTrainingPlanEndDate, MIN_TRAINING_PLAN_DAYS, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { canScheduleTrainingSession, exerciseLabels, sessionTimeRange, getEarliestTrainingPlanEndDate, MIN_TRAINING_PLAN_DAYS, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import './TrainingPlans.css'
@@ -170,12 +170,12 @@ function PlanSessions({ title, sessions, empty, onSession }) {
       {sessions.length === 0 ? <p className="training-plans-empty">{empty}</p> : (
         <ul className="training-plans-rows">
           {sessions.map((session) => {
-            const { exercise, endTime } = readSessionVolume(session.volume)
-            const startTime = formatTime(session.startTime)
+            const { exercise } = readSessionVolume(session.volume)
+            const time = sessionTimeRange(session)
             return (
               <li key={session.id}>
                 <div>
-                  <strong>{dateLabel(session.sessionDate)}{startTime && <time> · {startTime}{endTime && `–${endTime}`}</time>}</strong>
+                  <strong>{dateLabel(session.sessionDate)}{time && <time> · {time}</time>}</strong>
                   <small>{[exerciseLabels[exercise], session.distanceM != null && `${session.distanceM} m`, session.surfaceName, session.intensityName].filter(Boolean).join(' · ')}</small>
                 </div>
                 <span className="training-plans-status" data-active={session.status === 'DONE'}>{session.statusName || sessionStatuses[session.status] || session.status}</span>
@@ -197,9 +197,9 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const detail = useApiQuery(getTrainingPlan, token, { id })
   const plan = detail.data
   const responsible = role === 'HEAD_TRAINER' && sameTrainingId(plan?.trainerId, userId)
-  const canClose = responsible && plan?.status === 'ACTIVE'
+  const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
   const today = getOwnerToday()
-  const showScheduleAction = canClose && plan.endDate >= today && Boolean(onAddSession)
+  const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today)
   const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: showScheduleAction })
   const restriction = fitness.data ? trainingRestriction(fitness.data, 'LIGHT') : ''
 
@@ -328,7 +328,7 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
       ) : (
         <section className="training-panel training-plans-surface" aria-labelledby="training-plans-title">
           <header className="training-plans-heading">
-            <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Giáo án huấn luyện'}</h2>{!owner && <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}</div>
+            <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Danh sách giáo án'}</h2>{!owner && <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}</div>
             {trainer && <button type="button" className="training-button training-button-primary" onClick={() => setCreating(true)}>Tạo giáo án</button>}
           </header>
           <div className="training-plans-filters">

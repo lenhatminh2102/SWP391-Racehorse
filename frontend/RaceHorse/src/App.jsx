@@ -13,18 +13,19 @@ import OwnerProfile from './pages/horse-owner/Profile/OwnerProfile.jsx'
 import StaffProfile from './pages/account/StaffProfile.jsx'
 import AdmissionNotifications from './components/common/AdmissionNotifications.jsx'
 import MedicalReadWorkspace from './features/medical/MedicalReadViews.jsx'
-import RaceEntryView from './features/medical/RaceEntryView.jsx'
+import { operationRole } from './routes/workspaceRoutes.js'
 import DashboardShell from './layouts/DashboardShell.jsx'
 import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
 import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
-import ManagerTraining from './pages/club-manager/ManagerTraining.jsx'
+import TrainingSchedule from './features/training/TrainingSchedule.jsx'
 import TrainingWorkspace from './features/training/TrainingWorkspace.jsx'
 import GroomTraining from './features/training/GroomTraining.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
-import { getAdmissionRoute, getLoginDestination, getMedicalPage, getMedicalSupportRole, getRaceEntryId, getStaffProfileRole, getTrainingRole, groomTrainingPath, medicalPaths, ownerClubHorsesPath, readMedicalId } from './routes/workspaceRoutes.js'
+import { getAdmissionRoute, getLoginDestination, getMedicalPage, getMedicalSupportRole, getRaceEntryId, getStaffProfileRole, getTrainingRole, ownerTrainingSessionId, groomTrainingPath, medicalPaths, ownerClubHorsesPath, readMedicalId } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
 
+const Operations = lazy(() => import('./features/operations/Operations.jsx'))
 const IncidentWorkspace = lazy(() => import('./features/medical/IncidentWorkspace.jsx'))
 
 const ownerPages = {
@@ -42,13 +43,13 @@ const managerPages = {
   '/manager/stalls': 'stalls',
   '/manager/staff': 'staff',
   '/manager/vet-shifts': 'vet-shifts',
-  '/manager/inventory': 'inventory',
-  '/manager/finance': 'finance',
   '/manager/audit': 'audit',
   '/manager/access': 'access',
 }
 
 const groomNavigation = [
+  { key: 'daily', label: 'Chăm sóc và dinh dưỡng', href: '/groom/daily', icon: 'clipboard' },
+  { key: 'inventory', label: 'Vật tư', href: '/groom/inventory', icon: 'farrier' },
   { key: 'training', label: 'Lịch tập được giao', href: groomTrainingPath, icon: 'calendar' },
   { key: 'incidents', label: 'Sự cố chuồng trại', href: '/groom/incidents', icon: 'bell' },
   { key: 'profile', label: 'Hồ sơ cá nhân', href: '/groom/profile', icon: 'clipboard' },
@@ -93,7 +94,8 @@ function AdmissionHorseRoute({ id, user, session }) {
   }
   const content = horseId != null
     ? <ManagerWorkspace page="horses" user={user} session={session} initialHorseId={horseId} initialAdmissionId={id} />
-    : <section aria-label="Hồ sơ nhập chuồng">
+    : <section className="dashboard-panel dashboard-panel-note" aria-label="Hồ sơ nhập chuồng">
+        <h1>Hồ sơ nhập chuồng</h1>
         {query.loading ? <p role="status">Đang tải hồ sơ nhập chuồng…</p>
           : <><p role="alert">{query.error?.message || 'Không tìm thấy hồ sơ nhập chuồng.'}</p>
               {query.error && ![403, 404].includes(query.error.status) && <button type="button" onClick={query.reload}>Thử lại</button>}
@@ -121,16 +123,18 @@ export default function App() {
     window.addEventListener('storage', syncAuthState)
     window.addEventListener('pageshow', syncAuthState)
     window.addEventListener(SESSION_INVALIDATED_EVENT, syncAuthState)
-    const intervalId = window.setInterval(syncAuthState, 1000)
+    window.addEventListener('focus', syncAuthState)
+    const expiryTimer = session?.expiresAt && window.setTimeout(syncAuthState, Math.max(0, session.expiresAt - Date.now()))
 
     return () => {
       window.removeEventListener('popstate', syncAuthState)
       window.removeEventListener('storage', syncAuthState)
       window.removeEventListener('pageshow', syncAuthState)
       window.removeEventListener(SESSION_INVALIDATED_EVENT, syncAuthState)
-      window.clearInterval(intervalId)
+      window.removeEventListener('focus', syncAuthState)
+      window.clearTimeout(expiryTimer)
     }
-  }, [])
+  }, [session?.expiresAt])
 
   useEffect(() => {
     if (!token) return
@@ -202,17 +206,23 @@ export default function App() {
 
   const medicalRole = getMedicalSupportRole(path)
   const raceEntryId = getRaceEntryId(path)
-  if (medicalRole || raceEntryId) {
+  if (path === '/training/daily' || path === '/owner/daily') {
+    return <Redirect to={getLoginDestination(user?.role) || '/login'} />
+  }
+  const operation = operationRole(path)
+  if (medicalRole || raceEntryId || operation) {
     if (!user) return <Redirect to={`/login?${new URLSearchParams({ next: path + window.location.search })}`} />
-    const allowed = medicalRole ? user.role === medicalRole : ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(user.role)
+    const allowed = operation ? user.role === operation : medicalRole ? user.role === medicalRole : ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(user.role)
     if (!allowed) return <Redirect to={getLoginDestination(user.role) || '/'} />
-    const page = path.endsWith('/incidents') ? 'incidents' : 'health'
-    const content = raceEntryId ? <RaceEntryView token={token} entryId={raceEntryId} />
+    const page = raceEntryId ? 'races' : path.split('/').at(-1)
+    const content = operation || raceEntryId
+      ? <Suspense fallback={<p role="status">Đang tải…</p>}><Operations key={path} page={page} user={user} token={token} entryId={raceEntryId} /></Suspense>
       : page === 'incidents' ? <Suspense fallback={<p role="status">Đang mở sự cố…</p>}><IncidentWorkspace user={user} token={token} /></Suspense>
         : <MedicalReadWorkspace token={token} role={user.role} />
+    if (user.role === 'VETERINARIAN') return <VetLayout user={user} session={session} page={page}>{content}</VetLayout>
     if (user.role === 'GROOM') return <GroomWorkspace user={user} token={token} page={page}>{content}</GroomWorkspace>
     if (user.role === 'CLUB_MANAGER') return <ManagerLayout user={user} token={token} page={page}>{content}</ManagerLayout>
-    if (user.role === 'HORSE_OWNER') return <OwnerLayout user={user} page="health">{content}</OwnerLayout>
+    if (user.role === 'HORSE_OWNER') return <OwnerLayout user={user} page={page}>{content}</OwnerLayout>
     return <TrainingWorkspace user={user} token={token} medicalPage={page}>{content}</TrainingWorkspace>
   }
 
@@ -224,8 +234,15 @@ export default function App() {
     }
     if (user.role !== trainingRole) return <Redirect to={getLoginDestination(user.role) || '/'} />
     if (trainingRole === 'GROOM') return <GroomWorkspace user={user} token={token} page="training"><GroomTraining token={token} userId={user.id} /></GroomWorkspace>
-    if (trainingRole === 'CLUB_MANAGER') return <ManagerLayout user={user} token={token} page="training"><ManagerTraining token={token} /></ManagerLayout>
-    const training = <TrainingWorkspace user={user} token={token} />
+    const sessionId = ownerTrainingSessionId(path)
+    const training = sessionId ? (
+      <div className="training-workspace owner-training">
+        <h1>Chi tiết buổi tập</h1>
+        <TrainingSchedule token={token} role={user.role} sessionId={sessionId} readOnly
+          onBack={() => window.location.assign('/owner/training')} />
+      </div>
+    ) : <TrainingWorkspace user={user} token={token} />
+    if (trainingRole === 'CLUB_MANAGER') return <ManagerLayout user={user} token={token} page="training">{training}</ManagerLayout>
     if (trainingRole === 'HORSE_OWNER') return <OwnerLayout user={user} page="training">{training}</OwnerLayout>
     return training
   }
@@ -265,6 +282,7 @@ export default function App() {
     if (path === '/owner/horses' && new URLSearchParams(window.location.search).get('profile') === '1') {
       return <Redirect to="/owner/profile" />
     }
+    if (OwnerPage === OwnerProfile) return <OwnerProfile user={user} onChanged={(updated) => setSession({ ...getCurrentSession(), user: updated })} />
     return OwnerPage ? <OwnerPage user={user} session={session} /> : <Redirect to={`/owner/dashboard${window.location.search}`} />
   }
 

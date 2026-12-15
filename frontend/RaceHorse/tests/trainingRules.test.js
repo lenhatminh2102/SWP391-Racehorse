@@ -11,14 +11,17 @@ test('a training plan covers at least seven calendar days including both dates',
   assert.equal(rules.getEarliestTrainingPlanEndDate('2026-02-30'), '')
 })
 
-test('session forms send optional times and plain volume matching Swagger', () => {
+test('session forms require both times and preserve plain or encoded volume', () => {
   const form = new FormData()
   for (const [name, value] of Object.entries({ sessionDate: '2026-12-10', startTime: '', distanceM: '600', volume: ' Hai lượt ', surface: 'TURF', intensity: 'LIGHT' })) form.set(name, value)
+  assert.throws(() => rules.buildTrainingSessionRequest(form), /giờ bắt đầu/)
+  form.set('startTime', '08:00')
+  form.set('endTime', '08:45')
   assert.deepEqual(rules.buildTrainingSessionRequest(form), {
-    sessionDate: '2026-12-10', startTime: null, distanceM: 600, volume: 'Hai lượt', surface: 'TURF', intensity: 'LIGHT', groomId: null,
+    sessionDate: '2026-12-10', startTime: '08:00', endTime: '08:45', distanceM: 600, volume: 'Hai lượt', surface: 'TURF', intensity: 'LIGHT', groomId: null,
   })
   assert.equal(rules.buildTrainingSessionRequest(form, { volume: '[TRIAL 08:45] Hai lượt', groomId: 4 }).volume, '[TRIAL 08:45] Hai lượt')
-  assert.deepEqual(rules.readSessionVolume('Hai lượt'), { exercise: '', endTime: '', load: 'Hai lượt' })
+  assert.deepEqual(rules.readSessionVolume('Hai lượt'), { exercise: '', load: 'Hai lượt' })
 })
 
 test('schedule intervals require an end after the start', () => {
@@ -34,6 +37,12 @@ test('schedule checks horse overlaps, including old rows with start time only', 
   assert.doesNotThrow(() => rules.checkSchedule([existing], { ...candidate, endTime: '08:00' }))
   assert.doesNotThrow(() => rules.checkSchedule([{ ...existing, status: 'CANCELED' }], candidate))
   assert.doesNotThrow(() => rules.checkSchedule([{ ...existing, startTime: null }], candidate))
+})
+
+test('prevent double assignment of the same groom across horses', () => {
+  const item = { id: 1, horseId: 3, groomId: 4, startTime: '08:00:00', endTime: '09:00:00', status: 'PLANNED' }
+  assert.throws(() => rules.checkSchedule([item], { ...item, id: 2, horseId: 5 }), /Nhân viên/)
+  assert.doesNotThrow(() => rules.checkSchedule([item], { ...item, id: 2, startTime: '09:00', endTime: '10:00' }))
 })
 
 test('health locks and injury or quarantine block training independently', () => {

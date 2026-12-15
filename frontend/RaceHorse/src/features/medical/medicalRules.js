@@ -1,11 +1,29 @@
 export const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
 
+export function medicalDate(value) {
+  if (!value) return ''
+  const [day, time] = value.split(/[T ]/)
+  return [day.split('-').reverse().join('/'), time?.slice(0, 5)].filter(Boolean).join(' ')
+}
+
+export function validIncidentPhotos(photos) {
+  return photos.length >= 1 && photos.length <= 5 && photos.every((file) =>
+    ['image/jpeg', 'image/png'].includes(file.type) && file.size > 0 && file.size <= 5 * 1024 * 1024)
+}
+
+// Match the backend's HALF_UP rounding at two decimal places.
+export function splitDose(quantity, count) {
+  return count > 0 ? Math.round(Math.round(Number(quantity) * 100) / count) / 100 : 0
+}
+
 export function readMedicines(form, catalog) {
   const supplies = form.getAll('supplyId')
   const quantities = form.getAll('quantity')
   const dosages = form.getAll('dosage')
   const durations = form.getAll('durationDays')
   const instructions = form.getAll('instructions')
+  const frequencies = form.getAll('dosesPerDay')
+  const doseAmounts = form.getAll('doseQuantity')
   if (new Set(supplies).size !== supplies.length || supplies.length > 50) throw new Error('Chọn mỗi thuốc một lần, tối đa 50 dòng.')
   return supplies.map((value, index) => {
     const medicine = catalog.find(({ id }) => id === Number(value))
@@ -16,9 +34,21 @@ export function readMedicines(form, catalog) {
     if (!/^(?:\d{1,8}(?:\.\d{1,2})?|\.\d{1,2})$/.test(amount) || quantity <= 0) throw new Error('Số lượng thuốc không hợp lệ.')
     if (quantity > medicine.quantity) throw new Error(`Tồn kho không đủ cho ${medicine.name}.`)
     if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 2147483647) throw new Error('Số ngày dùng phải là số nguyên dương.')
+    const dosesPerDay = Number(frequencies[index] ?? 1)
+    if (!Number.isInteger(dosesPerDay) || dosesPerDay < 1 || dosesPerDay > 4) throw new Error('Mỗi ngày cần từ 1 đến 4 liều.')
+    const count = durationDays * dosesPerDay
+    const amountPerDose = doseAmounts[index]?.trim()
+    const doseQuantity = amountPerDose ? Number(amountPerDose) : null
+    const effective = doseQuantity ?? splitDose(quantity, count)
+    if (!(effective > 0) || (amountPerDose && !/^(?:\d{1,8}(?:\.\d{1,2})?|\.\d{1,2})$/.test(amountPerDose))) {
+      throw new Error(`Kiểm tra lượng mỗi liều của ${medicine.name}. Nhập số dương với tối đa 2 chữ số thập phân.`)
+    }
+    if (Math.round(effective * 100) * count > Math.round(quantity * 100)) {
+      throw new Error(`Tổng lượng ${medicine.name} không đủ cho ${count} liều. Kiểm tra lượng cấp và lượng mỗi liều.`)
+    }
     const dosage = dosages[index]?.trim()
     if (!dosage) throw new Error(`Nhập liều dùng cho ${medicine.name}.`)
-    return { supplyId: medicine.id, quantity, dosage, durationDays, instructions: instructions[index]?.trim() || null }
+    return { supplyId: medicine.id, quantity, dosage, durationDays, dosesPerDay, doseQuantity, instructions: instructions[index]?.trim() || null }
   })
 }
 

@@ -47,6 +47,7 @@ export function VetDialog({ title, onClose, children }) {
 
   return (
     <dialog ref={dialog} className="vet-dialog" aria-labelledby={titleId} onCancel={(event) => {
+      event.stopPropagation()
       event.preventDefault()
       onClose()
     }}>

@@ -12,10 +12,12 @@ const home = '/owner/dashboard'
 const navigation = [
   { key: 'overview', href: home, label: 'Tổng quan', icon: 'dashboard' },
   { key: 'horses', href: '/owner/horses', label: 'Ngựa của tôi', icon: 'horse' },
-  { key: 'club-horses', href: ownerClubHorsesPath, label: 'Ngựa trong CLB', icon: 'check', children: [
-    { key: 'health', href: '/owner/health', label: 'Sức khỏe', icon: 'cross' },
-    { key: 'training', href: '/owner/training', label: 'Huấn luyện', icon: 'calendar' },
-  ] },
+  { key: 'club-horses', href: ownerClubHorsesPath, label: 'Ngựa trong CLB', icon: 'farrier' },
+  { key: 'health', href: '/owner/health', label: 'Sức khỏe', icon: 'cross' },
+  { key: 'training', href: '/owner/training', label: 'Huấn luyện', icon: 'calendar' },
+  { key: 'races', href: '/owner/races', label: 'Giải đua', icon: 'horse' },
+  { key: 'finance', href: '/owner/finance', label: 'Chi phí', icon: 'calendar' },
+  { key: 'profile', href: '/owner/profile', label: 'Hồ sơ cá nhân', icon: 'clipboard' },
 ]
 
 export function HealthBadge({ tone, children }) {

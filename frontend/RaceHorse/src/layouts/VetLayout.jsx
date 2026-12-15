@@ -19,6 +19,9 @@ const navigation = [
   { key: 'incidents', href: medicalPaths.incidents, label: 'Hộp thư sự cố', icon: 'bell' },
   { key: 'health', href: medicalPaths.health, label: 'Khám và điều trị', icon: 'cross' },
   { key: 'care', href: medicalPaths.care, label: 'Chăm sóc dự phòng', icon: 'vaccine' },
+  { key: 'daily', href: '/medical/daily', label: 'Chăm sóc và dinh dưỡng', icon: 'clipboard' },
+  { key: 'inventory', href: '/medical/inventory', label: 'Kho thuốc', icon: 'farrier' },
+  { key: 'races', href: '/medical/races', label: 'Giải đua', icon: 'horse' },
   { key: 'locks', href: medicalPaths.locks, label: 'Khóa huấn luyện', icon: 'lock' },
   { key: 'training', href: medicalPaths.training, label: 'Sinh hiệu sau tập', icon: 'activity' },
 ]
@@ -63,13 +66,14 @@ function VetAccount({ user, token, page }) {
   )
 }
 
-export default function VetLayout({ user, session, page = 'dashboard', admissionId, horseId }) {
+export default function VetLayout({ children, user, session, page = 'dashboard', admissionId, horseId }) {
   const title = page === 'profile' ? 'Hồ sơ cá nhân' : navigation.find((item) => item.key === page)?.label
   useEffect(() => { document.title = `${title} | HorseMaster Thú y` }, [title])
 
   return (
     <DashboardShell className="vet-app" role="Bác sĩ thú y" home={medicalPaths.dashboard} navigation={navigation} page={page}
       mainId="vet-main" actions={<VetAccount user={user} token={session.token} page={page} />}>
+      {children}
       {page === 'dashboard' && <VetDashboard token={session.token} />}
       {page === 'admissions' && <AdmissionExams session={session} admissionId={admissionId} />}
       {page === 'profile' && <StaffProfile user={user} />}

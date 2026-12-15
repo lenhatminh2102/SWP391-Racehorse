@@ -31,7 +31,7 @@ export function canAmendOwnerHorse(horse, user, admission) {
   if (canEditOwnerHorse(horse, user, admission)) return true
   return ownsUnadmittedHorse(horse, user)
     && (admission?.status === 'RETURNED'
-      || (horse.registrationStatus === 'REJECTED' && (admission == null || admission.status === 'REJECTED')))
+      || (horse.registrationStatus === 'REJECTED' && (admission == null || ['REJECTED', 'CANCELLED'].includes(admission.status))))
 }
 
 export function canDeleteOwnerHorse(horse, user, admission) {

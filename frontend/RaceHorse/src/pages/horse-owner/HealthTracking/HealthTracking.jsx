@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { horseHealthStatuses } from '../../../../api/horseService.js'
 import { listOwnerClubHorses } from '../../../../api/ownerService.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
+import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { ownerClubHorsesPath } from '../../../routes/workspaceRoutes.js'
 import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
@@ -54,17 +55,17 @@ export default function HealthTracking({ user, session }) {
               <h2 id="owner-care-name">{horse.name}</h2>
               <p>{[horse.breed, horse.age].filter((value) => value && value !== 'Chưa cập nhật').join(' · ')}</p>
             </div>
-            <a className="owner-care-profile-link" href={'/owner/horses?horseId=' + encodeURIComponent(horse.apiId)}>Xem hồ sơ ngựa <span aria-hidden="true">↗</span></a>
+            <a className="owner-care-profile-link" href={'/owner/horses?horseId=' + encodeURIComponent(horse.apiId)}>Xem hồ sơ ngựa <VetIcon name="arrowRight" /></a>
           </header>
           <div className="owner-care-body">
             <div className="owner-care-findings">
-              <h3>Ghi nhận hiện tại</h3>
-              <dl>
+              <h3 className="owner-sr-only">Ghi nhận hiện tại</h3>
+              <dl aria-label="Ghi nhận hiện tại">
                 <div><dt>Sức khỏe</dt><dd><HealthBadge tone={healthTone[horse.healthStatus] || 'pending'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</HealthBadge></dd></div>
                 <div><dt>Cân nặng gần nhất</dt><dd>{horse.weight == null ? 'Chưa cập nhật' : weightFormat.format(horse.weight) + ' kg'}</dd></div>
                 <div><dt>Huấn luyện</dt><dd>{horse.trainingLocked == null ? 'Chưa cập nhật' : horse.trainingLocked ? 'Đang tạm khóa' : 'Không bị khóa'}</dd></div>
               </dl>
-              <a className="owner-care-text-link" href={'/owner/training?view=fitness&horse=' + encodeURIComponent(horse.apiId)}>Xem thể trạng qua các buổi tập <span aria-hidden="true">→</span></a>
+              <a className="owner-care-text-link" href={'/owner/training?view=fitness&horse=' + encodeURIComponent(horse.apiId)}><VetIcon name="calendar" />Xem thể trạng qua các buổi tập <VetIcon name="arrowRight" /></a>
             </div>
             <div className="owner-care-history">
               <HorseMedicalHistory key={horse.apiId} id={horse.apiId} token={session.token} />
@@ -74,9 +75,14 @@ export default function HealthTracking({ user, session }) {
             </div>
           </div>
         </article>}
-        {!loading && !error && !horses.length && <section className="owner-care-message">
+        {!loading && !error && !horses.length && <section className="owner-empty-state">
+          <span aria-hidden="true"><VetIcon name="cross" /></span>
           <h2>Chưa có ngựa trong CLB</h2>
-          <a className="owner-primary-button" href={ownerClubHorsesPath}>Xem ngựa trong CLB</a>
+          <p>Hồ sơ sức khỏe sẽ hiển thị khi câu lạc bộ tiếp nhận ngựa.</p>
+          <div className="owner-horse-controls">
+            <a className="owner-primary-button" href="/owner/horses">Xem hồ sơ ngựa</a>
+            <a className="owner-secondary-button" href={ownerClubHorsesPath}>Xem ngựa trong CLB</a>
+          </div>
         </section>}
       </div>
     </OwnerLayout>

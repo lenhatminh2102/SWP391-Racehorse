@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { logout } from '../../../../api/authService.js'
 import { getOwnerProfile, updateOwnerProfile } from '../../../../api/ownerService.js'
 import AccountProfile from '../../account/AccountProfile.jsx'
+import PasswordForm from '../../account/PasswordForm.jsx'
 import OwnerLayout from '../OwnerLayout.jsx'
 
 const profileFieldClassName = 'tw:grid tw:min-w-0 tw:gap-1.5'
@@ -50,7 +51,7 @@ function OwnerContactForm() {
   return (
     <section className="tw:min-w-0 tw:overflow-hidden tw:rounded-2xl tw:border tw:border-(--hm-line)
       tw:bg-(--hm-surface) tw:shadow-(--hm-shadow)" aria-labelledby="owner-contact-title">
-      <header className="tw:grid tw:gap-2 tw:border-b tw:border-(--hm-line) tw:bg-(--hm-tint) tw:p-[clamp(1rem,2.6vw,1.75rem)]">
+      <header className="tw:grid tw:gap-2 tw:border-b tw:border-(--hm-line) tw:bg-(--hm-surface) tw:p-[clamp(1rem,2.6vw,1.75rem)]">
         <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
           <h2 id="owner-contact-title" className="tw:font-(family-name:--hm-font-display)
             tw:text-[clamp(1.25rem,2.2vw,1.6rem)] tw:font-[720] tw:leading-tight tw:tracking-[-.035em]">Thông tin chủ ngựa</h2>
@@ -114,7 +115,7 @@ function OwnerContactForm() {
   )
 }
 
-export default function OwnerProfile({ user }) {
+export default function OwnerProfile({ user, onChanged }) {
   const [loggingOut, setLoggingOut] = useState(false)
   const name = user?.fullName?.trim() || 'Chủ ngựa'
 
@@ -129,7 +130,7 @@ export default function OwnerProfile({ user }) {
   return (
     <OwnerLayout user={user} page="profile">
       <AccountProfile user={user} name={name} role="Chủ ngựa" signingOut={loggingOut} onSignOut={handleLogout}>
-        <OwnerContactForm />
+        <div className="tw:grid tw:min-w-0 tw:gap-5"><OwnerContactForm /><PasswordForm onChanged={onChanged} /></div>
       </AccountProfile>
     </OwnerLayout>
   )

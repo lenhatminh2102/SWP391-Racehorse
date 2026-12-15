@@ -59,6 +59,10 @@ export async function listAllClubTrainingHorses({ token, signal }) {
   return horses
 }
 
+export function listOwnerTrainingSessions({ token, signal, id, page = 0, size = 20 }) {
+  return readList('/api/owner/horses/' + encodeURIComponent(id) + '/training-sessions', { page, size }, { token, signal })
+}
+
 export function getTrainingSession({ id, token, signal }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { token, signal })
 }
@@ -69,6 +73,14 @@ export function createTrainingSession({ planId, token, signal, body }) {
 
 export function updateTrainingSession({ id, token, signal, body }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { method: 'PUT', token, signal, body })
+}
+
+export async function listTrainingGrooms({ token, signal }) {
+  const grooms = await apiRequest(`${sessionsPath}/grooms`, { token, signal })
+  if (!Array.isArray(grooms) || !grooms.every(groom =>
+    Number.isSafeInteger(groom?.id) && groom.id > 0 && typeof groom.fullName === 'string' && groom.fullName.trim()
+  )) throw new Error('Danh sách nhân viên chăm ngựa không hợp lệ.')
+  return grooms.sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))
 }
 
 export function assignTrainingGroom({ id, groomId, token, signal }) {

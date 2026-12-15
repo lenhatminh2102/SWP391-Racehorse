@@ -1,20 +1,27 @@
 import { useRef, useState } from 'react'
 import { getHorse, horseHealthStatuses } from '../../../../api/horseService.js'
-import { getRoutineExamSchedule, listMedicalHorses, listTreatmentQueue, recordRoutineExam } from '../../../../api/medicalRecordsService.js'
-import { VetDialog, VetPagination } from '../../../components/ui/VetControls.jsx'
+import { getRoutineExamSchedule, listInjuryLocations, listMedicalHorses, listTreatmentQueue, recordRoutineExam } from '../../../../api/medicalRecordsService.js'
+import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { medicalPaths, readMedicalId } from '../../../routes/workspaceRoutes.js'
 import ClinicalExamForm from '../../../features/medical/ClinicalExamForm.jsx'
+import InjuryMap from '../../../features/medical/InjuryMap.jsx'
+
 import MedicalHistory from '../../../features/medical/MedicalHistory.jsx'
 import { HealthMap, LockHistory } from '../../../features/medical/MedicalReadViews.jsx'
-import InjuryLocations from '../../../features/medical/InjuryLocations.jsx'
 import MedicalNotices, { OpenedNotice } from '../../../features/medical/MedicalNotices.jsx'
-import { MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
+import { DetailBack, HorsePhoto, MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
 import './MedicalWorkspace.css'
 
 const healthTones = { ELIGIBLE: 'ready', MONITORING: 'watch', INJURED: 'injured', QUARANTINE: 'injured' }
 const slotLabels = { UPCOMING: 'Sắp tới', DUE: 'Đến hẹn', OVERDUE: 'Quá hạn', COMPLETED: 'Đã khám' }
+const tabs = [
+  ['horses', 'Ngựa trong CLB', 'horse', 'Danh sách ngựa'],
+  ['map', 'Bản đồ sức khỏe', 'dashboard', 'Bản đồ sức khỏe theo khu'],
+  ['queue', 'Theo dõi điều trị', 'cross', 'Hàng chờ điều trị'],
+  ['routine', 'Lịch khám định kỳ', 'calendar', 'Lịch khám trong tuần'],
+]
 
 function shortDate(value) {
   return value?.slice(0, 10).split('-').reverse().join('/')
@@ -28,9 +35,13 @@ function HorseRows({ horses, selected, onSelect }) {
   return <ul className="vet-medical-list">{horses.map((horse) => (
     <li key={horse.id}>
       <button type="button" className="vet-medical-row" aria-pressed={String(horse.id) === selected} onClick={() => onSelect(horse.id)}>
-        <span><strong>{horse.name}</strong><small>{[horse.code, horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ')}</small></span>
-        <HealthBadge status={horse.healthStatus} />
-        {horse.trainingLocked && <span className="vet-badge" data-tone="injured">Đang khóa tập</span>}
+        <HorsePhoto horse={horse} />
+        <span className="vet-row-main"><strong>{horse.name}</strong><small>{[horse.code, horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ')}</small></span>
+        <span className="vet-status-group">
+          <HealthBadge status={horse.healthStatus} />
+          {horse.trainingLocked && <span className="vet-badge" data-tone="injured"><VetIcon name="lock" />Đang khóa tập</span>}
+        </span>
+        <VetIcon name="chevronRight" />
       </button>
     </li>
   ))}</ul>
@@ -43,37 +54,30 @@ function RoutineSchedule({ token, query, focus, onSelect }) {
   const [all, setAll] = useState(false)
   const focused = Boolean(focus.areaId || focus.routineDate)
   const rows = focused && !all ? matching : slots
-  const rounds = Object.groupBy(rows, (slot) => [slot.areaId, slot.scheduledFor, slot.shiftType].join('-'))
   return (
     <div className="vet-medical-stack">
       <MedicalNotices token={token} role="VETERINARIAN" routine />
       {focused && matching.length > 0 && <OpenedNotice token={token} />}
       {focused && !all && <button type="button" className="vet-button" onClick={() => setAll(true)}>Xem cả tuần</button>}
       <QueryNotice query={query} empty={!rows.length && (focused && !all ? 'Không có ca trùng ngày và khu trong lịch tuần này.' : 'Chưa có lịch khám trong tuần.')} />
-      {Object.entries(rounds).map(([key, group]) => {
-        const first = group[0]
-        const shift = { MORNING: 'Sáng', AFTERNOON: 'Chiều' }[first.shiftType]
-        return <section key={key} className="vet-routine-round">
-          <h3>{[first.areaName, shortDate(first.scheduledFor), shift].filter(Boolean).join(' · ')}</h3>
-          <p className="vet-medical-muted">Trực ca · {first.onDuty?.map((vet) => vet.name).join(', ') || 'Chưa phân công'}</p>
-          <ul className="vet-medical-list">{group.map((slot) => (
-            <li className="vet-medical-slot" key={`${slot.stallId}-${slot.scheduledFor}`}>
-              <div><strong>{slot.horseName}</strong><small>{[slot.horseCode, slot.stallCode].filter(Boolean).join(' · ')}</small></div>
-              <span className="vet-badge" data-tone={slot.status === 'COMPLETED' ? 'ready' : slot.status === 'OVERDUE' ? 'watch' : 'neutral'}>{slotLabels[slot.status]}</span>
-              <button className="vet-button" type="button" onClick={() => onSelect(slot.horseId, slot)}>
-                {['DUE', 'OVERDUE'].includes(slot.status) ? 'Ghi khám theo lịch' : 'Xem hồ sơ'}
-              </button>
-            </li>
-          ))}</ul>
-        </section>
-      })}
+      <ul className="vet-medical-list">{rows.map((slot) => (
+        <li className="vet-medical-slot" key={`${slot.stallId}-${slot.scheduledFor}`}>
+          <span className="vet-row-symbol"><VetIcon name="calendar" /></span>
+          <div><strong>{slot.horseName}</strong><small>{[shortDate(slot.scheduledFor), slot.horseCode, slot.areaName, slot.stallCode].filter(Boolean).join(' · ')}</small></div>
+          <span className="vet-badge" data-tone={slot.status === 'COMPLETED' ? 'ready' : slot.status === 'OVERDUE' ? 'injured' : slot.status === 'DUE' ? 'watch' : 'neutral'}>{slotLabels[slot.status]}</span>
+          <button className="vet-button" type="button" onClick={() => onSelect(slot.horseId, slot)}>
+            {['DUE', 'OVERDUE'].includes(slot.status) ? 'Ghi khám theo lịch' : 'Xem hồ sơ'}
+          </button>
+        </li>
+      ))}</ul>
     </div>
   )
 }
 
 function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRefresh }) {
-  const [locations, setLocations] = useState([])
   const [status, setStatus] = useState(needsFollowUp && horse.healthStatus === 'ELIGIBLE' ? '' : horse.healthStatus ?? '')
+  const [selected, setSelected] = useState([])
+  const locations = useApiQuery(listInjuryLocations, token, { enabled: status === 'INJURED' })
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   const [uncertain, setUncertain] = useState(false)
@@ -83,15 +87,16 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
     event.preventDefault()
     if (sending.current || uncertain) return
     const form = new FormData(event.currentTarget)
+    const note = form.get('note').trim()
     sending.current = true
     setPending(true)
     setError(null)
     try {
       await recordRoutineExam({ token, id: horse.id, body: {
         healthStatus: form.get('healthStatus'),
-        injuryLocations: locations,
         weightKg: Number(form.get('weightKg')),
-        note: form.get('note').trim() || null,
+        note: note || null,
+        injuryLocations: status === 'INJURED' ? selected : [],
         examFee: form.get('examFee') ? Number(form.get('examFee')) : null,
         ...(slot ? { scheduledFor: slot.scheduledFor, stallId: slot.stallId } : {}),
       } })
@@ -110,22 +115,25 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
 
   return <VetDialog title="Ghi khám sức khỏe" onClose={() => { if (!sending.current) onClose() }}>
     <form onSubmit={submit}>
-      <p>{horse.name} · {horse.code}{slot && ` · ${shortDate(slot.scheduledFor)} · Ô ${slot.stallCode}`}</p>
+      <div className="tw:flex tw:items-center tw:gap-3"><HorsePhoto horse={horse} />
+        <strong>{horse.name} · {horse.code}{slot && ` · ${shortDate(slot.scheduledFor)} · Ô ${slot.stallCode}`}</strong>
+      </div>
       <fieldset className="vet-medical-form" disabled={pending || uncertain}>
         <label className="vet-field">Tình trạng sức khỏe
-          <select name="healthStatus" required value={status} onChange={(event) => setStatus(event.target.value)}>
+          <select name="healthStatus" required value={status} onChange={event => setStatus(event.target.value)}>
             <option value="">Chọn tình trạng</option>
             {Object.entries(horseHealthStatuses).map(([value, label]) => <option key={value} value={value} disabled={needsFollowUp && value === 'ELIGIBLE'}>{label}</option>)}
           </select>
         </label>
-        {needsFollowUp && <p>Để xác nhận hồi phục, quay lại hồ sơ và chọn Tái khám.</p>}
-        <details className="vet-medical-entry"><summary>Vị trí chấn thương nếu có ({locations.length})</summary>
-          <InjuryLocations token={token} value={locations} onChange={setLocations} />
-        </details>
-        <label className="vet-field">Cân nặng (kg)<input name="weightKg" type="number" min="50" max="1500" step=".1" required defaultValue={horse.weightKg ?? ''} /></label>
-        <label className="vet-field">Phí khám (VND)<input name="examFee" type="number" min="0" max="999999999999" step="1" /></label>
+        <div className="vet-medical-fields">
+          <label className="vet-field">Cân nặng (kg)<input name="weightKg" type="number" min="50" max="1500" step=".1" required defaultValue={horse.weightKg ?? ''} /></label>
+          <label className="vet-field">Phí khám (VND)<input name="examFee" type="number" min="0" max="999999999999" step="1" /></label>
+        </div>
         <label className="vet-field">Ghi chú<textarea name="note" rows={2} maxLength={1000} /></label>
-        {['INJURED', 'QUARANTINE'].includes(status) && <p className="vet-medical-impact">Lượt đăng ký đua còn hiệu lực của giải chưa diễn ra sẽ bị hủy.</p>}
+        {status === 'INJURED' && <>
+          <QueryNotice query={locations} />
+          {locations.data && <InjuryMap routine locations={locations.data} selected={selected} onChange={setSelected} />}
+        </>}
       </fieldset>
       <MedicalError error={error} />
       {uncertain && <p role="alert">Kiểm tra hồ sơ và lịch sau khi tải lại trước khi gửi phiếu mới.</p>}
@@ -137,7 +145,7 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
   </VetDialog>
 }
 
-function HorseMedicalDetail({ user, token, selection, queue, onEdit, onClose, onSaved, revision, onRefresh, incidentId }) {
+function HorseMedicalDetail({ user, token, selection, queue, onEdit, onClose, onBack, onSaved, revision, onRefresh, incidentId }) {
   const query = useApiQuery(getHorse, token, { id: selection.id, keepPreviousData: true })
   const horse = query.data
   const treatmentHorse = queue.data?.find((item) => String(item.id) === selection.id)
@@ -156,17 +164,21 @@ function HorseMedicalDetail({ user, token, selection, queue, onEdit, onClose, on
   return (
     <div className="vet-medical-detail">
       <section className="vet-panel">
-        <header className="vet-panel-header"><h2>{horse?.name || 'Hồ sơ sức khỏe'}</h2>{horse && <HealthBadge status={horse.healthStatus} />}</header>
+        <header className="vet-panel-header">
+          <DetailBack label="Về danh sách ngựa" onClick={onBack} />
+          <h2 className="tw:flex-1">{horse?.name || 'Hồ sơ sức khỏe'}</h2>{horse && <HealthBadge status={horse.healthStatus} />}
+        </header>
         <div className="vet-medical-stack">
           <QueryNotice query={query} />
           {horse && <>
-            <p>{[horse.code, horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ')}</p>
-            {horse.trainingLocked && <span className="vet-badge" data-tone="injured">Đang khóa tập</span>}
-            {followUp && <p className="vet-medical-muted">Ngựa đang được theo dõi điều trị. Dùng phiếu tái khám để xác nhận hồi phục.</p>}
+            <div className="tw:flex tw:items-center tw:gap-3"><HorsePhoto horse={horse} />
+              <div><strong>{horse.code}</strong><p className="vet-medical-muted">{[horse.stallCode, horse.stableAreaName, horse.weightKg != null && `${horse.weightKg} kg`].filter(Boolean).join(' · ')}</p></div>
+            </div>
+            {followUp && <p className="vet-message vet-warning">Ngựa đang được theo dõi điều trị. Xác nhận hồi phục bằng phiếu điều trị.</p>}
             <div className="vet-actions">
-              {horse.lifeStatus === 'ACTIVE' && <button type="button" className="vet-button" onClick={() => onEdit('routine')} disabled={query.loading || queue.loading || !queue.data}>Ghi khám sức khỏe</button>}
-              {horse.lifeStatus === 'ACTIVE' && treatmentHorse && <button type="button" className="vet-button vet-primary" onClick={() => onEdit('treatment')} disabled={query.loading || queue.loading}>Tái khám</button>}
-              <a className="vet-button" href={`${medicalPaths.locks}?horseId=${selection.id}`}>{horse.trainingLocked ? 'Kiểm tra gỡ khóa' : 'Khóa khẩn cấp'}</a>
+              {horse.lifeStatus === 'ACTIVE' && <button type="button" className={treatmentHorse ? 'vet-button' : 'vet-button vet-primary'} onClick={() => onEdit('routine')} disabled={query.loading || !queue.data}><VetIcon name="clipboard" />Ghi khám sức khỏe</button>}
+              {horse.lifeStatus === 'ACTIVE' && treatmentHorse && <button type="button" className="vet-button vet-primary" onClick={() => onEdit('treatment')} disabled={query.loading}>Ghi khám điều trị</button>}
+              <a className="vet-button" href={`${medicalPaths.locks}?horseId=${selection.id}`}><VetIcon name="lock" />Khóa huấn luyện</a>
             </div>
             {queue.error && <QueryNotice query={queue} />}
           </>}
@@ -225,18 +237,23 @@ export default function MedicalWorkspace({ user, token, horseId }) {
   return (
     <div className="vet-medical-workspace">
       <DashboardHeading title="Khám và điều trị" description="Chọn ngựa để ghi kết quả khám, theo dõi điều trị và xem lịch sử y tế." />
-      <nav className="vet-actions" aria-label="Mục y tế">
-        {[['horses', 'Ngựa trong CLB'], ['map', 'Bản đồ sức khỏe'], ['queue', 'Theo dõi điều trị'], ['routine', 'Lịch khám định kỳ']].map(([value, label]) => (
-          <button type="button" className={`vet-button${tab === value ? ' vet-primary' : ''}`} aria-pressed={tab === value} key={value} onClick={() => setTab(value)}>{label}</button>
+      <nav className="vet-medical-tabs" aria-label="Mục y tế">
+        {tabs.map(([value, label, icon]) => (
+          <button type="button" aria-pressed={tab === value} key={value} onClick={() => { setTab(value); setSelection({ id: '' }); setMessage('') }}>
+            <VetIcon name={icon} />{label}
+          </button>
         ))}
       </nav>
       {message && <p className="vet-message" role="status">{message}</p>}
       <div className="vet-medical-columns" data-detail={Boolean(selection.id)}>
         <section className="vet-panel">
-          <header className="vet-panel-header"><h2>{tab === 'queue' ? 'Hàng chờ điều trị' : tab === 'routine' ? 'Lịch khám trong tuần' : tab === 'map' ? 'Bản đồ sức khỏe theo khu' : 'Danh sách ngựa'}</h2></header>
+          <header className="vet-panel-header"><h2>{tabs.find(([value]) => value === tab)[3]}</h2>
+            {tab === 'horses' && roster.data?.totalItems != null && <span className="vet-badge">{roster.data.totalItems} ngựa</span>}
+            {tab === 'queue' && queue.data && <span className="vet-badge">{queue.data.length} ngựa</span>}
+          </header>
           {tab === 'horses' && <div className="vet-medical-stack">
             <div className="vet-medical-fields">
-              <label className="vet-field">Tìm tên hoặc mã ngựa<input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} /></label>
+              <label className="vet-field">Tìm ngựa<input type="search" placeholder="Tên hoặc mã ngựa" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} /></label>
               <label className="vet-field">Sức khỏe<select value={health} onChange={(event) => { setHealth(event.target.value); setPage(0) }}>
                 <option value="">Tất cả</option>{Object.entries(horseHealthStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select></label>
@@ -252,8 +269,9 @@ export default function MedicalWorkspace({ user, token, horseId }) {
           {tab === 'map' && <HealthMap key={revision} token={token} selected={selection.id} onSelect={choose} />}
           {tab === 'routine' && <RoutineSchedule token={token} query={schedule} focus={focus} onSelect={choose} />}
         </section>
-        {selection.id && <HorseMedicalDetail key={selection.id} user={user} token={token} incidentId={selection.incidentId} onRefresh={refresh} selection={selection} queue={queue} revision={revision}
-          onEdit={(action) => setSelection({ ...selection, action })} onClose={closeForm} onSaved={saved} />}
+        {selection.id && <HorseMedicalDetail key={selection.id} user={user} token={token} incidentId={selection.id === horseId ? params.get('incidentId') : null} onRefresh={refresh} selection={selection} queue={queue} revision={revision}
+          onEdit={(action) => setSelection({ id: selection.id, action })} onClose={closeForm} onSaved={saved}
+          onBack={() => { setSelection({ id: '' }); setMessage('') }} />}
       </div>
     </div>
   )

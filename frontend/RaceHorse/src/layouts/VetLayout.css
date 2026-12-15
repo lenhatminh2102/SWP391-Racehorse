@@ -1,18 +1,17 @@
-/* Hallmark v2.0.0 | scope: app | theme: RaceHorse | signature: stable map and care queue */
-/* Critique: the schedule table stays dominant, with the month and reminders aligned beside it. */
-:root {
+/* Veterinary controls also appear inside the owner, manager and trainer workspaces. */
+.dashboard-shell {
   --vet-bg: var(--hm-paper);
   --vet-paper: var(--hm-surface);
   --vet-ink: var(--hm-ink);
   --vet-muted: var(--hm-muted);
   --vet-line: var(--hm-line);
   --vet-brand: var(--hm-chocolate);
-  --vet-brand-hover: #4d3428;
+  --vet-brand-hover: var(--hm-espresso);
   --vet-accent: #eabd95;
   --vet-tint: var(--hm-tint);
-  --vet-subtle: #f9f7f5;
+  --vet-subtle: #faf0e4;
   --vet-header-text: #d7c8be;
-  --vet-focus: #9c592e;
+  --vet-focus: var(--hm-copper);
   --vet-danger: #a03728;
   --vet-danger-bg: #faeeea;
   --vet-success: #245b43;
@@ -20,7 +19,9 @@
   --vet-warning: #795010;
   --vet-warning-bg: #f9efda;
   --vet-scrim: #25170f66;
-  --vet-radius: var(--hm-radius);
+  --vet-radius: 1rem;
+  --vet-pad: clamp(.9rem, 1.7vw, 1.4rem);
+  --vet-gap: clamp(1rem, 1.8vw, 1.5rem);
   --vet-gutter: clamp(1rem, 2.5vw, 3rem);
   --vet-body: var(--hm-font-body);
   --vet-title: var(--hm-font-display);
@@ -41,7 +42,7 @@
 .vet-app button:disabled { cursor: not-allowed; background: var(--vet-subtle); border-color: var(--vet-line); color: var(--vet-muted); }
 .vet-app :focus-visible { outline: 2px solid var(--vet-focus); outline-offset: 3px; }
 .vet-icon { display: block; width: 1.25rem; height: 1.25rem; flex: none; }
-.vet-avatar { display: grid; width: 2.2rem; aspect-ratio: 1; place-items: center; border-radius: 50%; flex: none; }
+.vet-avatar { display: grid; width: 2.2rem; aspect-ratio: 1; place-items: center; border-radius: 50%; flex: none; background: var(--vet-tint); color: var(--vet-brand); font-weight: 700; }
 .vet-account { display: flex; align-items: center; gap: .55rem; }
 .vet-menu { position: relative; }
 .vet-header-button {
@@ -55,16 +56,15 @@
   border-radius: var(--vet-radius);
   background: transparent;
 }
-.vet-header-button:hover, .vet-header-button[aria-expanded="true"] { background: var(--vet-brand-hover); }
-.vet-bell { position: relative; min-width: 2.75rem; color: var(--vet-accent) !important; }
+.vet-header-button:hover, .vet-header-button[aria-expanded="true"] { background: var(--vet-tint); }
+.vet-bell { position: relative; min-width: 2.75rem; color: var(--vet-brand); }
 .vet-bell > span { position: absolute; top: .1rem; right: .05rem; min-width: 1rem; padding: 0 .18rem; border-radius: 1rem; background: var(--vet-danger); color: var(--vet-paper); font-size: .63rem; font-weight: 700; }
-.vet-avatar { background: var(--vet-tint); color: var(--vet-brand); font-weight: 700; }
 .vet-profile-text { display: grid; text-align: left; gap: .1rem; white-space: nowrap; }
 .vet-profile-text small { color: var(--vet-accent); font-size: .7rem; }
 .vet-profile > .vet-icon { width: 1rem; }
-.vet-popover { position: absolute; z-index: 4; top: calc(100% + .65rem); right: 0; background: var(--vet-paper); color: var(--vet-ink); border: 1px solid var(--vet-line); border-radius: var(--vet-radius); padding: 1rem; }
+.vet-popover { position: absolute; z-index: 4; top: calc(100% + .65rem); right: 0; background: var(--vet-paper); color: var(--vet-ink); border: 1px solid var(--vet-line); border-radius: var(--vet-radius); padding: 1rem; box-shadow: 0 14px 42px rgb(50 31 18 / 14%); overflow-wrap: anywhere; }
 .vet-profile-popover { display: grid; min-width: 12.5rem; gap: .75rem; }
-.vet-notices { width: 21rem; }
+.vet-notices { width: min(22rem, calc(100vw - 2rem)); max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain; }
 .vet-notices-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
 .vet-notices-heading h2 { font-size: 1.05rem; }
 .vet-notices ul { list-style: none; padding: 0; margin: 0; }
@@ -88,45 +88,65 @@
 .vet-heading h1 { font-size: clamp(1.9rem, 2.2vw, 2.5rem); font-weight: 750; letter-spacing: -.035em; }
 .vet-heading p { margin-block-start: .5rem; color: var(--vet-muted); }
 .vet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.vet-panel { min-width: 0; background: var(--vet-paper); border: 1px solid var(--vet-line); border-radius: var(--vet-radius); }
-.vet-panel-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem; padding: 1rem 1.2rem; border-bottom: 1px solid var(--vet-line); }
-.vet-panel-header h2 { font-size: 1.15rem; }
+.vet-panel { min-width: 0; background: var(--vet-paper); border: 1px solid var(--vet-line); border-radius: var(--vet-radius); box-shadow: var(--hm-shadow); color: var(--vet-ink); overflow-wrap: anywhere; }
+.vet-panel-header { background: var(--hm-tint); border-radius: var(--vet-radius) var(--vet-radius) 0 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem; padding: 1.05rem var(--vet-pad); border-bottom: 1px solid var(--vet-line); }
+.vet-panel .vet-panel-header :is(h2, h3) { margin: 0; font: 740 clamp(1.12rem, 1.7vw, 1.35rem)/1.22 var(--vet-title); letter-spacing: -.025em; }
+.vet-panel-header h3 .vet-icon { color: var(--hm-copper); }
+.vet-panel .vet-panel-header > h3 { display: flex; align-items: center; gap: .55rem; }
+.vet-panel .vet-panel-header > h2 { min-width: min(8rem, 80%); }
 .vet-button {
   display: inline-flex;
-  min-height: 2.6rem;
+  min-height: 2.75rem;
   justify-content: center;
   align-items: center;
   gap: .5rem;
-  padding: .5rem .85rem;
+  padding: .58rem .94rem;
   border: 1px solid var(--vet-line);
-  border-radius: .4rem;
+  border-radius: .7rem;
   background: var(--vet-paper);
   color: var(--vet-ink);
   text-align: center;
   text-decoration: none;
+  cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-weight: 600 !important;
   transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
-.vet-button:hover:not(:disabled) { background: var(--vet-tint); }
+.vet-button:hover:not(:disabled) { background: var(--vet-tint); border-color: var(--hm-copper-light); }
 .vet-button:active:not(:disabled) { transform: translateY(1px); }
 .vet-button.vet-primary { border-color: var(--vet-brand); background: var(--vet-brand); color: var(--vet-paper); }
-.vet-button.vet-primary:hover:not(:disabled) { background: var(--vet-brand-hover); }
+.vet-button.vet-primary:hover:not(:disabled) { background: var(--vet-brand-hover); border-color: var(--vet-brand-hover); }
 .vet-button.vet-danger-button { background: var(--vet-danger); border-color: var(--vet-danger); color: var(--vet-paper); }
 .vet-button.vet-danger-button:hover:not(:disabled) { background: var(--vet-brand); border-color: var(--vet-brand); }
 .vet-button:is(.vet-primary, .vet-danger-button):disabled { background: var(--vet-subtle); border-color: var(--vet-line); color: var(--vet-muted); }
-.vet-icon-button { min-width: 2.65rem; padding: 0; }
-.vet-field { display: grid; gap: .3rem; color: var(--vet-ink); font-weight: 600; }
-.vet-app :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+.vet-icon-button { min-width: 2.75rem; padding: 0; }
+.vet-button .vet-icon { width: 1.1rem; height: 1.1rem; }
+.vet-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; min-width: 0; color: var(--vet-ink); font-size: .845rem; font-weight: 600; }
+.vet-field :is(input, select, textarea), .vet-admission-decision select {
+  width: 100%;
   min-width: 0;
-  min-height: 2.6rem;
-  padding: .45rem .65rem;
+  min-height: 2.75rem;
+  padding: .55rem .8rem;
   border: 1px solid var(--vet-line);
-  border-radius: .4rem;
+  border-radius: .65rem;
   background: var(--vet-paper);
-  font-weight: 400;
+  color: var(--vet-ink);
+  font: 400 .875rem/1.5 var(--vet-body);
+  text-overflow: ellipsis;
 }
-.vet-app textarea { min-height: 5rem; resize: vertical; }
-.vet-app input::placeholder, .vet-app textarea::placeholder { color: var(--vet-muted); }
+.vet-field :is(input, select, textarea):focus, .vet-admission-decision select:focus {
+  border-color: var(--hm-copper);
+  box-shadow: 0 0 0 3px rgb(155 89 52 / 14%);
+  outline: none;
+}
+.vet-field select { cursor: pointer; }
+.vet-field textarea { min-height: 5rem; resize: vertical; }
+.vet-field :is(input, textarea)::placeholder { color: var(--vet-muted); }
+.vet-field :disabled { background-color: var(--vet-subtle); color: var(--vet-muted); cursor: not-allowed; }
+.vet-field :is(input,textarea,select):user-invalid { border-color: var(--vet-danger); }
+:is(.vet-medical-form, .vet-medical-stack) label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: .55rem; min-height: 2.7rem; cursor: pointer; }
+:is(.vet-medical-form, .vet-medical-stack) input[type="checkbox"] { accent-color: var(--hm-copper); margin: 0; width: 1.1rem; height: 1.1rem; flex: none; }
 .vet-table-wrap { min-width: 0; overflow-x: auto; }
 .vet-table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
 .vet-table th { color: var(--vet-muted); background: var(--vet-subtle); font-size: .76rem; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -137,29 +157,36 @@
 .vet-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .6rem; padding: .65rem 1rem; color: var(--vet-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
 .vet-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .vet-app .vet-button.vet-delete-button { color: var(--vet-danger); }
-.vet-badge { display: inline-flex; align-items: center; min-height: 1.7rem; padding: .16rem .55rem; border-radius: .35rem; background: var(--vet-tint); font-size: .72rem; font-weight: 650; white-space: nowrap; }
+.vet-badge { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; min-height: 1.75rem; padding: .3rem .65rem; border-radius: 1.2rem; background: var(--vet-tint); color: var(--vet-brand); font-size: .75rem; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.vet-badge[data-tone]:not(:has(.vet-icon))::before { content: ""; flex: none; width: .38rem; height: .38rem; border-radius: 50%; background: currentColor; }
+.vet-badge .vet-icon { width: .92rem; height: .92rem; }
 .vet-badge[data-tone="neutral"] { color: var(--vet-muted); background: var(--vet-tint); }
 .vet-badge[data-tone="ready"] { color: var(--vet-success); background: var(--vet-success-bg); }
 .vet-badge[data-tone="watch"] { color: var(--vet-warning); background: var(--vet-warning-bg); }
 .vet-badge[data-tone="injured"] { color: var(--vet-danger); background: var(--vet-danger-bg); }
 .vet-footer { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding-block-start: 1.5rem; color: var(--vet-muted); font-size: .73rem; }
 
-.vet-dialog { width: min(33rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.2rem; border: 1px solid var(--vet-line); border-radius: var(--vet-radius); background: var(--vet-paper); color: var(--vet-ink); }
-.vet-dialog::backdrop { background: var(--vet-scrim); }
-.vet-dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
-.vet-dialog-heading h2 { font-size: 1.3rem; }
-.vet-dialog form { display: grid; gap: .85rem; }
-.vet-dialog form .vet-actions { justify-content: flex-end; }
-.vet-message { padding: .65rem .8rem; border-radius: .4rem; background: var(--vet-success-bg); color: var(--vet-success); }
+.vet-dialog { width: min(35rem, calc(100% - 1.5rem)); max-width: none; max-height: calc(100dvh - 1.5rem); padding: 0 var(--vet-pad) var(--vet-pad); border: 1px solid var(--vet-line); border-radius: var(--vet-radius); background: var(--vet-paper); color: var(--vet-ink); overflow-wrap: anywhere; overscroll-behavior: contain; box-shadow: 0 24px 80px rgb(43 30 22 / 22%); scroll-padding: 6rem 0 1rem; }
+.vet-dialog::backdrop { background: rgb(37 26 21 / 52%); backdrop-filter: blur(3px); }
+.vet-dialog-heading { position: sticky; z-index: 2; top: 0; display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1.15rem; padding-block: .9rem; border-bottom: 1px solid var(--vet-line); background: var(--vet-paper); }
+.vet-dialog-heading h2 { font-size: clamp(1.28rem, 2.1vw, 1.56rem); letter-spacing: -.025em; }
+.vet-dialog form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.vet-dialog form > .vet-actions:last-child { justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--vet-line); }
+.vet-message { padding: .8rem .95rem; border-radius: .7rem; background: var(--vet-success-bg); color: var(--vet-success); overflow-wrap: anywhere; }
+.vet-message.vet-warning { background: var(--vet-warning-bg); color: var(--vet-warning); }
+.vet-lock-impact:empty { display: none; }
 .vet-message.vet-error { background: var(--vet-danger-bg); color: var(--vet-danger); }
 
 @media (max-width: 44rem) {
   .vet-profile-text { display: none; }
 }
 @media (max-width: 38rem) {
-  .vet-account .vet-menu:first-child { position: static; }
-  .vet-account .vet-notices { position: fixed; top: 3.85rem; inset-inline: var(--dashboard-gutter); width: auto; }
+  .vet-app .vet-menu { position: static; }
+  .vet-app .vet-notices { position: fixed; top: 4rem; inset-inline: var(--dashboard-gutter); width: auto; }
   .vet-heading { flex-wrap: wrap; }
+  .vet-field :is(input, select, textarea), .vet-admission-decision select { font-size: 1rem; }
+  .vet-dialog form > .vet-actions:last-child .vet-button { flex: 1 1 auto; }
+  .vet-pagination { justify-content: center; padding-inline: .2rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -167,7 +194,7 @@
   .vet-button:active:not(:disabled) { transform: none; }
 }
 
-.dashboard-shell.vet-app {
+.dashboard-shell {
   --vet-bg: var(--dashboard-bg);
   --vet-paper: var(--dashboard-card);
   --vet-ink: var(--dashboard-ink);
@@ -176,17 +203,16 @@
   --vet-brand: var(--dashboard-brand);
   --vet-brand-hover: var(--color-bay-dark);
   --vet-tint: var(--dashboard-wash);
-  --vet-subtle: var(--dashboard-bg);
   --vet-focus: var(--dashboard-focus);
-  --vet-radius: var(--dashboard-radius);
 }
 .vet-account { flex: none; }
 .vet-account .vet-bell { color: var(--vet-brand) !important; }
 .vet-account .vet-header-button:is(:hover,[aria-expanded='true']) { background: var(--vet-tint); }
 .vet-profile-text { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
-.vet-account .vet-notices { max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain; }
 .vet-profile-popover { overflow-wrap: anywhere; }
-.vet-app :is(.vet-button, .vet-header-button) { min-height: 2.75rem; }
-@media (min-width: 46.01rem) {
-  .vet-app .dashboard-heading-with-photo > img { max-height: none; height: 0; min-height: 100%; }
-}
+
+.vet-quick-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .8rem; }
+.vet-quick-links a { display: flex; gap: .65rem; align-items: center; padding: 1.05rem var(--vet-pad); text-decoration: none; background: var(--vet-tint); border-radius: .85rem; font-weight: 600; }
+.vet-quick-links a:hover { background: var(--hm-copper-light); }
+.vet-quick-links .vet-icon:first-child { color: var(--hm-copper); }
+.vet-quick-links .vet-icon:last-child { margin-left: auto; width: 1rem; }

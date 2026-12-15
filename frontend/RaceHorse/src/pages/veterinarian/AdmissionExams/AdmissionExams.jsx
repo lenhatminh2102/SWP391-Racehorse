@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { admissionShiftLabels, decideAdmissionExam, getAdmission, getAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
 import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabels, listHorseDocuments } from '../../../../api/horseService.js'
 import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
+import { HorsePhoto } from '../../../features/medical/MedicalFeedback.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { MedicalError } from '../../../features/medical/MedicalFeedback.jsx'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
@@ -75,28 +76,36 @@ function ExamForm({ busy, onSubmit }) {
 
   return (
     <form className="vet-admission-section" onSubmit={submit}>
-      <h3>Ghi kết quả khám</h3>
-      <label className="vet-field">Triệu chứng<textarea name="symptoms" maxLength={1000} /></label>
-      <label className="vet-field">Chẩn đoán<textarea name="diagnosis" required maxLength={1000}
-        onChange={(event) => event.currentTarget.setCustomValidity('')} /></label>
-      <label className="vet-field">Tình trạng sức khỏe
-        <select name="healthStatus" defaultValue="" required>
-          <option value="" disabled>Chọn tình trạng</option>
-          {Object.entries(healthLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
-      <label className="vet-field">Có thể tập luyện
-        <select name="fitForTraining" defaultValue="" required>
-          <option value="" disabled>Chọn đánh giá</option>
-          <option value="true">Có</option>
-          <option value="false">Không</option>
-        </select>
-      </label>
-      <label className="vet-field">Cân nặng đo khi khám (kg)<input type="number" name="weightKg" min={50} max={1500} step="0.1" required /></label>
+      <h3><VetIcon name="cross" />Ghi kết quả khám</h3>
       <div className="vet-medical-fields">
+        <label className="vet-field">Triệu chứng<textarea name="symptoms" maxLength={1000} /></label>
+        <label className="vet-field">Chẩn đoán<textarea name="diagnosis" required maxLength={1000}
+          onChange={(event) => event.currentTarget.setCustomValidity('')} /></label>
+      </div>
+      <div className="vet-medical-fields">
+        <label className="vet-field">Tình trạng sức khỏe
+          <select name="healthStatus" defaultValue="" required>
+            <option value="" disabled>Chọn tình trạng</option>
+            {Object.entries(healthLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="vet-field">Có thể tập luyện
+          <select name="fitForTraining" defaultValue="" required>
+            <option value="" disabled>Chọn đánh giá</option>
+            <option value="true">Có</option>
+            <option value="false">Không</option>
+          </select>
+        </label>
+      </div>
+      <h4>Sinh hiệu và cân nặng</h4>
+      <div className="vet-medical-fields vet-vitals">
+        <label className="vet-field">Cân nặng (kg)<input type="number" name="weightKg" min={50} max={1500} step="0.1" required /></label>
         <label className="vet-field">Nhịp tim (bpm)<input type="number" name="heartRateBpm" min="20" max="250" step="1" required /></label>
         <label className="vet-field">Nhịp thở (lần/phút)<input type="number" name="respiratoryRate" min="4" max="150" step="1" required /></label>
         <label className="vet-field">Thân nhiệt (°C)<input type="number" name="temperatureC" min="35" max="42" step=".1" required /></label>
+      </div>
+      <h4>Lịch chăm sóc gần nhất</h4>
+      <div className="vet-medical-fields">
         <label className="vet-field">Tiêm phòng gần nhất<input type="date" name="lastVaccinationDate" max={getOwnerToday()} /></label>
         <label className="vet-field">Tẩy giun gần nhất<input type="date" name="lastDewormingDate" max={getOwnerToday()} /></label>
         <label className="vet-field">Chăm sóc móng gần nhất<input type="date" name="lastFarrierDate" max={getOwnerToday()} /></label>
@@ -111,7 +120,7 @@ function ExamForm({ busy, onSubmit }) {
 function ExamResult({ busy, exam, canDecide, awaitingAdmission, onDecide }) {
   return (
     <section className="vet-admission-section" aria-label="Kết quả khám">
-      <h3>Kết quả khám</h3>
+      <h3><VetIcon name="cross" />Kết quả khám</h3>
       <dl className="vet-admission-facts">
         <div><dt>Bác sĩ thú y</dt><dd>{exam.vetName} · {formatExamDay(exam.examDate)}</dd></div>
         <div><dt>Triệu chứng</dt><dd>{exam.symptoms || 'Chưa ghi nhận'}</dd></div>
@@ -126,7 +135,7 @@ function ExamResult({ busy, exam, canDecide, awaitingAdmission, onDecide }) {
           ['Tiêm phòng gần nhất', exam.admissionHealth?.lastVaccinationDate],
           ['Tẩy giun gần nhất', exam.admissionHealth?.lastDewormingDate],
           ['Chăm sóc móng gần nhất', exam.admissionHealth?.lastFarrierDate],
-        ].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        ].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{formatExamDay(value)}</dd></div>)}
         {exam.examFee != null && <div><dt>Phí khám</dt><dd>{feeFormat.format(exam.examFee)}</dd></div>}
         <div><dt>Kết luận nhập chuồng</dt><dd>{decisionLabel(exam.approvedForAdmission)}</dd></div>
       </dl>
@@ -154,7 +163,7 @@ function AdmissionDocuments({ admissionId, horseId, documents, token }) {
 
   return (
     <section className="vet-admission-section" aria-label="Giấy tờ đính kèm">
-      <h3>Giấy tờ đính kèm</h3>
+      <h3><VetIcon name="clipboard" />Giấy tờ đính kèm</h3>
       {files.length > 0 && (
         <ul className="vet-admission-documents">
           {files.map((file) => (
@@ -175,7 +184,7 @@ function AdmissionDocuments({ admissionId, horseId, documents, token }) {
 function AdmissionHistory({ medicalHistory, previousRaces }) {
   return (
     <section className="vet-admission-section" aria-label="Tiền sử và thành tích">
-      <h3>Tiền sử và thành tích</h3>
+      <h3><VetIcon name="horse" />Tiền sử và thành tích</h3>
       <dl className="vet-admission-facts">
         <div><dt>Bệnh sử do chủ ngựa khai</dt><dd>{medicalHistory?.trim() || 'Chưa khai báo'}</dd></div>
       </dl>
@@ -268,12 +277,16 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
         </div>}
         {!detail && !loadError && <p role="status">Đang tải hồ sơ…</p>}
         {detail && <>
+          <div className="tw:flex tw:items-center tw:gap-3">
+            <HorsePhoto horse={detail.horse} />
+            <strong>Hồ sơ nhập chuồng #{id}</strong>
+          </div>
           <dl className="vet-admission-facts">
             <div><dt>Mã ngựa</dt><dd>{detail.horse?.code || 'Chưa cấp mã'}</dd></div>
             <div><dt>Chủ ngựa</dt><dd>{detail.owner?.fullName || 'Chưa cập nhật'}</dd></div>
             <div><dt>Ngày hẹn</dt><dd>{formatExamDay(detail.arrivalDate)}</dd></div>
             {detail.shiftType && <div><dt>Buổi khám</dt><dd>{admissionShiftLabels[detail.shiftType]}</dd></div>}
-            <div><dt>Giấy tờ gốc</dt><dd>{detail.papersChecked ? 'Đã đối chiếu' : 'Chờ đối chiếu'}</dd></div>
+            <div><dt>Giấy tờ gốc</dt><dd><span className="vet-badge" data-tone={detail.papersChecked ? 'ready' : 'watch'}>{detail.papersChecked ? 'Đã đối chiếu' : 'Chờ đối chiếu'}</span></dd></div>
             <div><dt>Trạng thái hồ sơ</dt><dd>{detail.statusLabel || 'Chưa cập nhật'}</dd></div>
             {detail.horse?.breedLabel && <div><dt>Giống ngựa</dt><dd>{detail.horse.breedLabel}</dd></div>}
             {detail.horse?.microchipId && <div><dt>Microchip</dt><dd>{detail.horse.microchipId}</dd></div>}
@@ -357,7 +370,7 @@ export default function AdmissionExams({ session, admissionId }) {
     <section className="vet-panel" id="vet-exam-queue" aria-labelledby="vet-exam-queue-title" aria-busy={queue.loading}>
       <header className="vet-panel-header">
         <h2 id="vet-exam-queue-title">Danh sách chờ xử lý</h2>
-        <span className="vet-queue-summary">{selectedStage.label}</span>
+        <span className="vet-queue-summary">{selectedStage.label}{queue.data?.totalItems != null && ` (${queue.data.totalItems})`}</span>
       </header>
       {queue.loading && !queue.data && <p className="vet-empty" role="status">Đang tải danh sách chờ khám…</p>}
       {queue.error && <div className="vet-empty"><p className="vet-message vet-error" role="alert">{queue.error.message || 'Không tải được danh sách chờ khám.'}</p></div>}
@@ -372,7 +385,7 @@ export default function AdmissionExams({ session, admissionId }) {
             const status = getExamStatus(entry)
             return <li key={entry.id}>
               <div className="vet-queue-horse">
-                <span className="vet-queue-horse-icon"><VetIcon name="horse" /></span>
+                <HorsePhoto horse={entry.horse} />
                 <div><strong>{entry.horse?.name || `Hồ sơ #${entry.id}`}</strong><small>{entry.horse?.code || 'Chưa cấp mã'}</small></div>
               </div>
               <div><small className="vet-queue-mobile-label">Chủ ngựa</small>{entry.owner?.fullName || 'Chưa cập nhật'}</div>

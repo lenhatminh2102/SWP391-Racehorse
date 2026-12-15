@@ -8,7 +8,7 @@ export default function GroomTraining({ token, userId }) {
 
   return (
     <div className="training-workspace">
-      <DashboardHeading title="Lịch tập được giao" />
+      <DashboardHeading title="Lịch tập được giao" description="Chọn ngày để xem giờ tập và yêu cầu của từng buổi." />
       <TrainingSchedule
         token={token}
         role="GROOM"

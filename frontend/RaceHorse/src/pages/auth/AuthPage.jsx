@@ -1,4 +1,4 @@
-import horseMasterLogo from '../../assets/images/horsemaster-logo.svg'
+import horseMark from '../../assets/images/horse-mark.svg'
 import { useState } from 'react'
 import { login, logout, registerOwner, requestAuthCode } from '../../../api/authService.js'
 import { changePassword } from '../../../api/accountSessionService.js'
@@ -28,7 +28,7 @@ function EyeIcon({ visible }) {
 function BrandMark() {
   return (
     <a className="auth-brand" href="/" aria-label="HorseMaster — về trang chủ">
-      <img className="auth-brand-mark" src={horseMasterLogo} alt="" />
+      <img className="auth-brand-mark" src={horseMark} alt="" />
       <span>HorseMaster</span>
     </a>
   )
@@ -39,6 +39,7 @@ export default function AuthPage({ mode }) {
   const isRegister = mode === 'register'
   const isVerify = mode === 'verify-email'
   const isForgot = mode === 'forgot-password'
+  const recovery = isChangePassword || isForgot || isVerify
   const [codeStep, setCodeStep] = useState(0)
   const [authCode, setAuthCode] = useState('')
   const [email, setEmail] = useState(() => sessionStorage.getItem('racehorse.pendingEmail') || '')
@@ -143,12 +144,12 @@ export default function AuthPage({ mode }) {
   }
 
   return (
-    <main className="auth-page">
+    <main className={recovery ? "auth-page auth-recovery" : "auth-page"}>
       <aside className="auth-story" aria-label="HorseMaster">
         <img className="auth-story-image" src={isRegister ? registerPhoto : loginPhoto} alt="" fetchPriority="high" />
         <div className="auth-story-content">
           <BrandMark />
-          <p className="auth-story-copy">{isRegister ? 'Gia nhập' : 'Chào bạn'}<br /><em>{isRegister ? 'câu lạc bộ.' : 'trở lại.'}</em></p>
+          {!recovery && <p className="auth-story-copy">{isRegister ? 'Gia nhập' : 'Chào bạn'}<br /><em>{isRegister ? 'câu lạc bộ.' : 'trở lại.'}</em></p>}
         </div>
       </aside>
 
@@ -156,6 +157,9 @@ export default function AuthPage({ mode }) {
         <div className="auth-panel-inner">
           {!isChangePassword && <a className="auth-back-home auth-back-home-top" href="/"><span aria-hidden="true">←</span> Trang chủ</a>}
           <div className="auth-heading" data-enter>
+            {isForgot && codeStep < 3 && <ol className="recovery-steps" aria-label="Các bước đặt lại mật khẩu">
+              {['Email', 'Mã xác nhận', 'Mật khẩu'].map((step, i) => <li key={step} aria-current={i === codeStep ? 'step' : undefined}>{step}</li>)}
+            </ol>}
             <h1 id="auth-title">{title}</h1>
             <p>
               {isVerify ? 'Nhập mã 6 chữ số trong thư gửi đến địa chỉ đăng ký.'
@@ -258,7 +262,7 @@ export default function AuthPage({ mode }) {
             <p className="auth-switch"><button className="auth-form-link" type="button" disabled={isSubmitting} onClick={signOut}>Đăng xuất</button></p>
           )}
           {!isRegister && !isChangePassword && !isVerify && !isForgot && (
-            <nav className="auth-help-links" aria-label="Hỗ trợ tài khoản"><a href="/forgot-password">Quên mật khẩu?</a><a href="/verify-email">Xác minh email</a></nav>
+            <nav className="auth-help-links" aria-label="Hỗ trợ tài khoản"><a href="/forgot-password">Quên mật khẩu?</a></nav>
           )}
           {!isChangePassword && !isVerify && !isForgot && (
             <p className="auth-switch">

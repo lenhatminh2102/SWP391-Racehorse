@@ -1,0 +1,23 @@
+.dashboard-shell .file-preview {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 76px;
+  height: 76px;
+  padding: 3px;
+  overflow: hidden;
+  background: var(--hm-tint);
+  border: 1px solid var(--hm-line);
+  border-radius: 12px;
+  font-size: .81rem;
+  font-weight: 700;
+  color: var(--hm-chocolate);
+}
+.dashboard-shell button.file-preview:enabled { cursor: zoom-in; }
+.dashboard-shell .file-preview img { width: 68px; height: 68px; object-fit: contain; border-radius: 8px; }
+.dashboard-shell .file-expanded { display:block; width:100%; max-height:68dvh; object-fit:contain; }
+.vet-dialog:has(> .file-expanded) { width: min(54rem, 94vw); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .file-preview img { transition: transform .18s; }
+  .file-preview:hover img { transform:scale(1.03); }
+}

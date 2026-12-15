@@ -1,32 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
-import {
-  assignTrainingGroom, cancelTrainingSession, completeTrainingSession, createTrainingSession, startTrainingSession,
-  evaluateTrainingSession, getHorseFitness, getTrainingDashboard, getTrainingPlan, getTrainingSession, listTrainingSessions,
-  recordTrainingVitals, updateTrainingSession,
-} from '../../../api/trainingService.js'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { getHorseFitness, getTrainingPlan, getTrainingSession } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { MedicalError } from '../medical/MedicalFeedback.jsx'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { buildTrainingSessionRequest, canCompleteTrainingSession, canEvaluateTrainingSession, checkSchedule, exerciseLabels, formatTime, isWithinSessionHours, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { canCompleteTrainingSession, canEvaluateTrainingSession, canScheduleTrainingSession, sessionTimeRange, exerciseLabels, isWithinSessionHours, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { surfaceLabels, intensityLabels, actionLabels, dateNumber, formatDate } from './sessionFormat.js'
+import { QueryFeedback, SessionStatus } from './SessionFeedback.jsx'
+import { OwnerSessions, SessionList } from './TrainingSessionLists.jsx'
+import SessionActionForm from './SessionActionForm.jsx'
+
 import './TrainingSchedule.css'
 
-const surfaceLabels = { TURF: 'Cỏ', DIRT: 'Đất', SYNTHETIC: 'Tổng hợp', SAND: 'Cát' }
-const intensityLabels = { LIGHT: 'Nhẹ', MEDIUM: 'Vừa', HEAVY: 'Nặng' }
-const statusLabels = { PLANNED: 'Đã lên lịch', BLOCKED: 'Tạm chặn', IN_PROGRESS: 'Đang thực hiện', DONE: 'Đã hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Bỏ lỡ' }
-const actionLabels = {
-  edit: 'Dời hoặc sửa lịch',
-  assignGroom: 'Phân công nhân viên chăm ngựa',
-  cancel: 'Hủy buổi tập',
-  start: 'Bắt đầu buổi tập',
-  complete: 'Xác nhận đã tập',
-  evaluate: 'Ghi đánh giá',
-  vitals: 'Nhập sinh hiệu',
-}
-const dateNumber = new Intl.NumberFormat('vi-VN')
-
-function formatDate(date) {
-  return date?.slice(0, 10).split('-').reverse().join('/') || 'Chưa có ngày'
-}
+const TrainingTrack = lazy(() => import('./TrainingTrack.jsx'))
 
 function dateTime(value) {
   if (!value) return '—'
@@ -40,289 +24,6 @@ function safeVideoLink(value) {
   } catch {
     return null
   }
-}
-
-function optionalNumber(form, name) {
-  const value = form.get(name)
-  return value ? Number(value) : null
-}
-
-function loadDay({ token, search, signal }) {
-  return listTrainingSessions({ token, date: search, signal })
-}
-
-function QueryFeedback({ query, loadingText }) {
-  if (query.loading) return <p className="training-session-feedback" role="status">{loadingText}</p>
-  if (!query.error) return null
-  return (
-    <div className="training-session-feedback">
-      <p className="training-error" role="alert">{query.error.message}</p>
-      <button type="button" className="training-button" onClick={query.reload}>Thử lại</button>
-    </div>
-  )
-}
-
-function SessionStatus({ session }) {
-  return <span className="training-session-status" data-status={session.status}>{session.statusName || statusLabels[session.status]}</span>
-}
-
-function SessionList({ token, role, userId, horseIds, date, onDate, onSession, refreshKey }) {
-  const groom = role === 'GROOM'
-  const board = useApiQuery(loadDay, token, { search: date, size: refreshKey })
-  const restrictions = useApiQuery(getTrainingDashboard, token, { enabled: !groom, size: refreshKey })
-  const { reload: reloadBoard } = board
-  const { reload: reloadRestrictions } = restrictions
-  useEffect(() => {
-    function refresh() {
-      reloadBoard()
-      if (!groom) reloadRestrictions()
-    }
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
-  }, [groom, reloadBoard, reloadRestrictions])
-  const sessions = board.data?.filter((session) => (!horseIds || horseIds.has(String(session.horseId)))
-    && (!groom || sameTrainingId(session.groomId, userId)))
-  const restrictedHorses = new Map(restrictions.data?.restrictedHorses?.map((horse) => [horse.id, horse]))
-
-  return (
-    <section className="training-panel training-session-panel" aria-labelledby="training-schedule-heading">
-      <header className="training-session-heading">
-        <div>
-          <h2 id="training-schedule-heading">{horseIds && !groom ? 'Lịch tập của tôi' : 'Lịch tập trong ngày'}</h2>
-        </div>
-        <div className="training-session-actions">
-          <label className="training-field">
-            <span>Ngày xem lịch</span>
-            <input type="date" value={date} onChange={(event) => { if (event.target.value) onDate(event.target.value) }} />
-          </label>
-          <button type="button" className="training-button" onClick={() => onDate(getOwnerToday())}>Hôm nay</button>
-        </div>
-      </header>
-      <QueryFeedback query={board} loadingText="Đang tải lịch tập…" />
-      {sessions?.length === 0 && <p className="training-session-empty" role="status">{groom ? 'Bạn chưa được giao buổi tập nào vào ngày' : 'Không có buổi tập ngày'} {formatDate(date)}.</p>}
-      {sessions?.length > 0 && (
-        <ol className="training-session-list">
-          {sessions.map((session) => {
-            const time = formatTime(session.startTime)
-            const { exercise, endTime } = readSessionVolume(session.volume)
-            const health = restrictedHorses.get(session.horseId)
-            const blocked = session.status === 'PLANNED' && health && trainingRestriction(health, session.intensity)
-            return (
-              <li key={session.id} className="training-session-row">
-                <time dateTime={session.sessionDate + (time ? 'T' + time : '')}>{time || 'Chưa có giờ'}{endTime && `–${endTime}`}</time>
-                <div className="training-session-row-info">
-                  <strong>{session.horseName}</strong>
-                  <span>{[session.horseCode, exerciseLabels[exercise], session.surfaceName || surfaceLabels[session.surface], `${dateNumber.format(session.distanceM)} m`].filter(Boolean).join(' · ')}</span>
-                  <span>{session.intensityName || intensityLabels[session.intensity]}</span>
-                  {role === 'HEAD_TRAINER' && session.groomName && <span>Nhân viên chăm ngựa · {session.groomName}</span>}
-                </div>
-                {blocked ? <span className="training-session-status" data-status="CANCELED">Tạm chặn · {blocked}</span> : <SessionStatus session={session} />}
-                <button className="training-button" type="button" onClick={() => onSession(session.id)} aria-label={'Xem buổi tập của ' + session.horseName + ' #' + session.id}>Xem buổi tập</button>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-    </section>
-  )
-}
-
-function SessionFields({ session, plan }) {
-  const today = getOwnerToday()
-  const minDate = plan?.startDate > today ? plan.startDate : today
-  const { load } = readSessionVolume(session?.volume)
-
-  return (
-    <div className="training-session-fields">
-      <label className="training-field">
-        <span>Ngày tập</span>
-        <input name="sessionDate" type="date" min={minDate} max={plan?.endDate} defaultValue={session?.sessionDate || minDate} required />
-      </label>
-      <label className="training-field">
-        <span>Giờ bắt đầu (không bắt buộc)</span>
-        <input name="startTime" type="time" defaultValue={formatTime(session?.startTime)} />
-      </label>
-      <label className="training-field">
-        <span>Cự ly (m)</span>
-        <input name="distanceM" type="number" min="200" max="5000" step="1" defaultValue={session?.distanceM ?? ''} required />
-      </label>
-      <label className="training-field">
-        <span>Mặt sân</span>
-        <select name="surface" defaultValue={session?.surface || ''} required>
-          <option value="" disabled>Chọn mặt sân</option>
-          {Object.entries(surfaceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
-      <label className="training-field">
-        <span>Cường độ</span>
-        <select name="intensity" defaultValue={session?.intensity || ''} required>
-          <option value="" disabled>Chọn cường độ</option>
-          {Object.entries(intensityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
-      <label className="training-field">
-        <span>Khối lượng bài tập</span>
-        <input name="volume" maxLength={100} defaultValue={load} placeholder="3 lượt × 200 m hoặc 20 phút chạy" />
-      </label>
-    </div>
-  )
-}
-
-function EvaluationFields() {
-  return (
-    <div className="training-session-fields">
-      <label className="training-field">
-        <span>Điểm đánh giá</span>
-        <select name="rating" defaultValue="" required>
-          <option value="" disabled>Chọn điểm từ 1 đến 5</option>
-          {[1, 2, 3, 4, 5].map((value) => <option value={value} key={value}>{value} / 5</option>)}
-        </select>
-      </label>
-      <label className="training-field training-session-wide">
-        <span>Nhận xét</span>
-        <textarea name="comment" rows="3" maxLength="1000" />
-      </label>
-      <label className="training-field training-session-wide">
-        <span>Liên kết video</span>
-        <textarea name="videoUrls" rows="3" maxLength="5010" aria-describedby="training-video-hint" />
-        <small id="training-video-hint">Mỗi dòng một liên kết HTTP hoặc HTTPS, tối đa 10 liên kết.</small>
-      </label>
-    </div>
-  )
-}
-
-function VitalsFields() {
-  return (
-    <div className="training-session-fields">
-      <label className="training-field"><span>Nhịp tim (bpm)</span><input name="heartRateBpm" type="number" min="20" max="250" step="1" required /></label>
-      <label className="training-field"><span>Thân nhiệt (°C)</span><input name="temperatureC" type="number" min="35" max="42" step="0.1" required /></label>
-      <label className="training-field"><span>Nhịp thở (lần/phút)</span><input name="respiratoryRate" type="number" min="4" max="150" step="1" /></label>
-      <label className="training-field"><span>Vận tốc (km/h)</span><input name="speedKmh" type="number" min="0.1" step="0.1" /></label>
-      <label className="training-field"><span>Cân nặng (kg)</span><input name="weightKg" type="number" min="0.1" step="0.1" /></label>
-    </div>
-  )
-}
-
-async function checkHorse(token, horseId, intensity) {
-  const fitness = await getHorseFitness({ token, id: horseId })
-  const restriction = trainingRestriction(fitness, intensity)
-  if (restriction) throw new Error(restriction)
-}
-
-async function sessionOperation(action, token, session, plan, form) {
-  if (action === 'create' || action === 'edit') {
-    const body = buildTrainingSessionRequest(form, session)
-    const horseId = session?.horseId ?? plan.horseId
-    const startTime = formatTime(body.startTime)
-    const { endTime } = readSessionVolume(body.volume)
-    const [existing] = await Promise.all([
-      startTime ? listTrainingSessions({ token, date: body.sessionDate }) : [],
-      checkHorse(token, horseId, body.intensity),
-    ])
-    if (startTime) checkSchedule(existing, { id: session?.id, horseId, startTime, endTime })
-    if (action === 'edit') return updateTrainingSession({ token, id: session.id, body })
-    return createTrainingSession({ token, planId: plan.id, body })
-  }
-  const options = { token, id: session.id }
-  switch (action) {
-    case 'assignGroom': {
-      const groomId = Number(form.get('groomId'))
-      if (!Number.isSafeInteger(groomId) || groomId < 1) throw new Error('Vui lòng nhập mã tài khoản hợp lệ.')
-      return assignTrainingGroom({ ...options, groomId })
-    }
-    case 'cancel': {
-      const reason = form.get('reason').trim()
-      if (!reason) throw new Error('Vui lòng nhập lý do hủy buổi tập.')
-      return cancelTrainingSession({ ...options, body: { reason } })
-    }
-    case 'start':
-      await checkHorse(token, session.horseId, session.intensity)
-      return startTrainingSession(options)
-    case 'complete':
-      await checkHorse(token, session.horseId, session.intensity)
-      return completeTrainingSession(options)
-    case 'evaluate': {
-      const videoUrls = [...new Set(form.get('videoUrls').split(/\r?\n/).map((line) => line.trim()).filter(Boolean))]
-      if (videoUrls.length > 10 || videoUrls.some((url) => url.length > 500 || !safeVideoLink(url))) {
-        throw new Error('Nhập tối đa 10 liên kết HTTP hoặc HTTPS, mỗi liên kết tối đa 500 ký tự.')
-      }
-      return evaluateTrainingSession({
-        ...options,
-        body: { rating: Number(form.get('rating')), comment: form.get('comment').trim() || null, videoUrls },
-      })
-    }
-    case 'vitals':
-      return recordTrainingVitals({
-        token,
-        sessionId: session.id,
-        body: {
-          heartRateBpm: Number(form.get('heartRateBpm')),
-          temperatureC: Number(form.get('temperatureC')),
-          respiratoryRate: optionalNumber(form, 'respiratoryRate'),
-          speedKmh: optionalNumber(form, 'speedKmh'),
-          weightKg: optionalNumber(form, 'weightKg'),
-        },
-      })
-  }
-}
-
-function SessionActionForm({ action, session, plan, token, onClose, onSaved }) {
-  const [error, setError] = useState(null)
-  const [uncertain, setUncertain] = useState(false)
-  const [pending, setPending] = useState(false)
-  const submitting = useRef(false)
-
-  async function submit(event) {
-    event.preventDefault()
-    if (submitting.current || uncertain) return
-    const form = new FormData(event.currentTarget)
-    submitting.current = true
-    setPending(true)
-    setError('')
-    try {
-      const result = await sessionOperation(action, token, session, plan, form)
-      onSaved(result)
-    } catch (requestError) {
-      setError(requestError)
-      if (action === 'vitals' && (!requestError.status || requestError.status >= 500)) setUncertain(true)
-    } finally {
-      submitting.current = false
-      setPending(false)
-    }
-  }
-
-  return (
-    <form className="training-session-form" onSubmit={submit}>
-      <fieldset disabled={pending}>
-        <legend>{action === 'create' ? 'Thông tin buổi tập' : actionLabels[action]}</legend>
-        {(action === 'create' || action === 'edit') && <SessionFields key={plan?.id} session={session} plan={plan} />}
-        {action === 'assignGroom' && (
-          <label className="training-field">
-            <span>Mã tài khoản nhân viên chăm ngựa</span>
-            <input name="groomId" inputMode="numeric" pattern="[1-9][0-9]*" defaultValue={session.groomId ?? ''}
-              aria-describedby="training-groom-hint" required />
-            <small id="training-groom-hint">Nhập mã trong Hồ sơ cá nhân của nhân viên đang chăm ngựa này.</small>
-          </label>
-        )}
-        {action === 'cancel' && <label className="training-field"><span>Lý do hủy</span><textarea name="reason" rows="3" maxLength="500" required /></label>}
-        {action === 'start' && <p>Bắt đầu buổi tập của {session.horseName}.</p>}
-        {action === 'complete' && <p>Xác nhận {session.horseName} đã hoàn thành buổi tập ngày {formatDate(session.sessionDate)}.</p>}
-        {action === 'evaluate' && <EvaluationFields />}
-        {action === 'vitals' && <VitalsFields />}
-        <MedicalError error={error} />
-        {uncertain && <p role="alert">Chưa xác định được kết quả lưu. Hãy tải lại buổi tập để kiểm tra sinh hiệu.</p>}
-        <div className="training-session-actions">
-          <button type="button" className="training-button" onClick={() => onClose(uncertain)}>{uncertain ? 'Tải lại buổi tập' : action === 'create' ? 'Quay lại giáo án' : 'Quay lại chi tiết'}</button>
-          <button className="training-button training-button-primary" type="submit" disabled={uncertain}>
-            {pending ? 'Đang lưu…' : {
-              create: 'Lên lịch buổi tập', edit: 'Lưu lịch tập', assignGroom: 'Lưu phân công',
-              start: 'Xác nhận bắt đầu', complete: 'Xác nhận hoàn thành', cancel: 'Xác nhận hủy', evaluate: 'Lưu đánh giá', vitals: 'Lưu sinh hiệu',
-            }[action]}
-          </button>
-        </div>
-      </fieldset>
-    </form>
-  )
 }
 
 function Warnings({ messages }) {
@@ -342,37 +43,48 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
   const temporarilyBlocked = session?.status === 'BLOCKED'
   const inProgress = session?.status === 'IN_PROGRESS'
   const done = session?.status === 'DONE'
-  const canCheckPlan = role === 'HEAD_TRAINER' && !readOnly && session?.planId != null
-    && (planned || temporarilyBlocked || inProgress || (done && !session.evaluatedAt))
+  const trainer = role === 'HEAD_TRAINER'
+  const needsTrainerActions = trainer && (planned || temporarilyBlocked || inProgress || (done && !session.evaluatedAt))
+  const canCheckPlan = !readOnly && session?.planId != null && (needsTrainerActions || (role === 'CLUB_MANAGER' && planned))
   const plan = useApiQuery(getTrainingPlan, token, { enabled: canCheckPlan, id: session?.planId, size: refreshKey })
   const trainerId = plan.data?.trainerId
-  const responsible = canCheckPlan && sameTrainingId(trainerId, userId)
-  const health = useApiQuery(getHorseFitness, token, { enabled: planned || temporarilyBlocked || inProgress || done, id: session?.horseId, size: refreshKey, keepPreviousData: true })
+  const responsible = trainer && canCheckPlan && sameTrainingId(trainerId, userId)
+  const health = useApiQuery(getHorseFitness, token, { enabled: role !== 'HORSE_OWNER' && (planned || temporarilyBlocked || inProgress), id: session?.horseId, size: refreshKey, keepPreviousData: true })
   const { reload: reloadHealth } = health
   const { reload: reloadSession } = detail
   useEffect(() => {
     function refresh() { reloadSession(); reloadHealth() }
     window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
-  }, [reloadSession, reloadHealth])
+    const interval = (planned || inProgress) && window.setInterval(() => {
+      if (!document.hidden) reloadHealth()
+    }, 30000)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.clearInterval(interval)
+    }
+  }, [reloadSession, reloadHealth, planned, inProgress])
   const blocked = health.data ? trainingRestriction(health.data, session?.intensity) : ''
   const today = getOwnerToday()
   const canComplete = !readOnly && !detail.loading && !health.loading && !detail.error && Boolean(health.data) && !blocked && !health.error
-    && !(inProgress && health.data.trainingLocked)
+    && (inProgress || session.sessionDate < today)
     && canCompleteTrainingSession(session, role, userId, trainerId, today)
-  const { exercise, endTime, load } = readSessionVolume(session?.volume)
-  const vitals = saved?.type === 'vitals' ? saved.result : health.data?.recentSessions?.find((item) => sameTrainingId(item.sessionId, sessionId))
+  const { exercise, load } = readSessionVolume(session?.volume)
+  const showResults = role !== 'HORSE_OWNER' || Boolean(session?.evaluatedAt)
+  const vitals = saved?.type === 'vitals' ? saved.result : session
+  const future = session?.sessionDate > today
+  const healthException = !health.error && (health.data?.trainingLocked || ['INJURED', 'QUARANTINE'].includes(health.data?.healthStatus))
+  const canCancel = responsible && (inProgress ? healthException : (planned || temporarilyBlocked) && (future || healthException))
 
   const canAssignGroom = planned && !readOnly && role === 'HEAD_TRAINER' && !detail.loading && !detail.error
     && assignedHorseIds?.has(String(session.horseId))
   const canEvaluate = responsible && canEvaluateTrainingSession(session)
   const canRecordVitals = done && !readOnly && role === 'VETERINARIAN' && (session.intensity === 'LIGHT' || isWithinSessionHours(session, 24))
   const actions = [
-    (planned || (temporarilyBlocked && health.data && !health.data.trainingLocked)) && responsible && !blocked && plan.data?.status === 'ACTIVE' && (temporarilyBlocked || session.sessionDate >= today) && 'edit',
+    planned && future && !readOnly && canScheduleTrainingSession(plan.data, role, userId, today) && 'edit',
     canAssignGroom && 'assignGroom',
-    planned && responsible && health.data && !health.loading && !health.error && !blocked && session.sessionDate === today && 'start',
+    planned && (responsible || groom) && health.data && !health.loading && !health.error && !blocked && session.sessionDate === today && 'start',
     canComplete && 'complete',
-    (planned || temporarilyBlocked || (inProgress && health.data?.trainingLocked && !health.error)) && responsible && 'cancel',
+    canCancel && 'cancel',
     canEvaluate && 'evaluate',
     canRecordVitals && saved?.type !== 'vitals' && 'vitals',
   ].filter(Boolean)
@@ -384,14 +96,14 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
     else detail.reload()
   }
 
-  const videos = (session?.videoUrls || []).map(safeVideoLink).filter(Boolean)
+  const videos = showResults ? (session?.videoUrls ?? []).map(safeVideoLink).filter(Boolean) : []
 
   return (
     <section className="training-panel training-session-panel" aria-labelledby="training-session-title">
       <header className="training-session-heading">
         <div>
           <h2 id="training-session-title">{session?.horseName || 'Chi tiết buổi tập'}</h2>
-          {session && <p>{session.horseCode} · {formatDate(session.sessionDate)} · {formatTime(session.startTime) || 'Chưa có giờ'}{endTime && `–${endTime}`}</p>}
+          {session && <p>{session.horseCode} · {formatDate(session.sessionDate)} · {sessionTimeRange(session) || 'Chưa có giờ'}</p>}
         </div>
         <button className="training-button" type="button" onClick={onBack}>Quay lại</button>
       </header>
@@ -399,6 +111,11 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
       {noAssignment && <p className="training-session-empty" role="status">Buổi tập này không còn được giao cho bạn.</p>}
       {session && (
         <>
+          {inProgress && !blocked && !health.data?.trainingLocked && (
+            <Suspense fallback={<p role="status">Đang dựng trường đua…</p>}>
+              <TrainingTrack horseName={session.horseName} />
+            </Suspense>
+          )}
           <dl className="training-session-details">
             <div><dt>Trạng thái</dt><dd>{planned && blocked
               ? <span className="training-session-status" data-status="CANCELED">Tạm chặn</span>
@@ -410,14 +127,18 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
             <div><dt>Khối lượng dự kiến</dt><dd>{load || '—'}</dd></div>
             {role === 'HEAD_TRAINER' && <div><dt>Nhân viên chăm ngựa</dt><dd>{session.groomName || 'Chưa phân công'}</dd></div>}
             {session.completedAt && <div><dt>Hoàn thành lúc</dt><dd>{dateTime(session.completedAt)}</dd></div>}
-            {session.rating != null && <div><dt>Điểm đánh giá</dt><dd>{session.rating} / 5</dd></div>}
-            {session.trainerComment && <div className="training-session-wide"><dt>Nhận xét của HLV</dt><dd>{session.trainerComment}</dd></div>}
+            {showResults && session.rating != null && <div><dt>Điểm đánh giá</dt><dd>{session.rating} / 5</dd></div>}
+            {showResults && session.trainerComment && <div className="training-session-wide"><dt>Nhận xét của HLV</dt><dd>{session.trainerComment}</dd></div>}
+            {done && !showResults && <div><dt>Kết quả</dt><dd>Chờ HLV đánh giá</dd></div>}
+            {session.canceledAt && <div><dt>Thời gian hủy</dt><dd>{dateTime(session.canceledAt)}</dd></div>}
+            {session.canceledByName && <div><dt>Người hủy</dt><dd>{session.canceledByName}</dd></div>}
             {session.cancelReason && <div className="training-session-wide"><dt>{temporarilyBlocked ? 'Lý do tạm chặn' : 'Lý do hủy'}</dt><dd>{session.cancelReason}</dd></div>}
             {videos.length > 0 && <div className="training-session-wide"><dt>Video buổi tập</dt><dd><ul>{videos.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{'Video ' + (index + 1)}</a></li>)}</ul></dd></div>}
           </dl>
-          {done && (vitals?.heartRateBpm != null || vitals?.temperatureC != null) && (
+          {done && showResults && (vitals?.heartRateBpm != null || vitals?.temperatureC != null || vitals?.speedKmh != null || vitals?.vitalsRecordedAt) && (
             <section className="training-distance" aria-label="Sinh hiệu sau buổi tập">
               <h3>Sinh hiệu sau buổi tập</h3>
+              {vitals.vitalsRecordedAt && <small>Ghi nhận lúc {dateTime(vitals.vitalsRecordedAt)}</small>}
               <p>{[
                 vitals.heartRateBpm != null && `Nhịp tim ${dateNumber.format(vitals.heartRateBpm)} bpm`,
                 vitals.temperatureC != null && `Thân nhiệt ${dateNumber.format(vitals.temperatureC)} °C`,
@@ -442,15 +163,12 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
           {canCheckPlan && <QueryFeedback query={plan} loadingText="Đang tải thông tin giáo án…" />}
           {((planned && !health.data) || health.error) && <QueryFeedback query={health} loadingText="Đang kiểm tra điều kiện tập…" />}
           {planned && blocked && <p className="training-error" role="alert">{blocked}</p>}
-          {inProgress && health.data?.trainingLocked && <p className="training-error" role="alert">Ngựa đang bị khóa tập. HLV phụ trách cần dừng buổi và ghi lý do hủy.</p>}
+          {inProgress && blocked && <p className="training-error" role="alert">Ngựa đang bị khóa tập. HLV phụ trách cần dừng buổi và ghi lý do hủy.</p>}
           {planned && (responsible || groom) && session.sessionDate > today && <p className="training-session-feedback">Có thể xác nhận đã tập từ ngày tập.</p>}
           {done && responsible && !session.evaluatedAt && !canEvaluate && <p className="training-session-feedback">Đã quá hạn 48 giờ để ghi đánh giá.</p>}
           {done && role === 'VETERINARIAN' && !readOnly && !canRecordVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi Vừa hoặc Nặng.</p>}
           {action && actions.includes(action) ? (
-            <SessionActionForm key={action} action={action} session={session} plan={plan.data} token={token} onClose={(reload) => {
-              setAction('')
-              if (reload) { detail.reload(); health.reload() }
-            }} onSaved={handleSaved} />
+            <SessionActionForm role={role} key={action} action={action} session={session} plan={plan.data} token={token} onClose={() => setAction('')} onSaved={handleSaved} />
           ) : (actions.length > 0 || onHorse) && (
             <div className="training-session-actions training-session-footer">
               {actions.map((item) => <button type="button" className="training-button" key={item} onClick={() => setAction(item)}>{item === 'cancel' && inProgress ? 'Dừng và hủy buổi' : actionLabels[item]}</button>)}
@@ -463,7 +181,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
   )
 }
 
-function CreateSession({ token, plan, onBack, onDone }) {
+function CreateSession({ role, token, plan, onBack, onDone }) {
   const [saved, setSaved] = useState(null)
   return (
     <section className="training-panel training-session-panel" aria-labelledby="training-new-session-title">
@@ -480,7 +198,7 @@ function CreateSession({ token, plan, onBack, onDone }) {
           <button className="training-button training-button-primary" type="button" onClick={() => onDone(saved, { created: true })}>Xem buổi tập</button>
         </div>
       ) : (
-        <SessionActionForm action="create" token={token} plan={plan} onClose={onBack} onSaved={(result) => {
+        <SessionActionForm role={role} action="create" token={token} plan={plan} onClose={onBack} onSaved={(result) => {
           if (result.warnings?.length) setSaved(result)
           else onDone(result, { created: true })
         }} />
@@ -489,14 +207,14 @@ function CreateSession({ token, plan, onBack, onDone }) {
   )
 }
 
-export default function TrainingSchedule({ token, role, userId, horseIds, assignedHorseIds, sessionId, initialAction, onSession, onBack, planToSchedule, onDone, onHorse, refreshKey, readOnly = false }) {
+export default function TrainingSchedule({ page, setPage, token, ownerHorseId, role, userId, horseIds, assignedHorseIds, sessionId, initialAction, onSession, onBack, planToSchedule, onDone, onHorse, refreshKey, readOnly = false }) {
   const [date, setDate] = useState(getOwnerToday)
-  if (planToSchedule && role === 'HEAD_TRAINER' && !readOnly) {
-    return <CreateSession key={planToSchedule.id} plan={planToSchedule} token={token} onBack={onBack} onDone={onDone} />
+  if (planToSchedule && !readOnly && canScheduleTrainingSession(planToSchedule, role, userId, getOwnerToday())) {
+    return <CreateSession role={role} key={planToSchedule.id} plan={planToSchedule} token={token} onBack={onBack} onDone={onDone} />
   }
   if (sessionId != null) {
     return <SessionDetail key={sessionId} sessionId={sessionId} initialAction={initialAction} token={token} role={role} userId={userId} assignedHorseIds={assignedHorseIds} readOnly={readOnly} onBack={onBack} onDone={onDone} onHorse={onHorse} refreshKey={refreshKey} />
   }
-  if (role === 'HORSE_OWNER') return null
+  if (role === 'HORSE_OWNER') return ownerHorseId ? <OwnerSessions page={page} setPage={setPage} key={ownerHorseId} token={token} horseId={ownerHorseId} onSession={onSession} /> : null
   return <SessionList token={token} role={role} userId={userId} horseIds={horseIds} date={date} onDate={setDate} onSession={onSession} refreshKey={refreshKey} />
 }

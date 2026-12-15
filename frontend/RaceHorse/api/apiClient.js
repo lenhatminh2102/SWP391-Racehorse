@@ -46,6 +46,7 @@ export async function apiRequest(path, { token, body, responseType, ...options }
     const fieldMessage = Object.values(data?.errors ?? {}).find((message) => typeof message === 'string')
     const error = new Error((response.status === 409 && data?.message) || fieldMessage || data?.message || data?.detail || fallback)
     error.status = response.status
+    error.code = data?.code
     error.fields = data?.errors
     throw error
   }

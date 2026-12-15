@@ -9,6 +9,18 @@ import { PageHeading, Panel, QueryFeedback } from './ManagerPanels.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import './ManagerWorkspace.css'
 
+const unavailable = {
+  audit: {
+    icon: 'list',
+    title: 'Chưa thể tra cứu lịch sử thay đổi',
+    description: 'Nhật ký hệ thống chưa được kết nối. Bạn vẫn có thể kiểm tra vai trò và trạng thái hiện tại của từng tài khoản.',
+    href: '/manager/staff',
+    action: 'Xem nhân sự',
+  },
+}
+
+const roleIcons = { CLUB_MANAGER: 'shield', GROOM: 'horse', VETERINARIAN: 'heart', HEAD_TRAINER: 'activity' }
+
 export default function ManagerWorkspace({ page, session, initialHorseId, initialAdmissionId }) {
   const { token } = session
   const roles = useApiQuery(listStaffRoles, token, { enabled: page === 'staff' || page === 'access' })
@@ -21,32 +33,35 @@ export default function ManagerWorkspace({ page, session, initialHorseId, initia
   if (page === 'access') {
     return (
       <>
-        <PageHeading page={page} />
-        <Panel title="Vai trò có thể cấp cho nhân viên">
+        <PageHeading page={page} action={<a className="mgr-primary-button" href="/manager/staff"><ManagerIcon name="users" />Quản lý nhân sự</a>} />
+        <Panel title="Vai trò có thể cấp" subtitle={roles.data && `${roles.data.length} vai trò`}>
           <QueryFeedback query={roles} loadingLabel="Đang tải danh sách vai trò…" />
           {roles.data?.length === 0 && <p className="mgr-empty">Chưa có vai trò để phân.</p>}
+          {roles.data?.length > 0 && (
+            <ul className="mgr-role-grid">
+              {roles.data.map((role) => (
+                <li className="mgr-role-card tw:flex tw:items-center tw:gap-3.5 tw:rounded-2xl tw:p-4" key={role.code}>
+                  <span className="mgr-role-icon"><ManagerIcon name={roleIcons[role.code] || 'users'} /></span>
+                  <div><h3>{role.name}</h3><small>{role.code}</small></div>
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
-        {roles.data?.length > 0 && (
-          <div className="mgr-role-grid">
-            {roles.data.map((role) => (
-              <article className="mgr-role-card" key={role.code}>
-                <div className="mgr-role-top"><span className="mgr-role-icon"><ManagerIcon name="users" /></span></div>
-                <h2>{role.name}</h2>
-                <p>{role.code}</p>
-              </article>
-            ))}
-          </div>
-        )}
       </>
     )
   }
 
+  const info = unavailable[page]
   return (
     <>
       <PageHeading page={page} />
-      <Panel title="Chưa có dữ liệu">
-        <p className="mgr-empty">API hiện tại chưa cung cấp dữ liệu cho màn hình này.</p>
-      </Panel>
+      <section className="mgr-panel mgr-unavailable tw:grid tw:justify-items-center tw:gap-3 tw:text-center">
+        <span className="mgr-role-icon"><ManagerIcon name={info.icon} /></span>
+        <h2>{info.title}</h2>
+        <p>{info.description}</p>
+        <a className="mgr-secondary-button" href={info.href}>{info.action}</a>
+      </section>
     </>
   )
 }

@@ -36,6 +36,28 @@
 .training-session-actions .training-button { min-height: 42px; }
 .training-session-actions input[type="date"] { min-width: 145px; }
 
+.training-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: clamp(.25rem, 1.5vw, 1rem);
+  gap: clamp(1px, .5vw, .5rem);
+  border-bottom: 1px solid var(--training-line);
+}
+.training-week button {
+  display: grid;
+  gap: .2rem;
+  justify-items: center;
+  padding: .65rem 0;
+  border: 0;
+  border-radius: .7rem;
+  font: 600 .78rem var(--hm-font-body);
+  color: var(--training-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.training-week time { font: 730 1.3rem var(--hm-font-display); font-variant-numeric: tabular-nums; }
+.training-week button:hover { background: var(--training-wash); }
+.training-week button[aria-pressed=true] { background: var(--training-brand); color: white; }
 .training-session-list {
   list-style: none;
   margin: 0;
@@ -44,7 +66,7 @@
 
 .training-session-row {
   display: grid;
-  grid-template-columns: minmax(70px, .45fr) minmax(0, 2fr) minmax(105px, .75fr) auto;
+  grid-template-columns: minmax(8rem, .6fr) minmax(0, 2fr) minmax(105px, .75fr) auto;
   align-items: center;
   gap: 14px;
   padding-block: 16px;
@@ -141,6 +163,46 @@
 
 .training-session-wide { grid-column: 1 / -1; }
 
+.training-video-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px dashed #bb8c69;
+  border-radius: .8rem;
+  background: #faf0e4;
+  color: #714329;
+}
+.training-video-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.training-video-picker:focus-within { outline: 2px solid #975533; outline-offset: 3px; }
+.training-video-picker span {
+  background: #63361f;
+  color: white;
+  padding: .65rem 1rem;
+  border-radius: .6rem;
+}
+.training-video-picker:hover span { background: #834829; }
+.training-video-files { margin: 0; padding: 0; list-style: none; }
+.training-video-files li {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding-block: .8rem;
+  border-bottom: 1px solid var(--training-line);
+  overflow-wrap: anywhere;
+}
+.training-video-files video { width: 100%; aspect-ratio: 16/9; border-radius: .6rem; background: #241812; }
+.training-video-files small { display: block; margin-top: .35rem; }
+
 .training-session-warnings {
   margin: 0 clamp(16px, 3vw, 26px) 14px;
   padding: 12px 14px;
@@ -166,3 +228,10 @@
 @media (max-width: 380px) {
   .training-session-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+.training-session-heading { background:var(--hm-surface); border-radius:var(--hm-radius) var(--hm-radius) 0 0; }
+.training-session-row time { border-left:3px solid var(--hm-copper-light); padding-left:.75rem; color:var(--hm-chocolate); }
+.training-session-details { background:var(--hm-paper); border-radius:.85rem; margin:1rem; }
+.training-session-details dd { overflow-wrap:anywhere; }
+.training-session-actions :is(input,button) { min-height:44px; }

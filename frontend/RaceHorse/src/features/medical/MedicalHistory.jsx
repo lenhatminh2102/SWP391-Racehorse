@@ -1,12 +1,13 @@
+import InjuryMap from './InjuryMap.jsx'
+import { readInjuries } from './injuryLocations.js'
 import { useEffect, useRef, useState } from 'react'
 import { getHorseMedicalHistory, horseHealthStatuses } from '../../../api/horseService.js'
-import { addMedicalNote, updateMedicalRecord } from '../../../api/medicalRecordsService.js'
-import { VetDialog, VetPagination } from '../../components/ui/VetControls.jsx'
+import { addMedicalNote, listInjuryLocations, updateMedicalRecord } from '../../../api/medicalRecordsService.js'
+import { VetDialog, VetIcon, VetPagination } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { MedicalError, QueryNotice } from './MedicalFeedback.jsx'
-import { mayEditRecord, recordChanges, recordLocations, vnd } from './medicalRules.js'
-import InjuryLocations from './InjuryLocations.jsx'
+import { mayEditRecord, medicalDate, vnd } from './medicalRules.js'
 
 const types = { ADMISSION: 'Khám nhập chuồng', ROUTINE: 'Khám định kỳ', FOLLOW_UP: 'Tái khám', INCIDENT: 'Khám sự cố' }
 const levels = { MILD: 'Nhẹ', MODERATE: 'Vừa', SEVERE: 'Nặng' }
@@ -24,15 +25,18 @@ async function loadHistory(options) {
 }
 
 function RecordDialog({ token, user, entry, action, latest, onClose, onSaved }) {
-  const editing = action === 'edit'
-  const [locations, setLocations] = useState(() => recordLocations(entry))
+  const initial = readInjuries(entry)
+  const [selected, setSelected] = useState(initial.selected)
   const [severity, setSeverity] = useState(entry.severity ?? '')
+  const editing = action === 'edit'
+  const routine = entry.examType === 'ROUTINE'
+  const showMap = initial.selected.length > 0 || (routine && (entry.healthStatus === 'INJURED' || initial.selected.length > 0))
+  const locations = useApiQuery(listInjuryLocations, token, { enabled: editing && showMap })
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const sending = useRef(false)
-  const clinical = !entry.recovered && entry.examType !== 'ADMISSION'
-  const canChangeSeverity = latest && clinical && !!locations.length
+  const canChangeSeverity = latest && !entry.recovered && !routine && entry.examType !== 'ADMISSION' && initial.selected.length > 0
 
   async function submit(event) {
     event.preventDefault()
@@ -42,11 +46,14 @@ function RecordDialog({ token, user, entry, action, latest, onClose, onSaved }) 
       return setError(new Error('Đã hết hạn sửa phiếu. Hãy thêm ghi chú theo dõi.'))
     }
     const form = new FormData(event.currentTarget)
-    let body
-    try {
-      body = editing ? recordChanges(form, entry, locations) : { note: form.get('note').trim() }
-    } catch (validationError) {
-      return setError(validationError)
+    if (editing && showMap) {
+      if (entry.incidentId != null && !form.get('symptoms').trim()) return setError(new Error('Nhập triệu chứng.'))
+      if (!routine && !selected.length) return setError(new Error('Chọn ít nhất một vị trí chấn thương.'))
+    }
+    const body = editing ? Object.fromEntries([...form].map(([key, value]) => [key, value.trim()])
+      .filter(([key, value]) => value !== (entry[key] ?? '') && (key !== 'followUpDate' || value))) : { note: form.get('note').trim() }
+    if (editing && showMap && JSON.stringify(selected) !== JSON.stringify(entry.injuryLocations ?? [])) {
+      body.injuryLocations = selected
     }
     if (!editing && !body.note) return setError(new Error('Nhập nội dung ghi chú.'))
     if (editing && !Object.keys(body).length) return setError(new Error('Chưa có nội dung thay đổi.'))
@@ -73,11 +80,13 @@ function RecordDialog({ token, user, entry, action, latest, onClose, onSaved }) 
     <form onSubmit={submit}>
       <fieldset className="vet-medical-form" disabled={pending || uncertain}>
         {editing ? <>
-          <label className="vet-field">Triệu chứng<textarea name="symptoms" defaultValue={entry.symptoms ?? ''} maxLength={1000} required={entry.incidentId != null} /></label>
-          <label className="vet-field">Chẩn đoán<textarea name="diagnosis" defaultValue={entry.diagnosis ?? ''} maxLength={1000} required={!!entry.diagnosis} /></label>
+          <label className="vet-field">Triệu chứng<textarea name="symptoms" defaultValue={initial.symptoms} maxLength={1000} required={entry.incidentId != null} /></label>
+          <label className="vet-field">{routine ? 'Ghi chú' : 'Chẩn đoán'}<textarea name="diagnosis" defaultValue={initial.diagnosis} maxLength={1000} required={!routine || !selected.length} /></label>
           <label className="vet-field">Phác đồ<textarea name="treatmentPlan" defaultValue={entry.treatmentPlan ?? ''} maxLength={1000} /></label>
-          {clinical && (latest || entry.examType === 'ROUTINE' || entry.severity) &&
-            <InjuryLocations token={token} value={locations} onChange={setLocations} />}
+          {showMap && <>
+            <QueryNotice query={locations} />
+            <InjuryMap routine={routine} locations={[...new Set([...(locations.data ?? []), ...initial.selected])]} selected={selected} onChange={setSelected} />
+          </>}
           {canChangeSeverity && <label className="vet-field">Mức độ<select name="severity" value={severity} onChange={(event) => setSeverity(event.target.value)}>
             <option value="" disabled>Chọn mức độ</option>{Object.entries(levels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>}
@@ -119,7 +128,9 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
   }
 
   return <section className="vet-panel">
-    <header className="vet-panel-header"><h3>{title}</h3></header>
+    <header className="vet-panel-header"><h3><VetIcon name="clipboard" />{title}</h3>
+      {query.data?.totalItems != null && <span className="vet-badge">{query.data.totalItems} phiếu</span>}
+    </header>
     <div className="vet-medical-stack">
       {allowWeightFilter && <label><input type="checkbox" checked={weightsOnly}
         onChange={(event) => { setWeightsOnly(event.target.checked); setPage(0) }} /> Chỉ xem lần có cân nặng</label>}
@@ -129,32 +140,42 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
         const canEdit = mayEditRecord(user, entry, now)
         const latest = incidentId ? query.data.latest : page === 0 && index === 0 && !weightsOnly
         const health = entry.admissionHealth
+        const injuries = readInjuries(entry)
         const facts = [
-          ['Sức khỏe', horseHealthStatuses[entry.healthStatus]], ['Triệu chứng', entry.symptoms],
-          ['Chẩn đoán', entry.diagnosis], ['Phác đồ', entry.treatmentPlan], ['Đơn thuốc ghi trước đây', entry.prescription],
-          ['Vị trí', recordLocations(entry).join(', ')], ['Mức độ', levels[entry.severity]], ['Tái khám', entry.followUpDate],
+          ['Sức khỏe', horseHealthStatuses[entry.healthStatus]], ['Triệu chứng', injuries.symptoms],
+          ['Chẩn đoán', injuries.diagnosis], ['Phác đồ', entry.treatmentPlan], ['Đơn thuốc ghi trước đây', entry.prescription],
+          ['Vị trí chấn thương', injuries.selected.join(', ')], ['Mức độ', levels[entry.severity]], ['Tái khám', medicalDate(entry.followUpDate)],
           ['Hồi phục', entry.recovered ? 'Đã xác nhận' : null], ['Phí khám', entry.examFee == null ? null : vnd.format(entry.examFee)],
           ['Cân nặng', entry.weightKg == null ? null : `${entry.weightKg} kg`],
           ['Nhịp tim', health?.heartRateBpm && `${health.heartRateBpm} bpm`],
           ['Nhịp thở', health?.respiratoryRate && `${health.respiratoryRate} lần/phút`],
           ['Thân nhiệt', health?.temperatureC && `${health.temperatureC} °C`],
-          ['Tiêm phòng gần nhất', health?.lastVaccinationDate], ['Tẩy giun gần nhất', health?.lastDewormingDate], ['Chăm sóc móng gần nhất', health?.lastFarrierDate],
+          ['Tiêm phòng gần nhất', medicalDate(health?.lastVaccinationDate)], ['Tẩy giun gần nhất', medicalDate(health?.lastDewormingDate)], ['Chăm sóc móng gần nhất', medicalDate(health?.lastFarrierDate)],
         ]
         return <details className="vet-medical-entry" key={entry.id} open={incidentId ? true : undefined}>
-          <summary><strong>#{entry.id} · {types[entry.examType] ?? 'Khám thú y'}</strong> · {entry.examDate?.replace('T', ' ').slice(0, 16)} · {entry.vetName}</summary>
+          <summary>
+            <span className="vet-row-symbol"><VetIcon name={entry.examType === 'INCIDENT' ? 'bell' : 'cross'} /></span>
+            <span className="vet-row-main"><strong>{types[entry.examType] ?? 'Khám thú y'} #{entry.id}</strong>
+              <small>{[medicalDate(entry.examDate), entry.vetName].filter(Boolean).join(' · ')}</small>
+            </span>
+            {injuries.selected.length > 0 && <span className="vet-badge" data-tone="injured">Chấn thương 3D</span>}
+            {entry.weightKg != null && <span className="vet-badge">{entry.weightKg} kg</span>}
+            <VetIcon name="chevronDown" />
+          </summary>
           <dl className="vet-medical-entry-facts">{facts.filter(([, value]) => value != null && value !== '').map(([label, value]) => (
-            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+            <div key={label} className={['Triệu chứng', 'Chẩn đoán', 'Phác đồ', 'Đơn thuốc ghi trước đây'].includes(label) ? 'tw:col-span-full' : undefined}><dt>{label}</dt><dd>{value}</dd></div>
           ))}</dl>
+          {injuries.selected.length > 0 && <InjuryMap selected={injuries.selected} />}
           {entry.medicines?.length > 0 && <section><h4>Thuốc đã kê</h4><ul>{entry.medicines.map((medicine) => <li key={medicine.supplyId}>
             {medicine.name} · {medicine.quantity} {medicine.unit} · {medicine.dosage} · {medicine.durationDays} ngày
             {medicine.instructions && <p>{medicine.instructions}</p>}
           </li>)}</ul></section>}
           {entry.notes?.length > 0 && <section><h4>Ghi chú theo dõi</h4><ul>{entry.notes.map((note) => <li key={note.id}>
-            <strong>{note.vetName} · {note.createdAt?.replace('T', ' ').slice(0, 16)}</strong><p>{note.note}</p>
+            <strong>{note.vetName}</strong><small>{medicalDate(note.createdAt)}</small><p className="tw:whitespace-pre-wrap">{note.note}</p>
           </li>)}</ul></section>}
           {vet && <div className="vet-actions">
-            {canEdit && <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'edit', latest })}>Sửa phiếu</button>}
-            <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'note', latest })}>Thêm ghi chú</button>
+            {canEdit && <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'edit', latest })}><VetIcon name="edit" />Sửa phiếu</button>}
+            <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'note', latest })}><VetIcon name="plus" />Thêm ghi chú</button>
           </div>}
         </details>
       })}

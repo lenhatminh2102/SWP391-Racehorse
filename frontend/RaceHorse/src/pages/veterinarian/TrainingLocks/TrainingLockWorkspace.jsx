@@ -6,7 +6,7 @@ import { VetDialog, VetIcon } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { medicalPaths } from '../../../routes/workspaceRoutes.js'
-import { LockImpact, MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
+import { HorsePhoto, LockImpact, MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
 import { LockHistoryRows } from '../../../features/medical/MedicalReadViews.jsx'
 import { canLiftTrainingLock } from '../../../features/medical/medicalRules.js'
 import './TrainingLocks.css'
@@ -66,7 +66,10 @@ function LockDetails({ token, horseId }) {
   return (
     <section className="vet-panel" aria-labelledby="lock-details-title">
       <header className="vet-panel-header">
-        <h2 id="lock-details-title">{horse ? horse.name : 'Trạng thái khóa tập'}</h2>
+        <div className="tw:flex tw:items-center tw:gap-3">
+          {horse && <HorsePhoto horse={horse} />}
+          <h2 id="lock-details-title">{horse ? horse.name : 'Trạng thái khóa tập'}</h2>
+        </div>
         {typeof locked === 'boolean' && <span className="vet-badge" data-tone={locked ? 'injured' : 'ready'}>
           <VetIcon name={locked ? 'lock' : 'unlock'} /> {locked ? 'Đang khóa huấn luyện' : 'Không khóa huấn luyện'}
         </span>}
@@ -91,15 +94,15 @@ function LockDetails({ token, horseId }) {
                   <VetIcon name={locked ? 'unlock' : 'lock'} />{locked ? 'Gỡ khóa tập' : 'Khóa khẩn cấp'}
                 </button>
               )}
-              <a className="vet-button" href={`${medicalPaths.health}?horseId=${horseId}`}>Xem hồ sơ y tế</a>
+              <a className="vet-button" href={`${medicalPaths.health}?horseId=${horseId}`}><VetIcon name="clipboard" />Xem hồ sơ y tế</a>
             </div>
           </>
         )}
-        {locked && !readyToLift && <p>Để gỡ khóa, phiếu mới nhất phải xác nhận hồi phục sau lần đặt khóa hiện tại.</p>}
+        {locked && !readyToLift && <p className="vet-message vet-warning">Để gỡ khóa, phiếu mới nhất phải xác nhận hồi phục sau lần đặt khóa hiện tại.</p>}
         {locked && <QueryNotice query={exams} />}
-        {result?.trainingLocked === false && <p className="vet-message" role="status">Đã gỡ khóa tập. Các buổi tập và lượt đua đã hủy không tự khôi phục. HLV có thể xếp giáo án hồi phục.</p>}
+        {result?.trainingLocked === false && <p className="vet-message" role="status">Đã gỡ khóa tập.</p>}
         <LockImpact result={result} />
-        <h3>Lịch sử khóa tập</h3>
+        <header className="vet-area-header"><h3>Lịch sử khóa tập</h3></header>
         <QueryNotice query={history} empty={!history.data?.length && 'Chưa có lịch sử khóa.'} />
         <LockHistoryRows locks={history.data ?? []} />
       </div>
@@ -133,23 +136,33 @@ export default function TrainingLockWorkspace({ token, horseId }) {
   return (
     <div className="vet-lock-workspace">
       <DashboardHeading title="Khóa huấn luyện" description="Đặt hoặc gỡ lệnh khóa tập cho từng ngựa và xem các buổi bị ảnh hưởng." />
-      <section className="vet-panel vet-lock-body" aria-label="Chọn ngựa">
-        <label className="vet-field">
-          <span>Ngựa trong câu lạc bộ</span>
-          <select value={selected} onChange={(event) => setSelected(event.target.value)} disabled={roster.loading}>
-            <option value="">Chọn ngựa</option>
-            {hasDirectHorse && <option value={selected}>Hồ sơ ngựa #{selected}</option>}
-            {horses.map((horse) => <option value={horse.id} key={horse.id}>{horse.name} · {horse.code}</option>)}
-          </select>
-        </label>
-        {roster.loading && <p role="status">Đang tải danh sách ngựa…</p>}
-        {roster.error && <div className="vet-lock-body-feedback">
-          <p className="vet-message vet-error" role="alert">{roster.error.message}</p>
-          <button className="vet-button" type="button" onClick={roster.reload}>Thử lại</button>
-        </div>}
-        {!roster.loading && !roster.error && horses.length === 0 && <p>Chưa có ngựa trong câu lạc bộ.</p>}
-      </section>
-      {selected && <LockDetails key={selected} token={token} horseId={selected} />}
+      <div className="vet-lock-grid">
+        <section className="vet-panel vet-lock-body" aria-label="Chọn ngựa">
+          <header className="tw:flex tw:gap-3 tw:items-center">
+            <span className="vet-row-symbol"><VetIcon name="horse" /></span><h2>Chọn ngựa</h2>
+          </header>
+          <label className="vet-field">
+            <span>Ngựa trong câu lạc bộ</span>
+            <select value={selected} onChange={(event) => setSelected(event.target.value)} disabled={roster.loading}>
+              <option value="">Chọn ngựa</option>
+              {hasDirectHorse && <option value={selected}>Hồ sơ ngựa #{selected}</option>}
+              {horses.map((horse) => <option value={horse.id} key={horse.id}>{horse.name} · {horse.code}</option>)}
+            </select>
+          </label>
+          {roster.loading && <p role="status">Đang tải danh sách ngựa…</p>}
+          {roster.error && <div className="vet-lock-body-feedback">
+            <p className="vet-message vet-error" role="alert">{roster.error.message}</p>
+            <button className="vet-button" type="button" onClick={roster.reload}>Thử lại</button>
+          </div>}
+          {!roster.loading && !roster.error && horses.length === 0 && <p>Chưa có ngựa trong câu lạc bộ.</p>}
+        </section>
+        {selected ? <LockDetails key={selected} token={token} horseId={selected} /> :
+          <section className="vet-panel vet-lock-placeholder">
+            <span className="vet-row-symbol"><VetIcon name="lock" /></span>
+            <h2>Trạng thái khóa tập</h2>
+            <p>Chọn ngựa để kiểm tra lệnh khóa hiện tại và lịch sử thay đổi.</p>
+          </section>}
+      </div>
     </div>
   )
 }
