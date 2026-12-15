@@ -13,6 +13,14 @@ const sections = [
   { id: 'loi-ich', label: 'Vai trò' },
 ]
 
+const demoLocationAddress = 'Đường liên thôn 8 và thôn 4, xã Cư Êbur, TP. Buôn Ma Thuột, Đắk Lắk'
+const demoLocation = 'Đoàn Thành Horse Farm, Buôn Ma Thuột, Đắk Lắk'
+const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_EMBED_KEY?.trim()
+const mapsLink = 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: demoLocation })
+const mapFrame = mapsKey
+  ? 'https://www.google.com/maps/embed/v1/place?' + new URLSearchParams({ key: mapsKey, q: demoLocation, language: 'vi' })
+  : 'https://www.google.com/maps?' + new URLSearchParams({ q: demoLocation, output: 'embed', hl: 'vi' })
+
 const previewViews = [
   {
     id: 'admissions',
@@ -230,12 +238,42 @@ export default function Home({ user = null }) {
 
       <footer className="home-footer closing">
         <div className="wrap home-shell home-footer-inner">
-          <a className="home-wordmark" href="#trang-chu" aria-label="HorseMaster, về đầu trang">
-            <img src={horseMasterLogo} alt="" width="34" height="34" />
-            <span>HorseMaster</span>
-          </a>
-          <HomeNavigation label="Điều hướng cuối trang" className="home-nav home-footer-nav" />
-          <p>© {new Date().getFullYear()} HorseMaster · <a href="https://www.pexels.com/photo/1996333/">Ảnh Pexels</a></p>
+          <div className="home-footer-brand">
+            <a className="home-wordmark" href="#trang-chu" aria-label="HorseMaster, về đầu trang">
+              <img src={horseMasterLogo} alt="" width="40" height="40" />
+              <span>HorseMaster</span>
+            </a>
+            <p>Quản lý hồ sơ, huấn luyện và chăm sóc ngựa đua tại câu lạc bộ.</p>
+          </div>
+          <div className="home-footer-links">
+            <h2>Khám phá</h2>
+            <HomeNavigation label="Điều hướng cuối trang" className="home-nav home-footer-nav" />
+          </div>
+          <section className="home-footer-location" aria-labelledby="home-location-heading">
+            <div className="home-footer-location-details">
+              <div>
+                <h2 id="home-location-heading">HorseMaster</h2>
+                <p>{demoLocationAddress}</p>
+              </div>
+              <a className="home-footer-map-link" href={mapsLink} target="_blank" rel="noreferrer">
+                Mở Google Maps <HomeArrow diagonal />
+              </a>
+            </div>
+            <iframe
+              className="home-footer-map"
+              title="Bản đồ vị trí HorseMaster"
+              src={mapFrame}
+              width="600"
+              height="240"
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          </section>
+          <div className="home-footer-bottom">
+            <small>© {new Date().getFullYear()} HorseMaster</small>
+            <a href="https://www.pexels.com/photo/1996333/">Ảnh từ Pexels</a>
+          </div>
         </div>
       </footer>
     </div>
