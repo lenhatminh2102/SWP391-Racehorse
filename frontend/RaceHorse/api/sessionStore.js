@@ -1,38 +1,38 @@
-import { AUTH_SESSION_KEY, getAccessToken } from './authService.js'
-
+export const AUTH_SESSION_KEY = 'racehorse.auth.session'
 export const SESSION_INVALIDATED_EVENT = 'racehorse:session-invalidated'
 
-function getSessionStorage() {
+function readStoredSession() {
   try {
-    return window.sessionStorage
+    return JSON.parse(window.localStorage.getItem(AUTH_SESSION_KEY) || 'null')
   } catch {
     return null
   }
 }
 
-function readStoredSession(storage) {
+export function getCurrentSession() {
+  const stored = readStoredSession()
+  if (!stored) return null
+  const { token, expiresAt } = stored
+  if (typeof token !== 'string' || !token || !Number.isFinite(expiresAt) || Date.now() >= expiresAt) {
+    window.localStorage.removeItem(AUTH_SESSION_KEY)
+    return null
+  }
+  return { token, expiresAt }
+}
+
+export function saveSession({ token, expiresAt }) {
+  if (!token || !Number.isFinite(expiresAt) || Date.now() >= expiresAt) {
+    throw new Error('Phiên đăng nhập không hợp lệ hoặc đã hết hạn.')
+  }
   try {
-    return JSON.parse(storage?.getItem(AUTH_SESSION_KEY) || 'null')
+    window.localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ token, expiresAt }))
   } catch {
-    return undefined
+    throw new Error('Vui lòng bật lưu trữ của trình duyệt để đăng nhập.')
   }
 }
 
-export function getCurrentSession() {
-  const token = getAccessToken()
-  return token ? { token } : null
-}
-
-export function saveSession({ token, expiresAt, user }) {
-  const storage = getSessionStorage()
-  if (!storage) throw new Error('Vui lòng bật lưu trữ của trình duyệt để đăng nhập.')
-  storage.setItem(AUTH_SESSION_KEY, JSON.stringify({ token, expiresAt, user }))
-}
-
 export function invalidateSession(token) {
-  if (!token) return
-  const storage = getSessionStorage()
-  if (readStoredSession(storage)?.token !== token) return
-  storage.removeItem(AUTH_SESSION_KEY)
+  if (!token || readStoredSession()?.token !== token) return
+  window.localStorage.removeItem(AUTH_SESSION_KEY)
   window.dispatchEvent(new Event(SESSION_INVALIDATED_EVENT))
 }

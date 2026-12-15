@@ -123,16 +123,18 @@ export default function App() {
     window.addEventListener('storage', syncAuthState)
     window.addEventListener('pageshow', syncAuthState)
     window.addEventListener(SESSION_INVALIDATED_EVENT, syncAuthState)
-    const intervalId = window.setInterval(syncAuthState, 1000)
+    window.addEventListener('focus', syncAuthState)
+    const expiryTimer = session?.expiresAt && window.setTimeout(syncAuthState, Math.max(0, session.expiresAt - Date.now()))
 
     return () => {
       window.removeEventListener('popstate', syncAuthState)
       window.removeEventListener('storage', syncAuthState)
       window.removeEventListener('pageshow', syncAuthState)
       window.removeEventListener(SESSION_INVALIDATED_EVENT, syncAuthState)
-      window.clearInterval(intervalId)
+      window.removeEventListener('focus', syncAuthState)
+      window.clearTimeout(expiryTimer)
     }
-  }, [])
+  }, [session?.expiresAt])
 
   useEffect(() => {
     if (!token) return

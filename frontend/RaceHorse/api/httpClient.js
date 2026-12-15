@@ -1,3 +1,5 @@
+import { invalidateSession } from './sessionStore.js'
+
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '')
 
 function extractError(payload, response) {
@@ -33,6 +35,7 @@ export async function apiRequest(path, options = {}) {
     throw new Error(`Không kết nối được BE tại ${API_BASE_URL}. Kiểm tra backend và cấu hình CORS.`)
   }
 
+  if (response.status === 401) invalidateSession(token)
   const text = await response.text()
   let payload = null
   if (text) {
