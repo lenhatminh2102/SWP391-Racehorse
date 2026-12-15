@@ -148,6 +148,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
             {session.canceledAt && <div><dt>Thời gian hủy</dt><dd>{dateTime(session.canceledAt)}</dd></div>}
             {session.canceledByName && <div><dt>Người hủy</dt><dd>{session.canceledByName}</dd></div>}
             {session.cancelReason && <div className="training-session-wide"><dt>{temporarilyBlocked ? 'Lý do tạm chặn' : 'Lý do hủy'}</dt><dd>{session.cancelReason}</dd></div>}
+            {showResults && session.videosLocked && <div className="training-session-wide"><dt>Video buổi tập</dt><dd>Buổi tập có video đánh giá. Video chỉ dành cho gói Nâng cao, hãy nâng gói để xem.</dd></div>}
             {videos.length > 0 && <div className="training-session-wide"><dt>Video buổi tập</dt><dd><ul>{videos.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{'Video ' + (index + 1)}</a></li>)}</ul></dd></div>}
           </dl>
           {done && showResults && (vitals?.heartRateBpm != null || vitals?.temperatureC != null || vitals?.speedKmh != null || vitals?.vitalsRecordedAt) && (

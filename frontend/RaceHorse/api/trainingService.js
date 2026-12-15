@@ -122,3 +122,9 @@ export function getTrainingDashboard({ token, signal }) {
 export function getHorseFitness({ id, token, signal }) {
   return apiRequest(`/api/horses/${encodeURIComponent(id)}/fitness`, { token, signal })
 }
+
+/** Báo cáo tuần của ngựa; `search` là một ngày bất kỳ trong tuần (yyyy-MM-dd), bỏ trống là tuần này. */
+export function getWeeklyReport({ token, signal, id, search }) {
+  const query = search ? '?' + new URLSearchParams({ weekOf: search }) : ''
+  return apiRequest('/api/horses/' + encodeURIComponent(id) + '/weekly-report' + query, { token, signal })
+}
