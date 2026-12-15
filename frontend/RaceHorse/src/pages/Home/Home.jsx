@@ -5,11 +5,14 @@ import liquidType from '../../assets/liquidType.mjs'
 import { useEffect, useState } from 'react'
 import { logout as logoutUser } from '../../../api/authService.js'
 import { getWorkspacePath } from '../../routes/workspaceRoutes.js'
+import HomeClubSections from './HomeClubSections.jsx'
 import './Home.css'
 
 const sections = [
   { id: 'gioi-thieu', label: 'Trang chủ' },
-  { id: 'tinh-nang', label: 'Tính năng' },
+  { id: 'dich-vu-cham-soc', label: 'Dịch vụ chăm sóc' },
+  { id: 'bang-gia', label: 'Bảng giá' },
+  { id: 'ngua-trong-clb', label: 'Ngựa trong CLB' },
   { id: 'loi-ich', label: 'Vai trò' },
 ]
 
@@ -192,7 +195,7 @@ export default function Home({ user = null }) {
                 <a className="home-action" href={workspacePath || '/register'}>
                   {workspacePath ? 'Mở khu vực của tôi' : 'Đăng ký chủ ngựa'} <HomeArrow diagonal />
                 </a>
-                <a className="home-discover" href="#tinh-nang">Khám phá <HomeArrow /></a>
+                <a className="home-discover" href="#dich-vu-cham-soc">Xem dịch vụ <HomeArrow /></a>
               </div>
             </div>
             <nav className="home-shortcuts tw:grid tw:grid-cols-3" aria-label="Xem trước tính năng">
@@ -209,6 +212,8 @@ export default function Home({ user = null }) {
             </nav>
           </div>
         </section>
+
+        <HomeClubSections workspacePath={workspacePath} />
 
         <section id="tinh-nang" className="home-product" aria-labelledby="home-product-title">
           <div id="nghiep-vu" className="wrap home-shell home-product-inner">
