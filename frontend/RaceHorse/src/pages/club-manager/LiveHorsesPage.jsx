@@ -13,6 +13,7 @@ import { getOwnerToday } from '../horse-owner/horseDates.js'
 import { HorseMedicalHistory, HorseDocumentLink } from '../horse-owner/MyHorses/HorseRecords.jsx'
 import { ReassignHorseStaff, ResponsibleStaffFields } from './HorseStaffFields.jsx'
 import { ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } from './ManagerPanels.jsx'
+import HorseDeparture from './HorseDeparture.jsx'
 import ManagerHorseForm from './ManagerHorseForm.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 
@@ -353,6 +354,7 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
           {horse?.registrationStatus === 'REJECTED' && horse.lifeStatus !== 'ACTIVE' && !horse.stallId &&
             <ManagerHorseForm horse={horse} token={token} onSaved={refresh} />}
           {horse?.lifeStatus === 'ACTIVE' && <button type="button" className="mgr-secondary-button" onClick={() => setChangingStaff(true)}>Đổi người phụ trách</button>}
+          {horse && <HorseDeparture horse={horse} token={token} onSaved={refresh} />}
           <button ref={listButton} className="mgr-secondary-button" type="button" onClick={onClose}><VetIcon name="chevronLeft" />Danh sách ngựa</button>
         </div>
       }>
@@ -524,7 +526,8 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
                       </div></td>
                       <td data-label="Chủ và ô"><span>{horse.ownerName ?? (horse.ownerId == null ? 'Chưa có chủ' : `Chủ #${horse.ownerId}`)}</span><small>{horse.stallCode ?? (horse.stallId == null ? 'Chưa xếp chuồng' : `Ô #${horse.stallId}`)}{horse.stableAreaName && ` · ${horse.stableAreaName}`}</small></td>
                       <td data-label="Sức khỏe"><Status tone={horse.healthStatus === 'ELIGIBLE' ? 'green' : horse.healthStatus === 'INJURED' ? 'red' : 'amber'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</Status>{horse.trainingLocked && <small>Đang khóa tập</small>}</td>
-                      <td data-label="Đăng ký"><span>{horseRegistrationStatuses[rosterRegistrationStatus(horse)] || '—'}</span></td>
+                      <td data-label="Đăng ký"><span>{horseRegistrationStatuses[rosterRegistrationStatus(horse)] || '—'}</span>
+                        {['RETIRED', 'SOLD', 'WITHDRAWN', 'DECEASED'].includes(horse.lifeStatus) && <small>{horseLifeStatuses[horse.lifeStatus]}</small>}</td>
                       <td><div className="mgr-list-tools mgr-horse-row-actions">
                         <a className="mgr-small-button" href={`/manager/horses?horseId=${horse.apiId}`} aria-label={`Xem hồ sơ ${horse.name}`} onClick={(event) => {
                           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
