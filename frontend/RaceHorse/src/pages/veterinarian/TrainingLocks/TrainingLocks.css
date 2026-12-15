@@ -49,3 +49,23 @@
     width: 100%;
   }
 }
+
+.vet-lock-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--vet-gap); }
+.vet-lock-grid { display: grid; grid-template-columns: minmax(17rem, 1fr) minmax(0, 2fr); align-items: start; gap: var(--vet-gap); }
+.vet-lock-body { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 1rem; padding: var(--vet-pad); }
+.vet-lock-body > .vet-area-header { margin: 1rem 0 0; }
+.vet-lock-placeholder { display: grid; gap: .85rem; justify-items: center; text-align: center; padding: clamp(2rem, 5vw, 4.5rem) 1rem; }
+.vet-lock-placeholder p { max-width: 35ch; color: var(--vet-muted); }
+.vet-lock-placeholder .vet-row-symbol { height: 3.5rem; width: 3.5rem; border-radius: 50%; }
+.vet-lock-placeholder .vet-icon { height: 1.55rem; width: 1.55rem; }
+.vet-lock-body h2, .vet-lock-placeholder h2 { font-size: 1.28rem; letter-spacing: -.02em; }
+.vet-lock-body-feedback { display: grid; justify-items: start; gap: .6rem; min-width: 0; }
+.vet-lock-body-feedback .vet-message { width: 100%; }
+.vet-lock-body-feedback .vet-message ul { margin-block: .15rem .45rem; padding-inline-start: 1.25rem; }
+.vet-lock-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 1rem; margin: 0; background: var(--vet-subtle); padding: 1rem; border-radius: .8rem; }
+.vet-lock-facts > div { min-width: 0; }
+.vet-lock-facts dt { color: var(--vet-muted); font-size: .78rem; }
+.vet-lock-facts dd { margin: .25rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
+@media (max-width: 68rem) {
+  .vet-lock-grid { grid-template-columns: minmax(0, 1fr); }
+}

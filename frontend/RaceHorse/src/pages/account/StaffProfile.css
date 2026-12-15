@@ -1,0 +1,19 @@
+.account-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: .2rem .35rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: .6rem;
+}
+
+.account-profile-link:hover,
+.account-profile-link[aria-current="page"] { background: rgba(125, 85, 54, .1); }
+.account-profile-link:focus-visible { outline: 2px solid #875337; outline-offset: 3px; }
+
+@media (max-width: 42rem) {
+  .account-profile-link .training-account-name { display: none; }
+}

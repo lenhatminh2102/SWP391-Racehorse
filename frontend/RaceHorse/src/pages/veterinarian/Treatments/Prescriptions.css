@@ -1,5 +1,3 @@
-/* Hallmark · v2.0.0 · app · RaceHorse · prescriptions */
-
 .vet-prescription-table {
   min-width: 39rem;
 }
@@ -7,6 +5,9 @@
 .vet-prescription-table .vet-record-muted {
   display: block;
 }
+
+.vet-prescription-table tbody tr:hover { background: var(--vet-subtle); }
+.vet-prescription-table td { vertical-align: top; }
 
 .vet-prescription-table time {
   white-space: nowrap;
@@ -17,7 +18,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 32rem) {
+@media (max-width: 44rem) {
   .vet-prescription-table {
     display: block;
     min-width: 0;

@@ -1,0 +1,256 @@
+.vet-roster-weekbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.vet-roster-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin-top: .45rem;
+  color: var(--manager-muted);
+  font-size: .82rem;
+}
+.vet-roster-coverage {
+  display: flex;
+  align-items: center;
+  gap: .95rem;
+  padding: 0 var(--mgr-inset) 1.1rem;
+  color: var(--manager-green);
+  font-weight: 600;
+  font-size: .82rem;
+}
+.vet-roster-coverage progress {
+  min-width: 0;
+  flex: 1;
+  height: .48rem;
+  border: 0;
+  border-radius: .5rem;
+  background: var(--mgr-wash);
+  overflow: hidden;
+  accent-color: var(--manager-green);
+}
+.vet-roster-coverage progress::-webkit-progress-bar { background: var(--mgr-wash); }
+.vet-roster-coverage progress::-webkit-progress-value { background: var(--manager-green); }
+.vet-roster-navigation,
+.vet-roster-dialog-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.vet-roster-calendar {
+  container-type: inline-size;
+  overflow: hidden;
+  border: 1px solid var(--manager-line);
+  border-radius: 1rem;
+  background: var(--manager-paper);
+  box-shadow: var(--mgr-shadow);
+}
+.vet-roster-weekbar { padding: var(--mgr-inset); }
+.vet-roster-weekbar h2 { font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.vet-roster-navigation button { min-width: 44px; }
+.vet-roster-navigation button[aria-label] { padding: 0 9px; font-size: 23px; line-height: 1; }
+.vet-roster-navigation input {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 1px solid var(--manager-line);
+  border-radius: .65rem;
+  background: var(--manager-paper);
+  color: var(--manager-ink);
+  font-size: 12px;
+}
+.vet-roster-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  border-block-start: 1px solid var(--manager-line);
+  background: var(--manager-line);
+}
+.vet-roster-day {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  gap: 0;
+  min-width: 0;
+  background: var(--manager-paper);
+}
+.vet-roster-day-heading {
+  display: flex;
+  min-height: 73px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 10px 9px 9px 12px;
+  background: var(--mgr-wash);
+}
+.vet-roster-day-heading h3 { color: var(--manager-muted); font-size: 13px; font-weight: 650; }
+.vet-roster-day-heading time {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em;
+  line-height: 1.25;
+}
+.vet-roster-day-heading h3 span { display: block; font-size: .75rem; font-weight: 500; color: var(--hm-copper-light); }
+.vet-roster-day.is-today .vet-roster-day-heading { background: var(--manager-brand); color: #fff; }
+.vet-roster-day.is-today :is(h3, button.vet-roster-day-menu) { color: #fff; }
+.vet-roster-day.is-today button.vet-roster-day-menu:hover { color: var(--manager-brand); }
+.vet-roster-day-menu {
+  display: grid;
+  width: 36px;
+  min-height: 36px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--manager-ink);
+  line-height: 1;
+}
+.vet-roster-day-menu:hover { border-color: var(--manager-line); background: var(--manager-paper); }
+.vet-roster-slot {
+  min-height: 134px;
+  padding: 11px 9px;
+  border-block-start: 1px solid var(--manager-line);
+}
+.vet-roster-slot header { padding-inline: 3px; }
+.vet-roster-slot h4 { display: flex; align-items: center; gap: .35rem; margin: 0; font-size: .85rem; font-weight: 700; }
+.vet-roster-slot h4::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: #c28637; }
+.vet-roster-slot[data-shift="AFTERNOON"] h4::before { background: var(--manager-copper); }
+.vet-roster-slot header span { color: var(--manager-muted); font-size: .76rem; white-space: nowrap; }
+.vet-roster-assigned { display: grid; gap: 5px; margin: 8px 0 0; padding: 0; list-style: none; }
+.vet-roster-assigned button,
+.vet-roster-add-slot {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: .62rem;
+  font-size: .76rem;
+  line-height: 1.35;
+  text-align: left;
+}
+.vet-roster-assigned button {
+  border-color: #cedfd3;
+  background: var(--manager-green-bg);
+  color: #254d3a;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.vet-roster-assigned button:hover { background: #dcece1; }
+.vet-roster-add-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  margin-top: .6rem;
+  border-color: var(--manager-line);
+  border-style: dashed;
+  background: transparent;
+  color: #664834;
+  font-weight: 600;
+}
+.vet-roster-add-slot:hover { background: #f6eee6; }
+.vet-roster-add-slot svg { width: 1rem; height: 1rem; flex: none; }
+.vet-roster-closed {
+  display: flex;
+  grid-row: span 2;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 119px;
+  padding: 14px 10px;
+  border-block-start: 1px solid var(--manager-line);
+  background: repeating-linear-gradient(-45deg, #fcfaf8 0 8px, #f6f2ee 8px 9px);
+  color: #67584b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.vet-roster-closed svg { width: 15px; flex: none; margin-top: 2px; }
+.vet-roster .vet-roster-notice {
+  margin-bottom: 12px;
+  padding: 9px 13px;
+  border: 1px solid #cedfd3;
+  border-radius: 8px;
+  background: var(--manager-green-bg);
+  color: #254d3a;
+}
+.vet-roster-dialog {
+  width: min(445px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  border: 1px solid var(--manager-line);
+  border-radius: 1rem;
+  background: var(--manager-paper);
+  color: var(--manager-ink);
+  box-shadow: 0 18px 54px #2c1c1538;
+}
+.vet-roster-dialog::backdrop { background: #25170eb0; }
+.vet-roster-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 19px;
+  border-bottom: 1px solid var(--manager-line);
+}
+.vet-roster-dialog-header h2 { font-size: 24px; letter-spacing: -.035em; }
+.vet-roster-dialog-header button { min-width: 38px; padding: 0; font-size: 20px; }
+.vet-roster-dialog form { padding: 18px 19px; }
+.vet-roster-dialog-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.vet-roster-dialog-fields label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+.vet-roster-dialog-fields :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--manager-line);
+  border-radius: .65rem;
+  background: var(--manager-paper);
+  color: var(--manager-ink);
+  font-weight: 400;
+}
+.vet-roster-dialog-note { line-height: 1.65; }
+.vet-roster-dialog form :is(.vet-roster-help, .vet-roster-error) { margin-top: 12px; color: var(--manager-red); }
+.vet-roster-dialog-actions { justify-content: flex-end; margin-top: 20px; }
+.vet-roster-danger {
+  margin-right: auto;
+  min-height: 38px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--manager-red);
+  font-size: 13px;
+  font-weight: 700;
+}
+.vet-roster-danger:hover { text-decoration: underline; }
+
+body:has(.vet-roster-dialog[open]) { overflow: hidden; }
+@container (max-width: 62rem) {
+  .vet-roster-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .vet-roster-day:last-child { grid-column: span 2; }
+}
+@container (max-width: 39rem) {
+  .vet-roster-days { grid-template-columns: minmax(0, 1fr); }
+  .vet-roster-day {
+    grid-row: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+  .vet-roster-day:last-child, .vet-roster-day-heading, .vet-roster-closed { grid-column: 1 / -1; }
+  .vet-roster-day-heading { min-height: 0; align-items: center; }
+  .vet-roster-day-heading > div { display: flex; flex-direction: row-reverse; align-items: center; gap: .75rem; }
+  .vet-roster-day-heading time { margin: 0; font-size: 1.12rem; }
+  .vet-roster-day-heading h3 span { display: inline-block; margin-left: .65rem; }
+  .vet-roster-slot + .vet-roster-slot { border-left: 1px solid var(--manager-line); }
+  .vet-roster-slot, .vet-roster-closed { min-height: 0; }
+  .vet-roster-day-menu { width: 2.75rem; min-height: 2.75rem; }
+}
+@container (max-width: 25rem) {
+  .vet-roster-navigation { display: grid; width: 100%; grid-template-columns: auto 1fr auto; }
+  .vet-roster-navigation input { grid-column: 1 / -1; min-width: 0; width: 100%; }
+  .vet-roster-weekbar h2 { font-size: 1.3rem; }
+}

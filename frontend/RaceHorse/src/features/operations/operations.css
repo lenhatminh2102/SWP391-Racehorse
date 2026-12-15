@@ -1,0 +1,108 @@
+.ops {
+  --ink: #39261e;
+  --line: #e5d9cf;
+  --accent: #683c28;
+  --muted: #705d51;
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ops.op-inline { display: inline-flex; }
+.ops :is(h1,h2,h3,p,fieldset) { margin: 0; }
+.ops h1 { font-size: clamp(1.55rem, 3vw, 2.05rem); line-height: 1.23; letter-spacing: -.025em; font-weight: 750; }
+.ops h2 { font-size: 1.18rem; font-weight: 700; }
+.ops h3 { font-size: 1rem; font-weight: 700; }
+.ops :is(small, .op-muted) { font-size: .87rem; color: var(--muted); }
+.ops .op-warning { color: #95421c; }
+.ops .op-tools, .ops .op-tabs, .ops footer, .ops .op-line, .op-success, .op-balance {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.ops .op-tools, .ops .op-line { align-items: end; }
+.ops article > .op-tools { align-items: center; }
+.ops .op-tabs { gap: 0 18px; border-bottom: 1px solid var(--line); }
+.ops button, .ops :is(input:not([type=checkbox]),select,textarea) {
+  border-radius: 10px;
+  border: 1px solid #d9c9bb;
+  background: #fff;
+  color: var(--ink);
+  min-height: 44px;
+  padding: 9px 13px;
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.ops button { font-size: .89rem; cursor: pointer; font-weight: 650; transition: background .16s ease; }
+.ops button:enabled:hover { background: #f7eee4; }
+.ops button:disabled { opacity: .56; cursor: default; }
+.ops button.op-primary { background: var(--accent); color: white; border-color: var(--accent); }
+.ops button.op-primary:hover { background: #492918; }
+.ops button.op-danger { background: #973c2a; color: white; }
+.ops button.op-danger:hover { background: #752a1c; }
+.ops .op-tabs button {
+  background: transparent; border-radius: 0; padding: 8px 2px 12px;
+  border: 0; border-bottom: 3px solid transparent; color: var(--muted);
+}
+.ops .op-tabs button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+.ops :focus-visible { outline: 3px solid #ad724a; outline-offset: 2px; }
+.ops .op-list { display: grid; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+.ops .op-list > :is(article,p,div) { padding: 18px clamp(14px,2vw,24px); }
+.ops .op-list > * + * { border-top: 1px solid var(--line); }
+.ops article { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; min-width: 0; }
+.ops article > div { min-width: 0; max-width: 100%; }
+.ops article p { margin-top: .3rem; font-size: .92rem; }
+.ops summary { cursor: pointer; color: var(--accent); font-weight: 650; padding-block: 6px; }
+.ops details[open] summary { margin-bottom: 8px; }
+.ops .op-dialog {
+  width: min(680px, 94vw); box-sizing: border-box; max-height: 90dvh; overflow-y: auto;
+  padding: clamp(18px, 3vw, 30px); border: 0; margin: auto;
+  background: #fffdfa; color: var(--ink); border-radius: 18px; box-shadow: 0 12px 48px #27140d35;
+}
+.ops .op-dialog::backdrop { background: rgb(33 20 13 / 54%); }
+.ops .op-dialog fieldset { padding: 20px 0; border: none; min-width: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.ops .op-dialog footer { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 16px; }
+.ops label { display: grid; gap: 6px; min-width: 0; font-size: .88rem; font-weight: 650; }
+.ops label.op-check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.ops input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; flex: none; }
+.ops label :is(input,textarea,select) { font-weight: 450; font-size: 16px; }
+.ops .op-line label { flex: 1 1 120px; }
+.ops .op-wide, .ops fieldset > p { grid-column: 1 / -1; width: 100%; flex-basis: 100%; }
+.ops [role=alert] { color: #912f1a; padding: 10px; background: #fff1e8; border-radius: 8px; margin-bottom: 12px; }
+.ops .op-success, .ops .op-balance { justify-content: space-between; padding: 12px 18px; background: #f1e7db; border-radius: 12px; }
+.ops .op-success { background: #edf4e8; color: #345329; }
+.ops .op-balance strong { font-size: 1.42rem; font-variant-numeric: tabular-nums; }
+.ops .op-link {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 6px 8px;
+  color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: 4px;
+}
+.ops .op-dose { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 6px; background: #f0e5d8; color: var(--accent); font-size: .85rem; }
+.ops .op-progress {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 18px 20px; border: 1px solid var(--line); background: #fffaf4; border-radius: 14px;
+}
+.ops .op-progress > div:first-child { display: grid; gap: 7px; flex: 1 1 180px; }
+.ops .op-progress progress { width: 100%; max-width: 360px; height: 9px; accent-color: var(--accent); }
+.ops .op-progress button[aria-pressed=true] { background: var(--accent); color: white; border-color: var(--accent); }
+.ops article[data-overdue=true] h3 { color: #993b18; }
+.ops .op-race-summary { padding: clamp(18px, 2.4vw, 32px); background: #512e20; color: #fffaf3; border-radius: 16px; }
+.ops .op-race-summary h2 { color: inherit; }
+.ops .op-race-summary dl { margin: 16px 0 0; display: flex; gap: 16px 42px; flex-wrap: wrap; }
+.ops .op-race-summary dt { color: #f6d9bc; font-size: .9rem; }
+.ops .op-race-summary dd { margin: 2px 0 0; font-size: clamp(1.3rem, 2.5vw, 1.9rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .ops .op-progress { padding: 14px; }
+  .ops .op-progress .op-tools { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+  .ops .op-progress button { padding-inline: 5px; }
+  .ops .op-progress button:first-child { grid-column: 1 / -1; }
+  .ops .op-dialog fieldset { grid-template-columns: minmax(0,1fr); }
+  .ops .op-tools > label { width: 100%; }
+  .ops .op-line { padding-block: 8px; border-top: 1px solid var(--line); }
+  .ops .op-line label { flex-basis: 100%; }
+  .ops article { align-items: start; flex-direction: column; }
+  .ops .op-tabs { gap: 4px 12px; }
+  .ops label, .ops .op-tools { max-width: 100%; }
+}

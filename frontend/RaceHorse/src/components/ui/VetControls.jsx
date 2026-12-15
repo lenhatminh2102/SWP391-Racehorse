@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 const icons = {
+  activity: <path d="M2 12h5l3-8 4 16 3-8h5" />,
+  dashboard: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></>,
@@ -20,6 +22,8 @@ const icons = {
   cross: <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z" />,
   close: <path d="m6 6 12 12M6 18 18 6" />,
   arrowRight: <path d="M4 12h16m-6-6 6 6-6 6" />,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
+  phone: <path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a13 13 0 0 1-7-7l2-2-2-5Z" />,
   logout: <><path d="M10 17l5-5-5-5m5 5H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
 }
 
@@ -43,6 +47,7 @@ export function VetDialog({ title, onClose, children }) {
 
   return (
     <dialog ref={dialog} className="vet-dialog" aria-labelledby={titleId} onCancel={(event) => {
+      event.stopPropagation()
       event.preventDefault()
       onClose()
     }}>

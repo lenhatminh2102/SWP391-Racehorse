@@ -1,0 +1,555 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { admissionShiftLabels, assignAdmissionVet, changeAdmission, checkAdmissionPapers, getAdmission, listVetShifts, listWaitingAdmissions } from '../../../api/admissionService.js'
+import { apiAssetUrl } from '../../../api/apiClient.js'
+import { VetIcon } from '../../components/ui/VetControls.jsx'
+import {
+  getHorse, getHorseReview, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseLifeStatuses,
+  horseRegistrationStatuses, horseSexes, listHorseDocuments,
+} from '../../../api/horseService.js'
+import { listManagedStalls, listManagerHorses, listStaffWorkload, reviewHorse } from '../../../api/managerService.js'
+import StallSelect from './StallSelect.jsx'
+import { canAdmit, stallChoices } from './stallRules.js'
+import { getOwnerToday } from '../horse-owner/horseDates.js'
+import { HorseMedicalHistory, HorseDocumentLink } from '../horse-owner/MyHorses/HorseRecords.jsx'
+import { ReassignHorseStaff, ResponsibleStaffFields } from './HorseStaffFields.jsx'
+import { ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } from './ManagerPanels.jsx'
+import HorseDeparture from './HorseDeparture.jsx'
+import ManagerHorseForm from './ManagerHorseForm.jsx'
+import { useApiQuery } from '../../hooks/useApiQuery.js'
+
+const reviewActions = {
+  'refer-to-vet': ['Hẹn khám nhập chuồng', 'Đã xử lý yêu cầu chuyển thú y. Kiểm tra trạng thái nhập chuồng để xem kết quả.'],
+  'papers-check': ['Xác nhận giấy tờ', 'Đã xác nhận giấy tờ gốc.'],
+  wait: ['Đưa vào hàng chờ', 'Đã đưa hồ sơ vào hàng chờ và thông báo cho chủ ngựa.'],
+  admit: ['Nhận vào CLB', 'Đã nhận ngựa vào CLB và xếp ô chuồng.'],
+  reject: ['Từ chối hồ sơ', 'Đã từ chối hồ sơ.'],
+  return: ['Trả hồ sơ để bổ sung', 'Đã trả hồ sơ để chủ ngựa bổ sung.'],
+  schedule: ['Hẹn khám nhập chuồng', 'Đã hẹn khám nhập chuồng và thông báo cho bác sĩ được giao.'],
+  reschedule: ['Đổi lịch khám', 'Đã đổi lịch khám nhập chuồng.'],
+  'assigned-vet': ['Đổi bác sĩ khám', 'Đã cập nhật bác sĩ khám nhập chuồng.'],
+}
+
+const arrivalActions = ['schedule', 'reschedule', 'refer-to-vet']
+const rosterActions = ['refer-to-vet', 'schedule', 'reschedule', 'assigned-vet', 'papers-check', 'admit', 'wait', 'reject']
+const statusUnavailable = 'Chỉ hồ sơ đang được xử lý mới có thao tác chỉnh sửa trạng thái.'
+
+function canReviewAdmission(horse) {
+  return rosterRegistrationStatus(horse) === 'SUBMITTED'
+}
+
+function rosterRegistrationStatus(horse) {
+  if (horse.lifeStatus === 'PENDING_ADMISSION' && horse.registrationStatus === 'APPROVED') return 'SUBMITTED'
+  return horse.registrationStatus
+}
+
+function dateLabel(date) {
+  return date ? date.split('-').reverse().join('/') : '—'
+}
+
+function loadAdmission({ id, token, signal }) {
+  return getAdmission(id, { token, signal })
+}
+
+function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
+  const registrationOnly = Boolean(onClose)
+  const statusDialog = useRef(null)
+  const titleId = useId()
+  const [action, setAction] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [arrivalDate, setArrivalDate] = useState('')
+  const [shiftType, setShiftType] = useState('')
+  const review = useApiQuery(admissionId == null ? getHorseReview : loadAdmission, token, {
+    id: admissionId ?? horse.id, keepPreviousData: true,
+  })
+  const dossier = review.data
+  const reservedStall = dossier?.reservedStall
+  const canReserveStall = action === 'schedule' || action === 'refer-to-vet'
+  const [stallId, setStallId] = useState('')
+  const needsStallOptions = canReserveStall || action === 'admit'
+  const stalls = useApiQuery(listManagedStalls, token, { enabled: needsStallOptions })
+  const workload = useApiQuery(listStaffWorkload, token, { enabled: action === 'admit' && !registrationOnly })
+  const availableStalls = stallChoices(stalls.data ?? [], action === 'admit' ? dossier : null)
+  const target = availableStalls.find((stall) => String(stall.id) === stallId)
+  const today = getOwnerToday()
+  const arrived = dossier?.arrivalDate && dossier.arrivalDate <= today
+  const selectsArrivalDate = arrivalActions.includes(action)
+  const changesVet = action === 'assigned-vet'
+  const usesVetShifts = selectsArrivalDate || changesVet
+  const shifts = useApiQuery(listVetShifts, token, { id: arrivalDate, enabled: usesVetShifts && Boolean(arrivalDate && shiftType) })
+  const onDuty = shifts.data?.filter((shift) => shift.shiftDate === arrivalDate && shift.shiftType === shiftType) ?? []
+  const shiftUnavailable = usesVetShifts && (!onDuty.length || shifts.loading || Boolean(shifts.error))
+  const examApproved = canAdmit(dossier, today)
+  const waitingForExam = dossier?.status === 'SCHEDULED' && dossier.exam?.approvedForAdmission == null
+  const { reload, loading } = review
+  useEffect(() => {
+    if (!waitingForExam || action || loading) return
+    function refreshIfVisible() {
+      if (!document.hidden) reload()
+    }
+    const timer = window.setTimeout(refreshIfVisible, 15000)
+    document.addEventListener('visibilitychange', refreshIfVisible)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refreshIfVisible)
+    }
+  }, [waitingForExam, action, loading, reload])
+  const actions = []
+
+  useEffect(() => {
+    const dialog = statusDialog.current
+    if (!dialog) return
+    dialog.showModal()
+    return () => dialog.close()
+  }, [registrationOnly])
+  if ((dossier || !review.loading) && !review.error) {
+    if (!dossier && horse.registrationStatus === 'SUBMITTED' && !horse.external) actions.push('refer-to-vet', 'reject')
+    if (dossier?.status === 'SUBMITTED') actions.push('schedule', 'wait', 'return', 'reject')
+    if (dossier?.status === 'WAITING_STALL') actions.push(examApproved ? 'admit' : 'schedule', 'reject')
+    if (dossier?.status === 'SCHEDULED') {
+      if (arrived && !dossier.papersChecked) actions.push('papers-check')
+      if (!dossier.exam) {
+        if (!dossier.papersChecked || !dossier.shiftType) actions.push('reschedule')
+        if (dossier.arrivalDate && dossier.shiftType) actions.push('assigned-vet')
+      }
+      if (examApproved) actions.push('admit', 'wait')
+      actions.push('reject')
+    }
+  }
+
+  const availableActions = registrationOnly ? actions.filter((value) => rosterActions.includes(value)) : actions
+
+  function openAction(value) {
+    setError('')
+    setArrivalDate(value === 'assigned-vet' || dossier?.arrivalDate >= today ? dossier?.arrivalDate ?? '' : today)
+    setShiftType(dossier?.shiftType ?? '')
+    setStallId('')
+    if (value === 'admit' || value === 'schedule' || value === 'refer-to-vet') stalls.reload()
+    setAction(value)
+  }
+
+  async function submit(event) {
+    event.preventDefault()
+    if (pending || !availableActions.includes(action)) return
+    const fields = new FormData(event.currentTarget)
+    let body
+    if (action === 'wait') {
+      body = { queueReason: fields.get('queueReason') }
+    } else if (action === 'papers-check') {
+      body = { papersMatch: true, scannedMicrochipId: fields.get('scannedMicrochipId') || null }
+    } else if (action === 'admit') {
+      if (!examApproved || !target) {
+        setError('Vui lòng chọn ô chuồng còn trống.')
+        return
+      }
+      body = {
+        stallId: target.id,
+        trainerId: Number(fields.get('trainerId')) || null,
+        vetId: Number(fields.get('vetId')) || null,
+      }
+    } else if (usesVetShifts) {
+      const vetId = changesVet ? Number(fields.get('vetId')) : null
+      if (shiftUnavailable || (changesVet && !vetId)) return
+      body = changesVet ? { vetId } : { arrivalDate, shiftType, vetId }
+      if (canReserveStall) {
+        body.skipReason = fields.get('skipReason').trim() || null
+        if (stallId && !target) return
+        body.stallId = target?.id ?? null
+      }
+    } else {
+      const reason = fields.get('reason').trim()
+      if (!reason) {
+        setError('Vui lòng nhập lý do.')
+        return
+      }
+      body = { reason }
+    }
+    setPending(true)
+    setError('')
+    try {
+      const result = action === 'papers-check'
+        ? await checkAdmissionPapers({ token, id: dossier.id, body })
+        : changesVet ? await assignAdmissionVet({ token, id: dossier.id, body })
+          : dossier ? await changeAdmission({ token, id: dossier.id, action, body })
+        : await reviewHorse({ token, id: horse.id, action, body })
+      const message = action === 'schedule' && result?.status === 'WAITING_STALL'
+        ? 'Hồ sơ đang trong hàng chờ nhập chuồng.'
+        : reviewActions[action][1]
+      const vetMessage = selectsArrivalDate && result?.assignedVetName ? `Bác sĩ khám: ${result.assignedVetName}.` : ''
+      const messages = result?.warnings || []
+      if (!registrationOnly) {
+        setAction('')
+        review.reload()
+      }
+      onSaved([message, vetMessage, ...messages].filter(Boolean).join(' '))
+    } catch (requestError) {
+      setError(requestError.message)
+      if (needsStallOptions && [400, 404, 409].includes(requestError.status)) {
+        setStallId('')
+        stalls.reload()
+        if (action === 'admit') {
+          setAction('')
+          review.reload()
+        }
+      }
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const content = (
+    <>
+      {!dossier && <QueryFeedback query={review} loadingLabel="Đang tải thông tin xét duyệt…" />}
+      <div className="mgr-live-content">
+        {!dossier && availableActions.includes('refer-to-vet') && <p>Hồ sơ ngựa này chưa có mã nhập chuồng. Chọn ngày ngựa đến để chuyển thú y.</p>}
+        {registrationOnly && !dossier && (
+          <dl className="mgr-details">
+            <div><dt>Trạng thái hiện tại</dt><dd>{horseRegistrationStatuses[horse.registrationStatus] || 'Chưa cập nhật'}</dd></div>
+          </dl>
+        )}
+        {registrationOnly && !review.loading && !review.error && (
+          availableActions.length === 0 ? <p>{statusUnavailable}</p>
+            : !availableActions.includes('admit') && <p>Quản lý có thể duyệt từ ngày hẹn, sau khi đối chiếu giấy tờ và có kết luận đủ điều kiện của bác sĩ.</p>
+        )}
+        {dossier && (
+          <dl className="mgr-details">
+            <div><dt>Chủ ngựa</dt><dd>{dossier.owner?.fullName || '—'}</dd></div>
+            <div><dt>Trạng thái nhập chuồng</dt><dd>{dossier.statusLabel}</dd></div>
+            {dossier.status === 'RETURNED' && dossier.returnReason && <div><dt>Lý do trả lại</dt><dd>{dossier.returnReason}</dd></div>}
+            {dossier.queue && <div><dt>Hàng chờ</dt><dd>Vị trí {dossier.queue.position} · {dossier.queue.reasonLabel}</dd></div>}
+            <div><dt>Ngày hẹn</dt><dd>{dateLabel(dossier.arrivalDate)}</dd></div>
+            {dossier.shiftType && <div><dt>Buổi khám</dt><dd>{admissionShiftLabels[dossier.shiftType]}</dd></div>}
+            {dossier.assignedVetName && <div><dt>Bác sĩ khám</dt><dd>{dossier.assignedVetName}</dd></div>}
+            {reservedStall && <div><dt>Ô chuồng đã giữ</dt><dd>{reservedStall.code}</dd></div>}
+            <div><dt>Giấy tờ gốc</dt><dd>{dossier.papersChecked ? 'Đã đối chiếu' : 'Chưa đối chiếu'}</dd></div>
+            <div><dt>Kết quả khám</dt><dd>{dossier.exam?.approvedForAdmission == null ? 'Chưa có quyết định' : dossier.exam.approvedForAdmission ? 'Đủ điều kiện tiếp nhận' : 'Không đủ điều kiện tiếp nhận'}</dd></div>
+          </dl>
+        )}
+        {!action && availableActions.length > 0 && (
+          <div className="mgr-list-tools">
+            {availableActions.map((value, index) => (
+              <button key={value} type="button" onClick={() => openAction(value)}
+                className={value === 'reject' ? 'mgr-secondary-button mgr-danger' : index === 0 ? 'mgr-primary-button' : 'mgr-secondary-button'}>
+                {reviewActions[value][0]}
+              </button>
+            ))}
+          </div>
+        )}
+        {!action && error && <p className="mgr-form-error" role="alert">{error}</p>}
+        {action && (
+          <form key={action} className="mgr-fields" onSubmit={submit}>
+            <h3>{reviewActions[action][0]}</h3>
+            {action === 'wait' && <label>Lý do chờ
+              <select name="queueReason" required>
+                {dossier.status === 'SUBMITTED' && <option value="NO_STALL">Hết ô chuồng</option>}
+                <option value="NO_STAFF">Thiếu nhân sự</option>
+              </select>
+            </label>}
+            {action === 'papers-check' && (
+              <>
+                <label className="mgr-check-field"><input type="checkbox" required />Giấy tờ gốc khớp với hồ sơ</label>
+                <label>Mã microchip đã quét<input name="scannedMicrochipId" inputMode="numeric" pattern="[0-9]{15}" title="Gồm 15 chữ số" disabled={!horse.microchipId} /></label>
+              </>
+            )}
+            {needsStallOptions && (
+              <>
+                <QueryFeedback query={stalls} loadingLabel="Đang tải danh sách ô chuồng trống…" />
+                {stalls.data && !availableStalls.length && (
+                  <p>{canReserveStall ? 'Hiện chưa có ô trống. Hồ sơ sẽ vào hàng chờ nếu vẫn hết ô khi lưu.' : 'Hiện chưa có ô chuồng trống.'}</p>
+                )}
+                {stalls.data && <StallSelect stalls={availableStalls} value={target ? stallId : ''} onChange={setStallId}
+                  allowAuto={canReserveStall} disabled={pending} />}
+                {action === 'admit' && !registrationOnly && <ResponsibleStaffFields query={workload} />}
+              </>
+            )}
+            {selectsArrivalDate && <>
+              <label>Ngày ngựa đến<input type="date" name="arrivalDate" min={today} value={arrivalDate} onChange={(event) => setArrivalDate(event.target.value)} required /></label>
+              <label>Buổi khám<select name="shiftType" value={shiftType} onChange={(event) => setShiftType(event.target.value)} required>
+                <option value="">Chọn buổi khám</option>
+                {Object.entries(admissionShiftLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select></label>
+              {canReserveStall && <label>Lý do bỏ qua hàng chờ (nếu còn hồ sơ đứng trước)<textarea name="skipReason" maxLength={500} /></label>}
+            </>}
+            {usesVetShifts && shiftType && <>
+              <QueryFeedback query={shifts} loadingLabel="Đang tải lịch trực thú y…" />
+              {changesVet && <label>Bác sĩ khám<select name="vetId" defaultValue="" required disabled={shiftUnavailable}>
+                <option value="" disabled>Chọn bác sĩ trực</option>
+                {onDuty.map((shift) => <option key={shift.id} value={shift.vetId}>{shift.vetName}</option>)}
+              </select></label>}
+              {selectsArrivalDate && onDuty.length > 0 && (
+                <dl className="mgr-shift-vets mgr-field-actions" aria-live="polite">
+                  <dt>{onDuty.length === 1 ? 'Bác sĩ khám' : 'Bác sĩ trực ca'}</dt>
+                  <dd>{onDuty.map((shift) => shift.vetName).join(', ')}</dd>
+                  {onDuty.length > 1 && <dd className="mgr-shift-vets-note">Hệ thống sẽ tự phân công bác sĩ khi lưu.</dd>}
+                </dl>
+              )}
+              {shifts.data && onDuty.length === 0 && <p>Chưa có bác sĩ trực buổi này. <a className="mgr-link" href={`/manager/vet-shifts?weekOf=${encodeURIComponent(arrivalDate)}`}>Mở lịch trực thú y</a></p>}
+            </>}
+            {['reject', 'return'].includes(action) && <label className="mgr-field-full">Lý do<textarea name="reason" maxLength={500} required /></label>}
+            {error && <p className="mgr-form-error" role="alert">{error}</p>}
+            <div className="mgr-list-tools mgr-field-actions">
+              <button className={action === 'reject' ? 'mgr-primary-button mgr-danger' : 'mgr-primary-button'} type="submit" disabled={pending || (action === 'admit' && (!examApproved || !target)) || (canReserveStall && !stalls.data) || shiftUnavailable}>
+                {pending ? 'Đang lưu…' : action === 'admit' ? 'Xác nhận tiếp nhận' : reviewActions[action][0]}
+              </button>
+              <button className="mgr-secondary-button" type="button" disabled={pending} onClick={() => { setAction(''); setError('') }}>Hủy</button>
+            </div>
+          </form>
+        )}
+      </div>
+    </>
+  )
+
+  if (!registrationOnly) return <Panel title="Xét duyệt hồ sơ">{content}</Panel>
+
+  return (
+    <dialog ref={statusDialog} className="mgr-registration-dialog" aria-labelledby={titleId} onCancel={(event) => {
+      event.preventDefault()
+      if (!pending) onClose()
+    }}>
+      <header className="mgr-panel-heading">
+        <div><h2 id={titleId}>Chỉnh sửa trạng thái</h2><p>{horse.name} · {horse.code}</p></div>
+        <button type="button" className="mgr-secondary-button" onClick={onClose} disabled={pending}>Đóng</button>
+      </header>
+      {content}
+    </dialog>
+  )
+}
+
+function horseIdFromUrl() {
+  const value = new URLSearchParams(window.location.search).get('horseId')
+  const id = Number(value)
+  return /^[1-9]\d*$/.test(value ?? '') && Number.isSafeInteger(id) ? id : null
+}
+
+function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
+  const detail = useApiQuery(getHorse, token, { id })
+  const [changingStaff, setChangingStaff] = useState(false)
+  const listButton = useRef(null)
+  const privateDraft = detail.data?.registrationStatus === 'DRAFT'
+  const horse = privateDraft ? null : detail.data
+
+  useEffect(() => { listButton.current?.focus() }, [])
+  function refresh(message) {
+    setChangingStaff(false)
+    detail.reload()
+    onSaved(message)
+  }
+  const fields = horse && [
+    ['Mã ngựa', horse.code], ['Giống', horseBreeds[horse.breed]], ['Giới tính', horseSexes[horse.sex]],
+    ['Ngày sinh', dateLabel(horse.birthDate)], ['Màu lông', horse.color],
+    ['Cân nặng', horse.weightKg != null && `${horse.weightKg} kg`], ['Mã microchip', horse.microchipId],
+    ['Số đăng ký', horse.registrationNo], ['Chủ ngựa', horse.ownerName ?? (horse.ownerId != null ? `Chủ #${horse.ownerId}` : null)],
+    ['Ngựa bố', horse.sire?.name ?? (horse.sireId == null ? null : `Ngựa #${horse.sireId}`)],
+    ['Ngựa mẹ', horse.dam?.name ?? (horse.damId == null ? null : `Ngựa #${horse.damId}`)],
+    ['Ô chuồng', horse.stallCode ? [horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ') : horse.stallId != null && `#${horse.stallId}`],
+    ['Sức khỏe', horseHealthStatuses[horse.healthStatus]], ['Tình trạng', horseLifeStatuses[horse.lifeStatus]],
+    ['Đăng ký', horseRegistrationStatuses[horse.registrationStatus]],
+    ['Khóa huấn luyện', horse.trainingLocked == null ? null : horse.trainingLocked ? 'Đang khóa' : 'Không khóa'],
+    ['Tiền sử sức khỏe', horse.declaredMedicalHistory],
+  ]
+  return (
+    <>
+      <Panel title={horse?.name || 'Chi tiết hồ sơ'} action={
+        <div className="mgr-list-tools">
+          {horse?.registrationStatus === 'REJECTED' && horse.lifeStatus !== 'ACTIVE' && !horse.stallId &&
+            <ManagerHorseForm horse={horse} token={token} onSaved={refresh} />}
+          {horse?.lifeStatus === 'ACTIVE' && <button type="button" className="mgr-secondary-button" onClick={() => setChangingStaff(true)}>Đổi người phụ trách</button>}
+          {horse && <HorseDeparture horse={horse} token={token} onSaved={refresh} />}
+          <button ref={listButton} className="mgr-secondary-button" type="button" onClick={onClose}><VetIcon name="chevronLeft" />Danh sách ngựa</button>
+        </div>
+      }>
+        <QueryFeedback query={detail} loadingLabel="Đang tải hồ sơ ngựa…" />
+        {privateDraft && <p className="mgr-empty" role="alert">Không tìm thấy hồ sơ ngựa có thể xem.</p>}
+        {fields && (
+          <div className="mgr-profile">
+            {horse.photoUrl && <img className="mgr-horse-detail-photo" src={apiAssetUrl(horse.photoUrl)} alt={`Ảnh của ${horse.name}`} />}
+            <dl className="mgr-live-content mgr-details">
+              {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value === false || value == null || value === '' ? '—' : value}</dd></div>)}
+              {horse.reviewReason && <div className="mgr-field-full"><dt>Lý do xét duyệt</dt><dd>{horse.reviewReason}</dd></div>}
+            </dl>
+          </div>
+        )}
+      </Panel>
+      {changingStaff && <ReassignHorseStaff token={token} id={id} onClose={() => setChangingStaff(false)} onSaved={() => refresh('Đã cập nhật người phụ trách.')} />}
+      {horse && (canReviewAdmission(horse) || admissionId != null) &&
+        <HorseReview token={token} horse={horse} admissionId={admissionId} onSaved={refresh} />}
+      {horse && <HorseDocuments token={token} id={horse.id} />}
+      {horse && <Panel title="Bệnh án"><div className="mgr-live-content"><HorseMedicalHistory token={token} id={horse.id} buttonClass="mgr-small-button" /></div></Panel>}
+    </>
+  )
+}
+
+function HorseDocuments({ token, id }) {
+  const documents = useApiQuery(listHorseDocuments, token, { id })
+  return <Panel title="Giấy tờ hồ sơ ngựa">
+    <QueryFeedback query={documents} loadingLabel="Đang tải giấy tờ…" />
+    <div className="mgr-live-content">
+      {documents.data?.length === 0 && <p>Chưa có giấy tờ đính kèm.</p>}
+      {documents.data?.map((file) => {
+        const label = file.fileName || horseDocumentTypes[file.docType] || file.docType
+        return <HorseDocumentLink key={`${file.source || 'HORSE'}:${file.admissionId || ''}:${file.id}`} file={file} token={token} className={file.source === 'ADMISSION' ? 'mgr-small-button' : 'mgr-link'}>{label}</HorseDocumentLink>
+      })}
+    </div>
+  </Panel>
+}
+
+export default function LiveHorsesPage({ token, initialHorseId, initialAdmissionId }) {
+  const [page, setPage] = useState(0)
+  const [search, setSearch] = useState('')
+  const [healthFilter, setHealthFilter] = useState('all')
+  const [registrationFilter, setRegistrationFilter] = useState('all')
+  const [selectedId, setSelectedId] = useState(() => initialHorseId ?? horseIdFromUrl())
+  const [statusHorse, setStatusHorse] = useState(null)
+  const statusOpener = useRef(null)
+  const registrationFilterControl = useRef(null)
+  const [showWaiting, setShowWaiting] = useState(false)
+  const [message, setMessage] = useState('')
+  const horses = useApiQuery(listManagerHorses, token, { keepPreviousData: true })
+  const selectedHorse = horses.data?.find((horse) => horse.apiId === selectedId)
+  const waiting = useApiQuery(listWaitingAdmissions, token, { enabled: showWaiting && !selectedId })
+  const term = search.trim().toLocaleLowerCase('vi')
+  const filtered = horses.data?.filter((horse) => `${horse.name} ${horse.id}`.toLocaleLowerCase('vi').includes(term)
+    && (registrationFilter === 'all' || rosterRegistrationStatus(horse) === registrationFilter)
+    && (healthFilter === 'all' || (healthFilter === 'UNASSESSED' ? !horse.healthStatus : horse.healthStatus === healthFilter)))
+  const totalPages = Math.ceil((filtered?.length ?? 0) / 20)
+  const currentPage = Math.min(page, Math.max(0, totalPages - 1))
+  const visible = filtered?.slice(currentPage * 20, (currentPage + 1) * 20)
+
+  useEffect(() => {
+    if (initialHorseId != null) return
+    function restoreSelection() {
+      setMessage('')
+      setStatusHorse(null)
+      setSelectedId(horseIdFromUrl())
+    }
+    window.addEventListener('popstate', restoreSelection)
+    return () => window.removeEventListener('popstate', restoreSelection)
+  }, [initialHorseId])
+
+  function selectHorse(id) {
+    const url = new URL(window.location.href)
+    if (id == null) url.searchParams.delete('horseId')
+    else url.searchParams.set('horseId', id)
+    if (url.href !== window.location.href) {
+      if (id == null) window.history.replaceState(window.history.state, '', url)
+      else window.history.pushState(window.history.state, '', url)
+    }
+    setSelectedId(id)
+    setMessage('')
+  }
+
+  function closeStatus(focusTarget = statusOpener.current) {
+    setStatusHorse(null)
+    requestAnimationFrame(() => focusTarget?.focus({ preventScroll: true }))
+  }
+
+  function handleSaved(text) {
+    setMessage(text)
+    horses.reload()
+    waiting.reload()
+  }
+
+  function closeHorse() {
+    if (initialAdmissionId != null) {
+      window.location.replace('/manager/horses')
+      return
+    }
+    selectHorse(null)
+  }
+
+  return (
+    <>
+      <PageHeading page="horses" action={!selectedId && <ManagerHorseForm token={token} onSaved={handleSaved} />} />
+      {!selectedId && <div className="mgr-switcher" role="group" aria-label="Danh sách ngựa">
+        <button type="button" aria-pressed={!showWaiting} onClick={() => setShowWaiting(false)}>Tất cả hồ sơ</button>
+        <button type="button" aria-pressed={showWaiting} onClick={() => setShowWaiting(true)}>Hàng chờ nhập chuồng</button>
+      </div>}
+      {statusHorse && <HorseReview key={statusHorse.id} token={token} horse={statusHorse}
+        onClose={() => closeStatus()}
+        onSaved={(text) => { closeStatus(registrationFilterControl.current); handleSaved(text) }} />}
+      {message && <p className="mgr-live-message" role="status">{message}</p>}
+      {selectedHorse ? (
+        <HorseDetails key={selectedId} token={token} id={selectedId} admissionId={selectedId === initialHorseId ? initialAdmissionId : undefined} onSaved={handleSaved}
+          onClose={closeHorse} />
+      ) : selectedId ? (
+        <Panel title="Hồ sơ ngựa" action={<button type="button" className="mgr-secondary-button" onClick={closeHorse}>Danh sách ngựa</button>}>
+          <QueryFeedback query={horses} loadingLabel="Đang tải hồ sơ ngựa…" />
+          {!horses.loading && !horses.error && <p className="mgr-empty" role="alert">Không tìm thấy hồ sơ ngựa có thể xem.</p>}
+        </Panel>
+      ) : showWaiting ? (
+        <Panel title="Hàng chờ nhập chuồng" subtitle={waiting.data && `${waiting.data.length} hồ sơ`}>
+          <QueryFeedback query={waiting} loadingLabel="Đang tải hàng chờ…" />
+          {waiting.data?.length === 0 && <p className="mgr-empty">Chưa có hồ sơ trong hàng chờ.</p>}
+          {waiting.data?.length > 0 && <ol className="mgr-queue">
+            {waiting.data.map((entry) => <li key={entry.id}>
+              <button type="button" onClick={() => selectHorse(entry.horse.id)}>
+                <span className="mgr-initials">{entry.queue?.position ?? <VetIcon name="horse" />}</span>
+                <span><b>{entry.horse.name}</b><small>{[entry.horse.code, entry.queue?.reasonLabel].filter(Boolean).join(' · ')}</small></span>
+                <VetIcon name="chevronRight" />
+              </button>
+            </li>)}
+          </ol>}
+        </Panel>
+      ) : (
+        <Panel className="mgr-records" title="Danh sách hồ sơ" subtitle={filtered ? `${filtered.length} hồ sơ` : undefined} action={<ListSearch label="Tìm tên hoặc mã ngựa" value={search} onSearch={(term) => { setSearch(term); setPage(0) }} />}>
+          <QueryFeedback query={horses} loadingLabel="Đang tải danh sách ngựa…" />
+          <div className="mgr-filters">
+            <label>Sức khỏe<select aria-label="Lọc sức khỏe" value={healthFilter} onChange={(event) => { setHealthFilter(event.target.value); setPage(0) }}>
+              <option value="all">Tất cả sức khỏe</option><option value="UNASSESSED">Chưa đánh giá</option>
+              {Object.entries(horseHealthStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></label>
+            <label>Hồ sơ<select ref={registrationFilterControl} aria-label="Lọc trạng thái hồ sơ" value={registrationFilter} onChange={(event) => { setRegistrationFilter(event.target.value); setPage(0) }}>
+              <option value="all">Tất cả hồ sơ</option>
+              {Object.entries(horseRegistrationStatuses).filter(([value]) => value !== 'DRAFT').map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></label>
+            {(search || healthFilter !== 'all' || registrationFilter !== 'all') &&
+              <button className="mgr-link" type="button" onClick={() => { setSearch(''); setHealthFilter('all'); setRegistrationFilter('all'); setPage(0) }}>
+                <VetIcon name="close" />Xóa lọc
+              </button>}
+          </div>
+          {visible?.length === 0 && <p className="mgr-empty">Không tìm thấy hồ sơ phù hợp.</p>}
+          {visible?.length > 0 && (
+            <div className="mgr-table-wrap">
+              <table className="mgr-table">
+                <thead><tr><th>Ngựa</th><th>Chủ và ô chuồng</th><th>Sức khỏe</th><th>Đăng ký</th><th>Thao tác</th></tr></thead>
+                <tbody>{visible.map((horse) => {
+                  const canChangeStatus = canReviewAdmission(horse)
+                  return (
+                    <tr key={horse.apiId} className="mgr-horse-row" onClick={(event) => {
+                      if (event.target.closest('a, button') || window.getSelection()?.type === 'Range') return
+                      selectHorse(horse.apiId)
+                    }}>
+                      <td><div className="mgr-horse-summary">
+                        {horse.photo ? <img className="mgr-horse-thumb" src={apiAssetUrl(horse.photo)} alt={`Ảnh của ${horse.name}`} loading="lazy" />
+                          : <span className="mgr-horse-thumb"><VetIcon name="horse" /></span>}
+                        <div><b>{horse.name}</b> <span className="mgr-horse-code">{horse.id}</span><small>{horse.breed} · {horse.age} · {horse.gender}</small></div>
+                      </div></td>
+                      <td data-label="Chủ và ô"><span>{horse.ownerName ?? (horse.ownerId == null ? 'Chưa có chủ' : `Chủ #${horse.ownerId}`)}</span><small>{horse.stallCode ?? (horse.stallId == null ? 'Chưa xếp chuồng' : `Ô #${horse.stallId}`)}{horse.stableAreaName && ` · ${horse.stableAreaName}`}</small></td>
+                      <td data-label="Sức khỏe"><Status tone={horse.healthStatus === 'ELIGIBLE' ? 'green' : horse.healthStatus === 'INJURED' ? 'red' : 'amber'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</Status>{horse.trainingLocked && <small>Đang khóa tập</small>}</td>
+                      <td data-label="Đăng ký"><span>{horseRegistrationStatuses[rosterRegistrationStatus(horse)] || '—'}</span>
+                        {['RETIRED', 'SOLD', 'WITHDRAWN', 'DECEASED'].includes(horse.lifeStatus) && <small>{horseLifeStatuses[horse.lifeStatus]}</small>}</td>
+                      <td><div className="mgr-list-tools mgr-horse-row-actions">
+                        <a className="mgr-small-button" href={`/manager/horses?horseId=${horse.apiId}`} aria-label={`Xem hồ sơ ${horse.name}`} onClick={(event) => {
+                          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+                          event.preventDefault()
+                          selectHorse(horse.apiId)
+                        }}>Xem hồ sơ</a>
+                        <button className="mgr-small-button" type="button" disabled={horses.loading || !canChangeStatus} title={canChangeStatus ? undefined : statusUnavailable}
+                          aria-haspopup="dialog" aria-label={`Chỉnh sửa trạng thái ${horse.name}`}
+                          onClick={(event) => {
+                            statusOpener.current = event.currentTarget
+                            setStatusHorse({ ...horse, id: horse.apiId, code: horse.id })
+                          }}><VetIcon name="edit" />Sửa trạng thái</button>
+                      </div></td>
+                    </tr>
+                  )
+                })}</tbody>
+              </table>
+            </div>
+          )}
+          {filtered && <PageControls data={{ totalPages }} page={currentPage} onPage={setPage} />}
+        </Panel>
+      )}
+    </>
+  )
+}

@@ -1,61 +1,90 @@
 import { useState } from 'react'
-import { getOwnerHorses } from '../../../../demo/ownerData.js'
+import { horseHealthStatuses } from '../../../../api/horseService.js'
+import { listOwnerClubHorses } from '../../../../api/ownerService.js'
+import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
+import { VetIcon } from '../../../components/ui/VetControls.jsx'
+import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import { ownerClubHorsesPath } from '../../../routes/workspaceRoutes.js'
 import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
+import HorsePortrait from '../HorsePortrait.jsx'
+import { HorseMedicalHistory } from '../MyHorses/HorseRecords.jsx'
+import { LockHistory, MedicalCosts } from '../../../features/medical/MedicalReadViews.jsx'
+import { HorseRaceEntries } from '../../../features/medical/RaceEntryView.jsx'
+import './HealthTracking.css'
 
-function WeightChart({ horse }) {
-  return (
-    <svg className="owner-weight-chart owner-health-chart-large" viewBox="0 0 520 150" role="img" aria-label={`Biểu đồ cân nặng của ${horse.name} trong 30 ngày`}>
-      <defs><linearGradient id="owner-health-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a56c45" stopOpacity=".2" /><stop offset="100%" stopColor="#a56c45" stopOpacity="0" /></linearGradient></defs>
-      <path d="M12 110 C52 100 69 103 100 88 S154 92 184 78 S245 82 275 64 S337 72 365 53 S430 57 508 28 L508 142 L12 142 Z" fill="url(#owner-health-fill)" />
-      <path d="M12 110 C52 100 69 103 100 88 S154 92 184 78 S245 82 275 64 S337 72 365 53 S430 57 508 28" fill="none" stroke="#9b6542" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="508" cy="28" r="5" fill="#9b6542" stroke="#fffaf4" strokeWidth="3" />
-      <path d="M12 142H508M12 96H508M12 50H508" stroke="#e9dfd4" strokeDasharray="3 6" />
-    </svg>
-  )
-}
+const healthTone = { ELIGIBLE: 'ready', MONITORING: 'watch', INJURED: 'danger', QUARANTINE: 'danger' }
+const weightFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
 
-const checkups = [
-  { date: '03/12/2026', title: 'Kiểm tra thể trạng định kỳ', note: 'Thể trạng ổn định, tiếp tục theo dõi cân nặng sau các buổi tập.', by: 'Bác sĩ thú y' },
-  { date: '25/11/2026', title: 'Đánh giá sau huấn luyện', note: 'Khả năng hồi phục tốt. Chưa ghi nhận dấu hiệu cần hạn chế vận động.', by: 'Đội ngũ chuyên môn' },
-  { date: '12/11/2026', title: 'Cân nặng và thể lực', note: 'Ghi nhận cân nặng ban đầu cho chu kỳ theo dõi mới.', by: 'Nhân viên chăm sóc' },
-]
+export default function HealthTracking({ user, session }) {
+  const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('horseId') || '')
+  const { data: horses = [], loading, error, reload } = useApiQuery(listOwnerClubHorses, session.token)
+  const horse = selectedId ? horses.find((item) => String(item.apiId) === selectedId) : horses[0]
 
-export default function HealthTracking({ user }) {
-  const horses = getOwnerHorses()
-  const [selectedId, setSelectedId] = useState(horses[0]?.id || '')
-  const selectedHorse = horses.find((horse) => horse.id === selectedId)
+  function selectHorse(event) {
+    const id = event.target.value
+    setSelectedId(id)
+    const url = new URL(window.location.href)
+    url.searchParams.set('horseId', id)
+    window.history.replaceState(window.history.state, '', url)
+  }
 
   return (
     <OwnerLayout user={user} page="health">
-      <section className="owner-page-heading">
-        <div><p className="owner-eyebrow">THÔNG TIN SỨC KHỎE</p><h1>Sức khỏe</h1><p className="owner-page-subtitle">Theo dõi tình trạng và các cập nhật do câu lạc bộ ghi nhận.</p></div>
-        <label className="owner-filter owner-health-horse-filter"><span className="owner-sr-only">Chọn ngựa</span><select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>{horses.map((horse) => <option value={horse.id} key={horse.id}>{horse.name} · {horse.id}</option>)}</select></label>
-      </section>
-
-      {selectedHorse ? (
-        <>
-          <section className="owner-health-overview">
-            <article className="owner-health-overview-card"><span className="owner-eyebrow">TRẠNG THÁI HIỆN TẠI</span><HealthBadge tone={selectedHorse.tone}>{selectedHorse.status}</HealthBadge><p>{selectedHorse.note}</p></article>
-            <article className="owner-health-overview-card"><span className="owner-eyebrow">CÂN NẶNG GẦN NHẤT</span><strong>{selectedHorse.weight} <small>kg</small></strong><p>{selectedHorse.change} trong 30 ngày</p></article>
-            <article className="owner-health-overview-card"><span className="owner-eyebrow">HỒ SƠ NGỰA</span><strong>{selectedHorse.name}</strong><p>{selectedHorse.breed} · {selectedHorse.age}</p></article>
-          </section>
-
-          <section className="owner-section owner-health-chart-card" aria-labelledby="owner-health-chart-title">
-            <div className="owner-section-heading"><div><p className="owner-eyebrow">THEO DÕI 30 NGÀY</p><h2 id="owner-health-chart-title">Diễn biến cân nặng</h2></div><span className="owner-section-count">Đơn vị: kg</span></div>
-            <div className="owner-chart-label"><span>{selectedHorse.name} <small>· Cân nặng</small></span><strong>{selectedHorse.weight} <small>kg</small></strong></div>
-            <WeightChart horse={selectedHorse} />
-            <div className="owner-chart-axis"><span>04 THG 11</span><span>18 THG 11</span><span>03 THG 12</span></div>
-            <p className="owner-chart-note">Biểu đồ minh họa từ dữ liệu demo, không thay thế đánh giá của bác sĩ thú y.</p>
-          </section>
-
-          <section className="owner-section owner-checkups" aria-labelledby="owner-checkups-title">
-            <div className="owner-section-heading"><div><p className="owner-eyebrow">LỊCH SỬ CẬP NHẬT</p><h2 id="owner-checkups-title">Kiểm tra và chăm sóc</h2></div><span className="owner-section-count">{checkups.length} bản ghi</span></div>
-            <div className="owner-checkup-list">{checkups.map((item) => <article className="owner-checkup" key={item.date}><div className="owner-checkup-date">{item.date}</div><div><h3>{item.title}</h3><p>{item.note}</p><span>{item.by}</span></div></article>)}</div>
-          </section>
-        </>
-      ) : (
-        <section className="owner-section owner-empty-state"><h2>Chưa có hồ sơ ngựa</h2><p>Thêm ngựa trong mục “Ngựa của tôi” để xem thông tin sức khỏe.</p><a className="owner-primary-button" href="/owner/horses">Mở Ngựa của tôi</a></section>
-      )}
+      <div className="owner-care-page">
+        <DashboardHeading title="Sức khỏe đàn ngựa" description="Xem tình trạng hiện tại, cân nặng và lịch sử khám của từng ngựa."
+          controls={horses.length > 0 && <label className="owner-care-picker">
+            Chọn ngựa
+            <select name="horseId" value={horse?.apiId ?? ''} onChange={selectHorse}>
+              {!horse && <option value="" disabled>Chọn ngựa trong CLB</option>}
+              {horses.map((item) => <option key={item.apiId} value={item.apiId}>{item.name} · {item.id}</option>)}
+            </select>
+          </label>} />
+        {loading && <p className="owner-care-message" role="status">Đang tải thông tin sức khỏe…</p>}
+        {!loading && error && <div className="owner-care-message"><p role="alert">{error.message}</p>
+          <button className="owner-secondary-button" type="button" onClick={reload}>Thử lại</button>
+        </div>}
+        {!loading && !error && selectedId && !horse && horses.length > 0 && <section className="owner-care-message">
+          <h2>Chọn ngựa đã được CLB tiếp nhận để xem sức khỏe</h2>
+          <a className="owner-secondary-button" href="/owner/health">Chọn lại ngựa</a>
+        </section>}
+        {horse && <article className="owner-care-record" aria-labelledby="owner-care-name">
+          <header className="owner-care-identity">
+            <HorsePortrait photo={horse.photo} name={horse.name} className="owner-care-photo" />
+            <div>
+              <p className="owner-care-code">{horse.id}</p>
+              <h2 id="owner-care-name">{horse.name}</h2>
+              <p>{[horse.breed, horse.age].filter((value) => value && value !== 'Chưa cập nhật').join(' · ')}</p>
+            </div>
+            <a className="owner-care-profile-link" href={'/owner/horses?horseId=' + encodeURIComponent(horse.apiId)}>Xem hồ sơ ngựa <VetIcon name="arrowRight" /></a>
+          </header>
+          <div className="owner-care-body">
+            <div className="owner-care-findings">
+              <h3 className="owner-sr-only">Ghi nhận hiện tại</h3>
+              <dl aria-label="Ghi nhận hiện tại">
+                <div><dt>Sức khỏe</dt><dd><HealthBadge tone={healthTone[horse.healthStatus] || 'pending'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</HealthBadge></dd></div>
+                <div><dt>Cân nặng gần nhất</dt><dd>{horse.weight == null ? 'Chưa cập nhật' : weightFormat.format(horse.weight) + ' kg'}</dd></div>
+                <div><dt>Huấn luyện</dt><dd>{horse.trainingLocked == null ? 'Chưa cập nhật' : horse.trainingLocked ? 'Đang tạm khóa' : 'Không bị khóa'}</dd></div>
+              </dl>
+              <a className="owner-care-text-link" href={'/owner/training?view=fitness&horse=' + encodeURIComponent(horse.apiId)}><VetIcon name="calendar" />Xem thể trạng qua các buổi tập <VetIcon name="arrowRight" /></a>
+            </div>
+            <div className="owner-care-history">
+              <HorseMedicalHistory key={horse.apiId} id={horse.apiId} token={session.token} />
+              <LockHistory key={`lock-${horse.apiId}`} horseId={horse.apiId} token={session.token} />
+              <HorseRaceEntries key={`race-${horse.apiId}`} horseId={horse.apiId} token={session.token} />
+              <MedicalCosts key={`cost-${horse.apiId}`} horseId={horse.apiId} token={session.token} />
+            </div>
+          </div>
+        </article>}
+        {!loading && !error && !horses.length && <section className="owner-empty-state">
+          <span aria-hidden="true"><VetIcon name="cross" /></span>
+          <h2>Chưa có ngựa trong CLB</h2>
+          <p>Hồ sơ sức khỏe sẽ hiển thị khi câu lạc bộ tiếp nhận ngựa.</p>
+          <div className="owner-horse-controls">
+            <a className="owner-primary-button" href="/owner/horses">Xem hồ sơ ngựa</a>
+            <a className="owner-secondary-button" href={ownerClubHorsesPath}>Xem ngựa trong CLB</a>
+          </div>
+        </section>}
+      </div>
     </OwnerLayout>
   )
 }

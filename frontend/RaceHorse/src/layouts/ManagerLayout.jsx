@@ -1,16 +1,35 @@
-import { useState } from 'react'
-import { logout } from '../../api/authService.js'
+import DashboardShell from './DashboardShell.jsx'
+import { getStaffProfilePath } from '../routes/workspaceRoutes.js'
+import AdmissionNotifications from '../components/common/AdmissionNotifications.jsx'
 import './ManagerLayout.css'
 
-const links = [
-  { id: 'dashboard', href: '/manager/dashboard', label: 'Tổng quan', icon: 'grid' },
-  { id: 'horses', href: '/manager/horses', label: 'Đàn ngựa', icon: 'horse' },
-  { id: 'staff', href: '/manager/staff', label: 'Nhân sự', icon: 'users' },
-  { id: 'inventory', href: '/manager/inventory', label: 'Kho vật tư', icon: 'box' },
-  { id: 'training', href: '/manager/training', label: 'Báo cáo huấn luyện', icon: 'activity' },
-  { id: 'finance', href: '/manager/finance', label: 'Tài chính', icon: 'chart' },
-  { id: 'audit', href: '/manager/audit', label: 'Nhật ký hoạt động', icon: 'list' },
-  { id: 'access', href: '/manager/access', label: 'Phân quyền', icon: 'shield' },
+const sections = [
+  {
+    title: 'Câu lạc bộ',
+    links: [
+      { id: 'dashboard', href: '/manager/dashboard', label: 'Tổng quan', icon: 'grid' },
+      { id: 'horses', href: '/manager/horses', label: 'Đàn ngựa', icon: 'horse' },
+      { id: 'stalls', href: '/manager/stalls', label: 'Chuồng trại', icon: 'box' },
+      { id: 'training', href: '/manager/training', label: 'Huấn luyện', icon: 'activity' },
+      { id: 'daily', href: '/manager/daily', label: 'Chăm sóc và dinh dưỡng', icon: 'list' },
+      { id: 'races', href: '/manager/races', label: 'Giải đua', icon: 'horse' },
+      { id: 'health', href: '/manager/health', label: 'Giám sát sức khỏe', icon: 'heart' },
+      { id: 'incidents', href: '/manager/incidents', label: 'Sự cố chuồng trại', icon: 'list' },
+      { id: 'routine', href: '/manager/routine', label: 'Kế hoạch khám', icon: 'calendar' },
+      { id: 'vet-shifts', href: '/manager/vet-shifts', label: 'Lịch trực thú y', icon: 'calendar' },
+      { id: 'groom-leaves', href: '/manager/groom-leaves', label: 'Groom nghỉ và trực thay', icon: 'users' },
+    ],
+  },
+  {
+    title: 'Quản trị',
+    links: [
+      { id: 'inventory', href: '/manager/inventory', label: 'Kho vật tư', icon: 'box' },
+      { id: 'finance', href: '/manager/finance', label: 'Chi phí theo ngựa', icon: 'chart' },
+      { id: 'package-fees', href: '/manager/package-fees', label: 'Phí gói', icon: 'list' },
+      { id: 'staff', href: '/manager/staff', label: 'Nhân sự', icon: 'users' },
+      { id: 'access', href: '/manager/access', label: 'Phân quyền', icon: 'shield' },
+    ],
+  },
 ]
 
 function Icon({ name }) {
@@ -26,6 +45,7 @@ function Icon({ name }) {
     list: <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>,
     shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></>,
     logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
+    close: <path d="m6 6 12 12M18 6 6 18" />,
     menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
   }
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
@@ -33,44 +53,24 @@ function Icon({ name }) {
 
 export { Icon as ManagerIcon }
 
-export default function ManagerLayout({ user, page, children }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
+const navigation = sections.flatMap(({ title, links }) => links.map(({ id, ...link }, index) => ({
+  ...link, key: id, group: index === 0 ? title : undefined,
+})))
 
-  async function signOut() {
-    setLoggingOut(true)
-    try {
-      await logout()
-    } finally {
-      window.location.replace('/')
-    }
-  }
-
-  return (
-    <div className="manager-app">
-      <a className="manager-skip" href="#manager-main">Đến nội dung chính</a>
-      <aside className={`manager-sidebar${menuOpen ? ' is-open' : ''}`}>
-        <a className="manager-brand" href="/manager/dashboard"><span>R</span><b>RaceHorse</b></a>
-        <p className="manager-nav-caption">TRUNG TÂM CỦA BẠN</p>
-        <nav className="manager-nav" aria-label="Điều hướng quản lý">
-          {links.map((item) => (
-            <a href={item.href} key={item.id} aria-current={page === item.id ? 'page' : undefined} onClick={() => setMenuOpen(false)}>
-              <Icon name={item.icon} /><span>{item.label}</span>
-            </a>
-          ))}
-        </nav>
-        <div className="manager-sidebar-foot"><span className="manager-club-mark">RH</span><span><b>Trung tâm RaceHorse</b><small>Không gian quản lý</small></span></div>
-      </aside>
-
-      <main className="manager-main" id="manager-main" tabIndex={-1}>
-        <header className="manager-topbar">
-          <button className="manager-menu-toggle" type="button" aria-label="Mở điều hướng" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Icon name="menu" /></button>
-          <div className="manager-crumb"><a href="/manager/dashboard">RaceHorse</a><span>/</span>Quản lý câu lạc bộ</div>
-          <div className="manager-account"><span className="manager-avatar">{(user?.fullName || 'QL').trim().slice(0, 1).toUpperCase()}</span><span className="manager-account-copy"><b>{user?.fullName || 'Quản lý'}</b><small>Quản lý câu lạc bộ</small></span><button className="manager-logout" type="button" onClick={signOut} disabled={loggingOut} aria-label="Đăng xuất" title="Đăng xuất"><Icon name="logout" /></button></div>
-        </header>
-        <div className="manager-content">{children}<footer className="manager-footer"><span>RaceHorse · Không gian quản lý</span><span>Dữ liệu demo</span></footer></div>
-      </main>
-      {menuOpen && <button className="manager-scrim" type="button" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} />}
+export default function ManagerLayout({ user, token, page, children }) {
+  const name = user.fullName?.trim() || user.roleName || 'Quản lý'
+  const actions = (
+    <div className="manager-account">
+      {token && <AdmissionNotifications token={token} role={user.role} />}
+      <a className="account-profile-link" href={getStaffProfilePath(user.role)} aria-label={`Hồ sơ cá nhân · ${name}`} aria-current={page === 'profile' ? 'page' : undefined}>
+        <span className="manager-avatar" aria-hidden="true">{name.slice(0, 1).toLocaleUpperCase('vi')}</span>
+        <span className="manager-account-copy"><b>{name}</b><small>{user.roleName}</small></span>
+      </a>
     </div>
   )
+
+  return <DashboardShell className="manager-app" role="Quản lý câu lạc bộ" home="/manager/dashboard"
+    navigation={navigation} page={page} mainId="manager-main" actions={actions} iconComponent={Icon}>
+    <div className="manager-content">{children}</div>
+  </DashboardShell>
 }

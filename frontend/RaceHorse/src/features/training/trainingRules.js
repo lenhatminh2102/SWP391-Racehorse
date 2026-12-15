@@ -1,0 +1,176 @@
+import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import { groomTrainingPath, ownerTrainingSessionId, readMedicalId } from '../../routes/workspaceRoutes.js'
+
+export const MIN_TRAINING_PLAN_DAYS = 7
+
+export function getEarliestTrainingPlanEndDate(startDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return ''
+  const date = new Date(`${startDate}T00:00:00Z`)
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== startDate) return ''
+  date.setUTCDate(date.getUTCDate() + MIN_TRAINING_PLAN_DAYS - 1)
+  return date.toISOString().slice(0, 10)
+}
+
+export const exerciseLabels = {
+  ENDURANCE: 'Tập sức bền',
+  SPEED: 'Tập tốc độ',
+  TRIAL: 'Chạy thử',
+}
+
+export function formatTime(value) {
+  if (typeof value === 'string') return value.slice(0, 5)
+  const hour = Array.isArray(value) ? value[0] : value?.hour
+  const minute = Array.isArray(value) ? value[1] : value?.minute
+  return hour == null ? '' : [hour, minute ?? 0].map((part) => String(part).padStart(2, '0')).join(':')
+}
+
+export const shiftLabels = {
+  MORNING: 'Ca sáng · 08:00 – 12:00',
+  AFTERNOON: 'Ca chiều · 13:00 – 17:00',
+}
+
+export function sessionShift(session) {
+  if (session?.shift) return session.shift
+  const start = formatTime(session?.startTime)
+  return start ? (start < '13:00' ? 'MORNING' : 'AFTERNOON') : ''
+}
+
+export function firstTrainingDate(plan, today) {
+  const date = new Date(today + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() + 1)
+  if (plan?.startDate > date.toISOString().slice(0, 10)) date.setTime(Date.parse(plan.startDate))
+  if (date.getUTCDay() === 0) date.setUTCDate(date.getUTCDate() + 1)
+  return date.toISOString().slice(0, 10)
+}
+
+export function sessionTimeRange(session) {
+  if (shiftLabels[session.shift]) return shiftLabels[session.shift]
+  const start = formatTime(session.startTime)
+  const end = formatTime(session.endTime)
+  return start && end ? start + ' – ' + end : start
+}
+
+export function buildTrainingSessionRequest(form, session, today = getOwnerToday()) {
+  const sessionDate = form.get('sessionDate')
+  const shift = form.get('shift')
+  if (!sessionDate || sessionDate <= today) throw new Error('Chỉ được đặt lịch từ ngày mai.')
+  if (new Date(sessionDate).getUTCDay() === 0) throw new Error('CLB nghỉ Chủ nhật. Vui lòng chọn ngày khác.')
+  if (!Object.hasOwn(shiftLabels, shift)) throw new Error('Vui lòng chọn ca tập.')
+  const load = form.get('volume').trim()
+  const exercise = form.get('exercise') ?? readSessionVolume(session?.volume).exercise
+  const volume = exercise ? ('[' + exercise + '] ' + load).trim() : load
+  if (volume.length > 100) throw new Error('Vui lòng rút ngắn mô tả khối lượng.')
+  // Manager edits and failed roster requests omit the selector. Keep the existing assignment.
+  const selection = form.get('groomId')
+  const groomId = selection == null ? session?.groomId ?? null
+    : selection === '' || selection === 'none' ? null : Number(selection)
+  if (groomId != null && (!Number.isSafeInteger(groomId) || groomId < 1)) {
+    throw new Error('Vui lòng chọn nhân viên chăm ngựa hợp lệ.')
+  }
+  return {
+    sessionDate,
+    shift,
+    distanceM: Number(form.get('distanceM')),
+    volume: volume || null,
+    surface: form.get('surface'),
+    intensity: form.get('intensity'),
+    groomId,
+  }
+}
+
+export function checkSchedule(board, candidate) {
+  const shift = sessionShift(candidate)
+  if (!shift) return
+  for (const row of board) {
+    if (sameTrainingId(row.id, candidate.id) || ['CANCELED', 'MISSED'].includes(row.status)) continue
+    if (row.sessionDate && candidate.sessionDate && row.sessionDate !== candidate.sessionDate) continue
+    if (sessionShift(row) !== shift) continue
+    if (sameTrainingId(row.horseId, candidate.horseId)) throw new Error('Ngựa đã có buổi tập trong ca này.')
+    if (sameTrainingId(row.groomId, candidate.groomId)) throw new Error('Nhân viên chăm ngựa đã được phân công trong ca này.')
+  }
+}
+
+export function readSessionVolume(volume) {
+  const match = /^\[(ENDURANCE|SPEED|TRIAL)(?: \d{2}:\d{2})?\](?: (.*))?$/s.exec(volume || '')
+  return match
+    ? { exercise: match[1], load: match[2] || '' }
+    : { exercise: '', load: volume || '' }
+}
+
+export function sameTrainingId(first, second) {
+  return first != null && second != null && String(first) === String(second)
+}
+
+export function canScheduleTrainingSession(plan, role, userId, today) {
+  if (plan?.status !== 'ACTIVE' || !plan.endDate || plan.endDate < firstTrainingDate(plan, today)) return false
+  return role === 'CLUB_MANAGER' || (role === 'HEAD_TRAINER' && sameTrainingId(plan.trainerId, userId))
+}
+
+export function trainingRestriction(health, intensity) {
+  if (health.healthStatus === 'INJURED') return 'Ngựa đang chấn thương.'
+  if (health.healthStatus === 'QUARANTINE') return 'Ngựa đang cách ly.'
+  if (health.trainingLocked && intensity !== 'LIGHT') {
+    return intensity ? 'Ngựa đang bị khóa huấn luyện, chỉ được xếp buổi Nhẹ.' : 'Ngựa đang bị khóa huấn luyện.'
+  }
+  if (health.healthStatus === 'MONITORING' && intensity && intensity !== 'LIGHT') {
+    return 'Ngựa đang được theo dõi, chỉ được tập Nhẹ.'
+  }
+  return ''
+}
+
+export function isWithinSessionHours(session, hours, now = Date.now()) {
+  const hour = 60 * 60 * 1000
+  const completed = session.completedAt
+  const time = completed
+    ? Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(completed) ? completed : completed + '+07:00')
+    : Date.parse(session.sessionDate + 'T00:00:00+07:00') + 24 * hour
+  return Number.isFinite(time) && now <= time + hours * hour
+}
+
+export function canEvaluateTrainingSession(session, now) {
+  return session?.status === 'DONE' && !session.evaluatedAt && isWithinSessionHours(session, 48, now)
+}
+
+export function canCompleteTrainingSession(session, role, userId, trainerId, today) {
+  if (!['PLANNED', 'IN_PROGRESS'].includes(session?.status) || !(session.sessionDate <= today)) return false
+  if (role === 'GROOM') return sameTrainingId(session.groomId, userId)
+  return role === 'HEAD_TRAINER' && sameTrainingId(trainerId, userId)
+}
+
+export function trainingNotificationPath(path, role) {
+  const vetSession = readMedicalId(/^\/vet\/training-sessions\/(\d+)$/.exec(path)?.[1])
+  if (role === 'VETERINARIAN' && vetSession) return '/medical/training?sessionId=' + vetSession
+  if (role === 'HORSE_OWNER' && ownerTrainingSessionId(path)) return path
+  const assignedHorse = /^\/(?:training\/)?horses\/([1-9]\d*)$/.exec(path)?.[1]
+  if (role === 'HEAD_TRAINER' && assignedHorse) return '/training?view=fitness&horse=' + assignedHorse
+  if (role === 'HORSE_OWNER' && /^\/owner\/training\?view=fitness&horse=[1-9]\d*$/.test(path)) return path
+  if (path === '/training/pending-vitals' && role === 'VETERINARIAN') return '/medical/training?view=pending'
+  if (path === '/training/plans') {
+    if (role === 'HEAD_TRAINER') return '/training?view=plans'
+    if (role === 'CLUB_MANAGER') return '/manager/training'
+  }
+  if (path === '/training/alerts') {
+    if (role === 'HEAD_TRAINER') return '/training?view=alerts'
+    if (role === 'VETERINARIAN') return '/medical/training?view=alerts'
+  }
+  if (path === '/training/schedule') {
+    if (role === 'HEAD_TRAINER') return '/training?view=schedule'
+    if (role === 'GROOM') return groomTrainingPath
+  }
+  return null
+}
+
+export function videoError(files, limits) {
+  if (files.length > 10) return 'Chỉ đính kèm tối đa 10 video.'
+  for (const file of files) {
+    if (!file.size) return `Tệp ${file.name} trống.`
+    if (!/\.(mp4|webm|mov)$/i.test(file.name) || (file.type && !file.type.startsWith('video/'))) {
+      return `${file.name} không phải video MP4, WebM hoặc MOV.`
+    }
+    if (limits?.maxFileBytes > 0 && file.size > limits.maxFileBytes) return `${file.name} vượt giới hạn dung lượng mỗi tệp.`
+  }
+  if (limits?.maxRequestBytes > 0 && files.reduce((sum, f) => sum + f.size, 0) >= limits.maxRequestBytes) {
+    return 'Tổng dung lượng video quá lớn. Vui lòng gỡ bớt tệp.'
+  }
+  return ''
+}

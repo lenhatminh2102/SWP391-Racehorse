@@ -1,0 +1,120 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as rules from '../src/features/training/trainingRules.js'
+import { getLoginDestination, getMedicalNotificationPath, getTrainingRole } from '../src/routes/workspaceRoutes.js'
+
+test('a training plan covers at least seven calendar days including both dates', () => {
+  assert.equal(rules.getEarliestTrainingPlanEndDate('2026-12-10'), '2026-12-16')
+  assert.equal(rules.getEarliestTrainingPlanEndDate('2026-12-29'), '2027-01-04')
+  assert.equal(rules.getEarliestTrainingPlanEndDate('2028-02-25'), '2028-03-02')
+  assert.equal(rules.getEarliestTrainingPlanEndDate(''), '')
+  assert.equal(rules.getEarliestTrainingPlanEndDate('2026-02-30'), '')
+})
+
+test('session forms require both times and preserve plain or encoded volume', () => {
+  const form = new FormData()
+  for (const [name, value] of Object.entries({ sessionDate: '2026-12-10', startTime: '', distanceM: '600', volume: ' Hai lượt ', surface: 'TURF', intensity: 'LIGHT' })) form.set(name, value)
+  assert.throws(() => rules.buildTrainingSessionRequest(form), /giờ bắt đầu/)
+  form.set('startTime', '08:00')
+  form.set('endTime', '08:45')
+  assert.deepEqual(rules.buildTrainingSessionRequest(form), {
+    sessionDate: '2026-12-10', startTime: '08:00', endTime: '08:45', distanceM: 600, volume: 'Hai lượt', surface: 'TURF', intensity: 'LIGHT', groomId: null,
+  })
+  assert.equal(rules.buildTrainingSessionRequest(form, { volume: '[TRIAL 08:45] Hai lượt', groomId: 4 }).volume, '[TRIAL 08:45] Hai lượt')
+  assert.deepEqual(rules.readSessionVolume('Hai lượt'), { exercise: '', load: 'Hai lượt' })
+})
+
+test('schedule intervals require an end after the start', () => {
+  assert.throws(() => rules.checkSchedule([], { startTime: '08:00', endTime: '07:30' }), /sau giờ bắt đầu/)
+})
+
+test('schedule checks horse overlaps, including old rows with start time only', () => {
+  const existing = { id: 1, horseId: 11, startTime: '08:00:00', status: 'PLANNED' }
+  const candidate = { horseId: 11, startTime: '07:30', endTime: '08:30' }
+  assert.throws(() => rules.checkSchedule([existing], candidate), /Ngựa/)
+  assert.doesNotThrow(() => rules.checkSchedule([existing], { ...candidate, horseId: 12 }))
+  assert.doesNotThrow(() => rules.checkSchedule([existing], { ...candidate, id: 1 }))
+  assert.doesNotThrow(() => rules.checkSchedule([existing], { ...candidate, endTime: '08:00' }))
+  assert.doesNotThrow(() => rules.checkSchedule([{ ...existing, status: 'CANCELED' }], candidate))
+  assert.doesNotThrow(() => rules.checkSchedule([{ ...existing, startTime: null }], candidate))
+})
+
+test('prevent double assignment of the same groom across horses', () => {
+  const item = { id: 1, horseId: 3, groomId: 4, startTime: '08:00:00', endTime: '09:00:00', status: 'PLANNED' }
+  assert.throws(() => rules.checkSchedule([item], { ...item, id: 2, horseId: 5 }), /Nhân viên/)
+  assert.doesNotThrow(() => rules.checkSchedule([item], { ...item, id: 2, startTime: '09:00', endTime: '10:00' }))
+})
+
+test('health locks and injury or quarantine block training independently', () => {
+  for (const health of [{ healthStatus: 'INJURED' }, { healthStatus: 'QUARANTINE' }]) {
+    assert.ok(rules.trainingRestriction(health, 'LIGHT'))
+  }
+  assert.ok(rules.trainingRestriction({ trainingLocked: true }))
+  assert.ok(rules.trainingRestriction({ trainingLocked: true }, 'MEDIUM'))
+  assert.equal(rules.trainingRestriction({ trainingLocked: true }, 'LIGHT'), '')
+  assert.ok(rules.trainingRestriction({ healthStatus: 'MONITORING' }, 'MEDIUM'))
+  assert.equal(rules.trainingRestriction({ healthStatus: 'MONITORING' }, 'LIGHT'), '')
+})
+
+test('only completed, unevaluated sessions in the 48-hour window appear as actionable', () => {
+  const session = { status: 'DONE', completedAt: '2026-12-09T08:00:00' }
+  const deadline = Date.parse('2026-12-11T08:00:00+07:00')
+  assert.equal(rules.canEvaluateTrainingSession(session, deadline), true)
+  assert.equal(rules.canEvaluateTrainingSession(session, deadline + 1), false)
+  assert.equal(rules.canEvaluateTrainingSession({ ...session, evaluatedAt: session.completedAt }, deadline), false)
+  assert.equal(rules.canEvaluateTrainingSession({ ...session, status: 'MISSED' }, deadline), false)
+})
+
+test('the responsible trainer or assigned groom can complete a session on or after its date', () => {
+  const session = { status: 'PLANNED', groomId: 7, sessionDate: '2026-12-10' }
+  const today = '2026-12-10'
+  assert.equal(rules.canCompleteTrainingSession(session, 'GROOM', '7', undefined, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'IN_PROGRESS' }, 'GROOM', 7, undefined, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'BLOCKED' }, 'GROOM', 7, undefined, today), false)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, groomId: null }, 'GROOM', 7, undefined, today), false)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, sessionDate: '2026-12-11' }, 'GROOM', 7, undefined, today), false)
+  assert.equal(rules.canCompleteTrainingSession(session, 'GROOM', 8, undefined, today), false)
+  assert.equal(rules.canCompleteTrainingSession(session, 'CLUB_MANAGER', 3, 3, today), false)
+  assert.equal(rules.canCompleteTrainingSession(session, 'HEAD_TRAINER', 8, 3, today), false)
+  assert.equal(rules.canCompleteTrainingSession(session, 'HEAD_TRAINER', 3, 3, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'DONE' }, 'HEAD_TRAINER', 3, 3, today), false)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, sessionDate: '2026-12-09' }, 'HEAD_TRAINER', 3, 3, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, sessionDate: '2026-12-11' }, 'HEAD_TRAINER', 3, 3, today), false)
+})
+
+test('training notification destinations open the correct role workspace', () => {
+  assert.equal(rules.trainingNotificationPath('/horses/42', 'HEAD_TRAINER'), '/training?view=fitness&horse=42')
+  assert.equal(rules.trainingNotificationPath('/training/horses/42', 'HEAD_TRAINER'), '/training?view=fitness&horse=42')
+  assert.equal(rules.trainingNotificationPath('/training/horses/42', 'VETERINARIAN'), null)
+  assert.equal(rules.trainingNotificationPath('/horses/42?edit=1', 'HEAD_TRAINER'), null)
+  assert.equal(rules.trainingNotificationPath('/horses/42', 'GROOM'), null)
+  assert.equal(rules.trainingNotificationPath('/training/schedule', 'GROOM'), '/groom/training')
+  const resultLink = '/owner/training?view=fitness&horse=42'
+  assert.equal(rules.trainingNotificationPath(resultLink, 'HORSE_OWNER'), resultLink)
+  assert.equal(rules.trainingNotificationPath(resultLink, 'HEAD_TRAINER'), null)
+  assert.equal(rules.trainingNotificationPath('/training/pending-vitals', 'VETERINARIAN'), '/medical/training?view=pending')
+  assert.equal(rules.trainingNotificationPath('/training/alerts', 'HEAD_TRAINER'), '/training?view=alerts')
+  assert.equal(rules.trainingNotificationPath('/training/alerts', 'HORSE_OWNER'), null)
+  assert.deepEqual(['HEAD_TRAINER', 'CLUB_MANAGER', 'GROOM'].map((role) => rules.trainingNotificationPath('/training/plans', role)), [
+    '/training?view=plans', '/manager/training', null,
+  ])
+})
+
+test('legacy medical reminders open only internal veterinarian pages', () => {
+  const routine = '/horse-workflow.html?routineDate=2026-12-14&areaId=2'
+  assert.equal(getMedicalNotificationPath(routine, 'VETERINARIAN'), '/medical/health?routineDate=2026-12-14&areaId=2')
+  assert.equal(getMedicalNotificationPath(routine, 'HORSE_OWNER'), null)
+  assert.equal(getMedicalNotificationPath('/vet/preventive-care/12', 'VETERINARIAN'), '/medical/care?careId=12')
+  assert.equal(getMedicalNotificationPath('/vet/preventive-care/0', 'VETERINARIAN'), null)
+  assert.equal(getMedicalNotificationPath('https://example.test/vet/preventive-care/12', 'VETERINARIAN'), null)
+})
+
+test('training routes and login redirects respect the workspace role', () => {
+  assert.equal(getTrainingRole('/manager/training'), 'CLUB_MANAGER')
+  assert.equal(getTrainingRole('/training'), 'HEAD_TRAINER')
+  assert.equal(getTrainingRole('/owner/training'), 'HORSE_OWNER')
+  assert.equal(getTrainingRole('/groom/training'), 'GROOM')
+  assert.equal(getLoginDestination('GROOM', '/groom/training'), '/groom/training')
+  assert.equal(getLoginDestination('HORSE_OWNER', '/groom/training'), '/owner/dashboard')
+  assert.equal(getTrainingRole('/medical/training'), null)
+})

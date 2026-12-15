@@ -1,0 +1,128 @@
+.owner-care-page, .owner-care-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--owner-gap);
+  min-width: 0;
+}
+.owner-care-picker {
+  display: grid;
+  gap: .4rem;
+  min-width: 0;
+  width: min(100%, 21rem);
+  font-weight: 600;
+  font-size: .84rem;
+  color: var(--owner-muted);
+}
+.owner-care-picker select {
+  min-height: 2.9rem;
+  min-width: 0;
+  padding: .6rem .85rem;
+  border: 1px solid var(--owner-rule);
+  border-radius: .75rem;
+  background: var(--owner-card);
+  color: var(--owner-brown);
+  font: inherit;
+  cursor: pointer;
+}
+.owner-care-record { min-width: 0; overflow-wrap: anywhere; }
+.owner-care-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--owner-gap);
+  padding: var(--owner-padding);
+  background: linear-gradient(115deg, var(--hm-espresso), #563826);
+  border-radius: var(--owner-radius) var(--owner-radius) 0 0;
+  color: #fff8ef;
+}
+.owner-care-identity :focus-visible { outline-color: var(--hm-copper-light); }
+.owner-care-identity > div { min-width: 0; flex: 1 1 13rem; }
+.owner-care-identity h2 { margin: .25rem 0; font: 745 clamp(1.85rem, 3vw, 2.8rem)/1.15 var(--owner-display); letter-spacing: -.035em; }
+.owner-care-identity p { color: #ecd7c4; font-size: .87rem; }
+.owner-care-identity .owner-care-code { color: var(--hm-copper-light); font-size: .8rem; font-weight: 650; letter-spacing: .06em; }
+.owner-care-photo {
+  display: grid;
+  flex: none;
+  width: clamp(4rem, 9vw, 7rem);
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid rgb(255 242 225 / 48%);
+  border-radius: var(--owner-radius);
+  background: #4a3428;
+  color: var(--hm-copper-light);
+}
+.owner-care-photo img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.owner-care-photo svg { width: 2rem; height: 2rem; }
+.owner-care-profile-link, .owner-care-text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  min-height: 2.75rem;
+  text-decoration: none;
+  font: 600 .85rem/1.4 var(--owner-body);
+}
+.owner-care-record .owner-care-profile-link { padding: .6rem .95rem; border-radius: .7rem; border: 1px solid rgb(255 237 215 / 40%); }
+.owner-care-profile-link:hover { background: rgb(255 237 215 / 10%); }
+.owner-care-record .owner-care-text-link { margin: .45rem var(--owner-padding); color: var(--owner-copper); }
+.owner-care-text-link svg { flex: none; }
+.owner-care-text-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+.owner-care-findings {
+  margin-bottom: var(--owner-gap);
+  border: 1px solid var(--owner-rule);
+  border-top: 0;
+  border-radius: 0 0 var(--owner-radius) var(--owner-radius);
+  background: var(--owner-card);
+  box-shadow: var(--hm-shadow);
+}
+.owner-care-findings dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-block: var(--owner-padding);
+  margin: 0;
+  border-bottom: 1px solid var(--owner-rule);
+}
+.owner-care-findings dl div { min-width: 0; padding-inline: var(--owner-padding); }
+.owner-care-findings dl div + div { border-left: 1px solid var(--owner-rule); }
+.owner-care-findings dt { color: var(--owner-muted); font-size: .84rem; }
+.owner-care-findings dd { margin: .45rem 0 0; font-size: 1.06rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.owner-care-findings .owner-health-badge { font-size: .85rem; }
+.owner-care-history {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.owner-care-history .vet-panel { overflow: clip; border-radius: var(--owner-radius); }
+.owner-care-history .vet-panel-header { color: var(--owner-brown); padding: 1.15rem var(--owner-padding); }
+.owner-care-history .vet-medical-stack { padding: var(--owner-padding); font-size: .89rem; }
+.owner-care-history label:not(.vet-field) { display: inline-flex; align-items: center; gap: .5rem; color: var(--owner-muted); cursor: pointer; }
+.owner-care-history input { accent-color: var(--owner-copper); min-width: 0; max-width: 100%; }
+.owner-care-history ul { padding: 0; margin: 0; list-style: none; }
+.owner-care-history li:not(.vet-medical-entry) { padding: .85rem 0; border-top: 1px solid var(--owner-rule); }
+.owner-care-history .vet-medical-entry { border-radius: .75rem; background: var(--owner-paper); padding: .9rem; }
+.owner-care-history .vet-medical-entry summary::marker { color: var(--owner-copper); }
+.owner-care-message {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: var(--owner-padding);
+  border-radius: var(--owner-radius);
+  background: var(--owner-card);
+  border: 1px solid var(--owner-rule);
+}
+.owner-care-message h2 { font: 715 1.4rem/1.2 var(--owner-display); }
+@media (max-width: 47rem), (min-width: 59rem) and (max-width: 65rem) {
+  .owner-care-history { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 36rem) {
+  .owner-care-picker { width: 100%; }
+  .owner-care-identity > div { flex-basis: 7rem; }
+  .owner-care-profile-link { flex-basis: 100%; }
+  .owner-care-findings dl { grid-template-columns: minmax(0, 1fr); padding-block: 0; }
+  .owner-care-findings dl div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; padding-block: .8rem; }
+  .owner-care-findings dl div + div { border-left: 0; border-top: 1px solid var(--owner-rule); }
+  .owner-care-findings dd { margin-top: 0; font-size: .9rem; }
+  .owner-care-findings .owner-health-badge { font-size: .77rem; }
+  .owner-care-record .owner-care-text-link { font-size: .8rem; }
+  .owner-empty-state .owner-horse-controls { justify-content: center; }
+}

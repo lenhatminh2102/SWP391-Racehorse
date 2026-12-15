@@ -2,6 +2,8 @@
 
 Racehorse Training & Management System — tài liệu yêu cầu và hướng dẫn dành cho AI lập trình frontend.
 
+Tra cứu code gọi backend tại [hướng dẫn vị trí endpoint](./frontend/RaceHorse/api/README.md).
+
 ## 1. Chỉ thị quan trọng dành cho AI
 
 Chỉ xây dựng FRONTEND. Sử dụng ReactJS để phát triển giao diện và Node.js để chạy công cụ phát triển, quản lý thư viện, kiểm thử và build. Node.js không đồng nghĩa với yêu cầu xây dựng backend.
@@ -46,7 +48,7 @@ Xem vị trí chuồng, lịch sinh hoạt và nhiệm vụ được phân công
 
 ### Horse Owner — Chủ sở hữu Ngựa
 
-Chỉ xem các ngựa thuộc sở hữu: lý lịch, dòng dõi, thành tích, sức khỏe, cân nặng, mức độ sẵn sàng thi đấu, lịch tập và nhật ký nhận xét của huấn luyện viên. Video chạy thử chỉ hiển thị nếu có nguồn mẫu hợp lệ, không giả định đã có dịch vụ lưu trữ. Báo cáo chi phí nuôi dưỡng, y tế và tiền thưởng là phần mở rộng; chỉ dùng dữ liệu demo được ghi nhãn nếu được yêu cầu triển khai.
+Xem lý lịch, dòng dõi, thành tích, sức khỏe, cân nặng, mức độ sẵn sàng thi đấu, lịch tập và nhật ký nhận xét của huấn luyện viên cho ngựa thuộc sở hữu. Chủ ngựa có thể tạo, xem, sửa, xóa và nộp bản nháp. Hồ sơ đã nộp ở chế độ chỉ xem. Khi bị trả lại, chủ ngựa có thể bổ sung và nộp lại cùng hồ sơ. Khi bị từ chối, chủ ngựa có thể xóa hồ sơ ngựa hoặc sửa thông tin và tạo lượt nộp mới. Bản nháp chỉ hiển thị cho chủ sở hữu. Video chạy thử chỉ hiển thị nếu có nguồn mẫu hợp lệ, không giả định đã có dịch vụ lưu trữ. Báo cáo chi phí nuôi dưỡng, y tế và tiền thưởng là phần mở rộng; chỉ dùng dữ liệu demo được ghi nhãn nếu được yêu cầu triển khai.
 
 ### Club Manager — Quản lý Câu lạc bộ
 
@@ -98,7 +100,7 @@ Khởi tạo tối thiểu 8 ngựa với đủ bốn trạng thái sức khỏe
 
 Ưu tiên lưu thay đổi trong bộ nhớ và nêu rõ tải lại trang sẽ khôi phục dữ liệu mẫu. Không tự thêm lưu trữ bền vững nếu chưa cần. Tập trung thao tác đọc/ghi mock trong lớp service/repository phía client để sau này thay bằng API mà không viết lại toàn bộ component. Có thể mô phỏng độ trễ/lỗi để kiểm thử trạng thái giao diện, nhưng không cần dựng server giả riêng.
 
-RBAC frontend áp dụng đồng thời ở menu, route và nút thao tác. Chủ ngựa chỉ đọc dữ liệu ngựa của họ; nhân viên chỉ xử lý nhiệm vụ được giao; huấn luyện viên quản lý tập luyện nhưng không sửa chẩn đoán/gỡ khóa; bác sĩ quản lý y tế; quản lý quản trị dữ liệu chung nhưng không mặc nhiên thay thế thẩm quyền chuyên môn gỡ khóa. Quyền xem dữ liệu y tế của chủ ngựa chỉ ở mức thông tin sức khỏe cần trình diễn, không tự mở toàn bộ dữ liệu nội bộ.
+RBAC frontend áp dụng đồng thời ở menu, route và nút thao tác. Quyền xem và sửa hồ sơ của chủ ngựa giới hạn trong phạm vi sở hữu và tuân theo trạng thái hồ sơ. Nhân viên chỉ xử lý nhiệm vụ được giao. Huấn luyện viên quản lý tập luyện, bác sĩ quản lý y tế, và quản lý quản trị dữ liệu chung. Quyền sửa chẩn đoán và gỡ khóa thuộc bác sĩ. Quyền xem dữ liệu y tế của chủ ngựa chỉ ở mức thông tin sức khỏe cần trình diễn, không tự mở toàn bộ dữ liệu nội bộ.
 
 Đăng nhập/chuyển vai trò, RBAC và Audit Log phía client chỉ phục vụ demo, không phải bảo mật thật. Khi tích hợp hệ thống thật, backend phải xác thực, phân quyền và kiểm tra nghiệp vụ độc lập; nhiệm vụ hiện tại không bao gồm viết backend đó. Không đưa mật khẩu thật, token hoặc khóa bí mật vào mã frontend hay biến môi trường công khai của Vite.
 
