@@ -16,6 +16,7 @@ import { ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } f
 import HorseDeparture from './HorseDeparture.jsx'
 import ManagerHorseForm from './ManagerHorseForm.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
+import { useDashboardNavigation } from '../../routes/dashboardNavigation.js'
 
 const reviewActions = {
   'refer-to-vet': ['Hẹn khám nhập chuồng', 'Đã xử lý yêu cầu chuyển thú y. Kiểm tra trạng thái nhập chuồng để xem kết quả.'],
@@ -396,6 +397,7 @@ function HorseDocuments({ token, id }) {
 }
 
 export default function LiveHorsesPage({ token, initialHorseId, initialAdmissionId }) {
+  const { navigate } = useDashboardNavigation()
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
   const [healthFilter, setHealthFilter] = useState('all')
@@ -453,7 +455,7 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
 
   function closeHorse() {
     if (initialAdmissionId != null) {
-      window.location.replace('/manager/horses')
+      navigate('/manager/horses', { replace: true })
       return
     }
     selectHorse(null)

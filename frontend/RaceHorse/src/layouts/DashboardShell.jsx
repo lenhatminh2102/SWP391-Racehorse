@@ -1,4 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { Suspense, useEffect, useId, useRef, useState } from 'react'
+import { useDashboardNavigation } from '../routes/dashboardNavigation.js'
+import { getAdmissionRoute, getRaceEntryId } from '../routes/workspaceRoutes.js'
+import { PageLoading } from '../hooks/useLoadingIndicator.js'
 import horseMasterLogo from '../assets/images/horse-mark.svg'
 import { VetIcon } from '../components/ui/VetControls.jsx'
 import './DashboardShell.css'
@@ -12,7 +15,8 @@ function Brand({ home, mobile = false }) {
   )
 }
 
-export default function DashboardShell({ className, role, home, navigation, page, actions, mainId, iconComponent: Icon = VetIcon, children }) {
+export default function DashboardShell({ className, role, home, onNavigate, navigation, page, actions, mainId, iconComponent: Icon = VetIcon, children }) {
+  const { navigate, screenKey } = useDashboardNavigation()
   const [menuOpen, setMenuOpen] = useState(false)
   const navigationId = useId()
   const current = navigation.flatMap((item) => [item, ...(item.children ?? [])]).find((item) => item.key === page)
@@ -23,13 +27,22 @@ export default function DashboardShell({ className, role, home, navigation, page
     if (menuOpen) (nav.current.querySelector('a[aria-current]') || nav.current.querySelector('a'))?.focus()
   }, [menuOpen])
 
-  function selectLink(event, handler) {
-    handler?.(event)
-    if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setMenuOpen(false)
+  function followLink(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    const link = event.target.closest('a[href]')
+    if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return
+    const url = new URL(link.href)
+    if (url.origin !== window.location.origin || url.hash) return
+    const sameWorkspace = url.pathname.split('/')[1] === home.split('/')[1]
+    if (!sameWorkspace && !getRaceEntryId(url.pathname) && !getAdmissionRoute(url.pathname)) return
+    event.preventDefault()
+    setMenuOpen(false)
+    onNavigate?.()
+    navigate(url.pathname + url.search)
   }
 
   return (
-    <div className={`dashboard-shell ${className}`} onKeyDown={(event) => {
+    <div className={`dashboard-shell ${className}`} onClick={followLink} onKeyDown={(event) => {
       if (menuOpen && event.key === 'Escape') { setMenuOpen(false); toggle.current.focus() }
     }}>
       <a className="dashboard-skip" href={`#${mainId}`}>Đến nội dung chính</a>
@@ -40,7 +53,7 @@ export default function DashboardShell({ className, role, home, navigation, page
             {navigation.map(({ key, label, href, icon, group, onClick, children: subItems }) => {
               const activeChild = subItems?.some((item) => item.key === page)
               const expanded = subItems && (key === page || activeChild)
-              const link = <a key={key} href={href} onClick={(event) => selectLink(event, onClick)}
+              const link = <a key={key} href={href} onClick={onClick}
                 aria-current={key === page ? 'page' : undefined} data-active-child={activeChild || undefined}>
                 <Icon name={icon} /><span>{label}</span>
                 {subItems && <span className="dashboard-nav-chevron"><VetIcon name={expanded ? 'chevronDown' : 'chevronRight'} /></span>}
@@ -51,7 +64,7 @@ export default function DashboardShell({ className, role, home, navigation, page
                 {expanded && <div className="dashboard-nav-children" role="group" aria-label={label}>
                   {subItems.map((item) => (
                     <a key={item.key} href={item.href} aria-current={item.key === page ? 'page' : undefined}
-                      onClick={(event) => selectLink(event, item.onClick)}>
+                      onClick={item.onClick}>
                       <VetIcon name={item.icon} /><span>{item.label}</span>
                     </a>
                   ))}
@@ -72,7 +85,9 @@ export default function DashboardShell({ className, role, home, navigation, page
         <div className="dashboard-topbar-path"><a href={home}>{role}</a>{(current || page === 'profile') && <><VetIcon name="chevronRight" /><strong>{current?.label || 'Hồ sơ cá nhân'}</strong></>}</div>
         {actions}
       </header>
-      <main className="dashboard-main" id={mainId} tabIndex={-1}>{children}</main>
+      <main className="dashboard-main" id={mainId} tabIndex={-1}>
+        <Suspense key={screenKey} fallback={<PageLoading />}>{children}</Suspense>
+      </main>
     </div>
   )
 }

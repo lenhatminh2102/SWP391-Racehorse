@@ -13,7 +13,8 @@ import { servicePackages } from '../../../../api/packageFields.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
-import OwnerLayout, { RegistrationBadge } from '../OwnerLayout.jsx'
+import { RegistrationBadge } from '../OwnerLayout.jsx'
+import { useDashboardNavigation } from '../../../routes/dashboardNavigation.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import DraftDelete from './DraftDelete.jsx'
 import HorseDetails from './HorseDetails.jsx'
@@ -39,6 +40,7 @@ function linkedHorseId() {
 }
 
 export default function MyHorses({ user, session, initialHorseId, initialAdmissionId }) {
+  const { navigate } = useDashboardNavigation()
   const token = session.token
   const { horses, loading, error: listError, refresh } = useOwnerHorses()
   const admissions = useApiQuery(listOwnerAdmissions, token)
@@ -299,7 +301,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
 
   function closeHorseDetails() {
     if (initialAdmissionId != null) {
-      window.location.replace('/owner/horses')
+      navigate('/owner/horses', { replace: true })
       return
     }
     selectHorseDetails(null)
@@ -314,7 +316,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   }
 
   return (
-    <OwnerLayout user={user} page="horses" horseCount={loading || listError ? undefined : horses.length}>
+    <>
       {detailId == null && <div className="owner-directory-heading">
         <DashboardHeading title="Ngựa của tôi" description="Quản lý hồ sơ, giấy tờ và tình trạng nhập chuồng của từng ngựa."
           controls={<button className="owner-primary-button" type="button" disabled={pendingEdit !== null} onClick={() => openHorseForm()}><VetIcon name="plus" /> Thêm ngựa</button>} />
@@ -530,6 +532,6 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
             </form>
           </dialog>
       )}
-    </OwnerLayout>
+    </>
   )
 }

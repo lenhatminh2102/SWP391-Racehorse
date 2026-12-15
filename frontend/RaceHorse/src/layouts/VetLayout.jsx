@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useRef, useState } from 'react'
 import StaffProfile from '../pages/account/StaffProfile.jsx'
 import AdmissionNotifications from '../components/common/AdmissionNotifications.jsx'
 import TrainingWorkspace from '../features/training/TrainingWorkspace.jsx'
@@ -78,14 +78,10 @@ export default function VetLayout({ children, user, session, page = 'dashboard',
       {page === 'admissions' && <AdmissionExams session={session} admissionId={admissionId} />}
       {page === 'profile' && <StaffProfile user={user} />}
       {page === 'training' && <TrainingWorkspace user={user} token={session.token} />}
-      {['incidents', 'health', 'care', 'locks'].includes(page) && (
-        <Suspense fallback={<p role="status">Đang mở màn hình thú y…</p>}>
-          {page === 'incidents' && <IncidentWorkspace user={user} token={session.token} />}
-          {page === 'health' && <MedicalWorkspace user={user} token={session.token} horseId={horseId} />}
-          {page === 'care' && <CareSchedule token={session.token} />}
-          {page === 'locks' && <TrainingLockWorkspace token={session.token} horseId={horseId} />}
-        </Suspense>
-      )}
+      {page === 'incidents' && <IncidentWorkspace user={user} token={session.token} />}
+      {page === 'health' && <MedicalWorkspace user={user} token={session.token} horseId={horseId} />}
+      {page === 'care' && <CareSchedule token={session.token} />}
+      {page === 'locks' && <TrainingLockWorkspace token={session.token} horseId={horseId} />}
     </DashboardShell>
   )
 }

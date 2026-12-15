@@ -6,6 +6,7 @@ import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClu
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { isoDate, reportLines, reportLocked, shiftWeek } from '../../../api/weeklyReportFields.js'
+import { useDashboardNavigation } from '../../routes/dashboardNavigation.js'
 import DashboardShell, { DashboardHeading, DashboardMetrics } from '../../layouts/DashboardShell.jsx'
 import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath, readMedicalId, medicalPaths } from '../../routes/workspaceRoutes.js'
 import ManagerTraining from '../../pages/club-manager/ManagerTraining.jsx'
@@ -391,33 +392,39 @@ function FitnessView({ page, setPage, token, horseId, onSession, onBack, ownerHo
   )
 }
 
+function requestedView(tabs, trainer) {
+  const params = new URLSearchParams(window.location.search)
+  const requested = params.get('view')
+  if (trainer && requested === 'fitness' && /^[1-9]\d*$/.test(params.get('horse'))) return 'fitness'
+  return tabs.find(([key]) => key === requested)?.[0] ?? tabs[0][0]
+}
+
 export default function TrainingWorkspace({ user, token, children, medicalPage, profile = false }) {
+  const { navigate: navigateDashboard } = useDashboardNavigation()
   const { role, id: userId } = user
   const { tabs, title, description, staffRole, className = '' } = roleViews[role]
   const owner = role === 'HORSE_OWNER'
   const trainer = role === 'HEAD_TRAINER'
   const ownerHorses = useApiQuery(listOwnerClubHorses, token, { enabled: owner })
-  const roster = useApiQuery(listAllClubTrainingHorses, token, { enabled: trainer || role === 'VETERINARIAN' })
+  const needsTrainingRoster = trainer && !medicalPage && !profile
+  const roster = useApiQuery(listAllClubTrainingHorses, token, { enabled: needsTrainingRoster || role === 'VETERINARIAN' })
   const [showClub, setShowClub] = useState(false)
   const personal = trainer && !showClub
   const assignedHorses = roster.data?.filter((item) => sameTrainingId(item.trainerId, userId))
   const assignedHorseIds = assignedHorses && new Set(assignedHorses.map((item) => String(item.id)))
   const [sessionId, setSessionId] = useState(() => role === 'VETERINARIAN'
     ? readMedicalId(new URLSearchParams(window.location.search).get('sessionId')) : null)
-  const [view, setView] = useState(() => {
-    if (sessionId) return 'session'
-    const params = new URLSearchParams(window.location.search)
-    const requested = params.get('view')
-    if (trainer && requested === 'fitness' && /^[1-9]\d*$/.test(params.get('horse'))) return 'fitness'
-    return tabs.find(([key]) => key === requested)?.[0] ?? tabs[0][0]
-  })
+  // The trainer's top-level tab follows the URL. Only drill-downs override it locally.
+  const [localView, setView] = useState(() => sessionId ? 'session' : trainer ? null : requestedView(tabs, false))
+  const view = localView ?? requestedView(tabs, trainer)
   const [sessionBackView, setSessionBackView] = useState(tabs[0][0])
   const [fitnessBackView, setFitnessBackView] = useState(tabs[0][0])
   const [sessionAction, setSessionAction] = useState('')
   const [ownerPage, setOwnerPage] = useState(0)
-  const [horseId, setHorseId] = useState(() => owner || trainer ? new URLSearchParams(window.location.search).get('horse') : null)
+  const [horseId, setHorseId] = useState(() => owner ? new URLSearchParams(window.location.search).get('horse') : null)
   const horse = horseId == null ? ownerHorses.data?.[0] : ownerHorses.data?.find((item) => String(item.apiId) === String(horseId))
-  const displayedHorseId = owner ? horse?.apiId : horseId
+  const displayedHorseId = owner ? horse?.apiId
+    : trainer && localView === null && view === 'fitness' ? new URLSearchParams(window.location.search).get('horse') : horseId
   const [selectedPlanId, setSelectedPlanId] = useState(null)
   const [createPlanHorseId, setCreatePlanHorseId] = useState(null)
   const [planToSchedule, setPlanToSchedule] = useState(null)
@@ -438,14 +445,28 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
     window.history.replaceState(window.history.state, '', ownerLink(activeTab, id))
   }
 
-  function navigate(next) {
+  const selectView = useCallback((next) => {
     setSessionId(null)
     setPlanToSchedule(null)
     setCreatePlanHorseId(null)
     setView(next)
-    if (staffRole && tabs.some(([key]) => key === next)) {
-      window.history.replaceState(window.history.state, '', staffLink(next))
-    } else if (role === 'VETERINARIAN' && tabs.some(([key]) => key === next)) {
+  }, [])
+
+  useEffect(() => {
+    if (!trainer) return
+    function closeDetail() {
+      setSelectedPlanId(null)
+      selectView(null)
+    }
+    window.addEventListener('popstate', closeDetail)
+    return () => window.removeEventListener('popstate', closeDetail)
+  }, [trainer, selectView])
+
+  function navigate(next) {
+    const isTab = tabs.some(([key]) => key === next)
+    selectView(trainer && isTab ? null : next)
+    if (trainer && isTab) navigateDashboard(staffLink(next))
+    else if (role === 'VETERINARIAN' && isTab) {
       window.history.replaceState(window.history.state, '', medicalPaths.training + '?view=' + next)
     }
   }
@@ -551,13 +572,13 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
 
   if (!staffRole) return workspace
 
+  function resetSelection() {
+    setSelectedPlanId(null)
+    selectView(null)
+  }
+
   const navigation = tabs.map(([key, label, icon]) => ({
     key, label, icon, href: staffLink(key),
-    onClick(event) {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-      event.preventDefault()
-      navigate(key)
-    },
   }))
 
   if (role === 'HEAD_TRAINER') {
@@ -570,7 +591,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   }
 
   return (
-    <DashboardShell className="training-staff" role={staffRole} home={getWorkspacePath(role)} navigation={navigation} page={medicalPage || (profile ? 'profile' : activeTab)}
+    <DashboardShell className="training-staff" role={staffRole} home={getWorkspacePath(role)} onNavigate={resetSelection} navigation={navigation} page={medicalPage || (profile ? 'profile' : activeTab)}
       mainId="training-main" actions={<StaffTrainingAccount user={user} roleLabel={staffRole} token={token} profile={profile} />}>
       {children ?? (profile ? <StaffProfile user={user} /> : workspace)}
     </DashboardShell>

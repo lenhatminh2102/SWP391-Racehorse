@@ -7,7 +7,7 @@ import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import { DashboardHeading, DashboardMetrics } from '../../../layouts/DashboardShell.jsx'
 import HorsePortrait from '../HorsePortrait.jsx'
-import OwnerLayout, { HealthBadge, RegistrationBadge } from '../OwnerLayout.jsx'
+import { HealthBadge, RegistrationBadge } from '../OwnerLayout.jsx'
 import './OwnerDashboard.css'
 
 const healthTones = { ELIGIBLE: 'ready', MONITORING: 'watch', INJURED: 'danger', QUARANTINE: 'danger' }
@@ -59,11 +59,7 @@ function AdmittedHorses({ rows, admissions, overview }) {
   )
 }
 
-export function OwnerClubHorses({ user, session }) {
-  return <OwnerDashboard user={user} session={session} page="club-horses" />
-}
-
-export default function OwnerDashboard({ user, session, page = 'overview' }) {
+export default function OwnerDashboard({ session, page = 'overview' }) {
   const { horses, loading, error, refresh } = useOwnerHorses()
   const admissions = useApiQuery(listOwnerAdmissions, session.token)
   const latestAdmissions = latestOwnerAdmissions(admissions.data ?? [])
@@ -76,7 +72,6 @@ export default function OwnerDashboard({ user, session, page = 'overview' }) {
   const overview = page === 'overview'
 
   return (
-    <OwnerLayout user={user} page={page}>
       <div className="dashboard-overview owner-overview">
         {overview ? <>
           <DashboardHeading title="Tổng quan chủ ngựa" featured image={pasture}
@@ -139,6 +134,5 @@ export default function OwnerDashboard({ user, session, page = 'overview' }) {
           </section>
         </div>}
       </div>
-    </OwnerLayout>
   )
 }
