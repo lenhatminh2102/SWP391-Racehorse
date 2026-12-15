@@ -100,7 +100,7 @@ function ReportForm({ token, onClose, onSaved, onRefresh, horseId: initialHorse 
     <form onSubmit={submit} onReset={() => { setPhotos([]); setPhotoError(''); setType(''); setError(null) }}>
       <QueryNotice query={horses} empty={!horses.data?.length && 'Chưa có ngựa được giao.'} />
       {initialHorse && horses.data && !selected &&
-        <p className="vet-message" role="status">Bạn chỉ có thể báo trực tiếp cho ngựa trong ô chuồng mình phụ trách.</p>}
+        <p className="vet-message" role="status">Bạn chỉ có thể báo trực tiếp cho ngựa mình đang chăm, kể cả khi trực thay.</p>}
       <fieldset className="vet-medical-form" disabled={pending || uncertain || !horses.data?.length}>
         <label className="vet-field">Ngựa<select name="horseId" key={horses.data ? 'ready' : 'loading'} defaultValue={selected?.id ?? ''} required>
           <option value="">Chọn ngựa</option>{horses.data?.map((horse) => <option key={horse.id} value={horse.id}>

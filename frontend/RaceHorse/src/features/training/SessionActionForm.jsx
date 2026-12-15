@@ -162,7 +162,7 @@ function GroomField({ session, options, required }) {
         ))}
       </select>
       {unavailable && <small>Nhân viên cũ không còn trong danh sách. Vui lòng chọn lại.</small>}
-      <small>Nhân viên chỉ thấy lịch của ngựa thuộc ô chuồng mình phụ trách.</small>
+      <small>Chọn Groom đang phụ trách ngựa hoặc người trực thay. Phân công này chỉ áp dụng cho buổi tập.</small>
     </label>
   )
 }

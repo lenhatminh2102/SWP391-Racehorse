@@ -354,6 +354,8 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
           {horse?.registrationStatus === 'REJECTED' && horse.lifeStatus !== 'ACTIVE' && !horse.stallId &&
             <ManagerHorseForm horse={horse} token={token} onSaved={refresh} />}
           {horse?.lifeStatus === 'ACTIVE' && <button type="button" className="mgr-secondary-button" onClick={() => setChangingStaff(true)}>Đổi người phụ trách</button>}
+          {horse?.lifeStatus === 'ACTIVE' && horse.stallId != null &&
+            <a className="mgr-secondary-button" href={'/manager/groom-leaves?' + new URLSearchParams({ horseId: horse.id })}>Phân công Groom</a>}
           {horse && <HorseDeparture horse={horse} token={token} onSaved={refresh} />}
           <button ref={listButton} className="mgr-secondary-button" type="button" onClick={onClose}><VetIcon name="chevronLeft" />Danh sách ngựa</button>
         </div>

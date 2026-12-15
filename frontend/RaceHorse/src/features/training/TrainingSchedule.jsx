@@ -173,7 +173,7 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
           {done && role === 'VETERINARIAN' && !readOnly && !canRecordVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi Vừa hoặc Nặng.</p>}
           {groom && !readOnly && <QueryFeedback query={reportableHorses} loadingText="Đang kiểm tra quyền báo bác sĩ…" />}
           {groom && reportableHorses.data && !reportableHorses.error && !canReport &&
-            <p className="training-session-feedback">Chỉ Groom phụ trách ô chuồng của ngựa mới gửi được báo cáo cho bác sĩ.</p>}
+            <p className="training-session-feedback">Bạn có thể báo bác sĩ khi là người phụ trách hoặc đang trực thay cho ngựa hôm nay.</p>}
           {action && actions.includes(action) ? (
             <SessionActionForm role={role} key={action} action={action} session={session} plan={plan.data} token={token} onClose={() => setAction('')} onSaved={handleSaved} />
           ) : (actions.length > 0 || onHorse || canReport) && (

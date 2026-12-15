@@ -4,7 +4,7 @@ import Races from './Races.jsx'
 import Inventory from './Inventory.jsx'
 import { Costs, Routine } from './Management.jsx'
 import PackageFees from './Packages.jsx'
-import GroomLeaves from './GroomLeaves.jsx'
+import GroomLeaves from '../groom/GroomLeaves.jsx'
 import './operations.css'
 
 const screens = {
