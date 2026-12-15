@@ -5,7 +5,8 @@ import { listOwnerClubHorses } from '../../../api/ownerService.js'
 import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listOwnerTrainingSessions, listThresholdAlerts, listUncoveredHorses, getWeeklyReport } from '../../../api/trainingService.js'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { isoDate, reportLines, reportLocked, shiftWeek } from '../../../api/weeklyReportFields.js'
+import { reportLines, reportLocked, shiftWeek } from '../../../api/weeklyReportFields.js'
+import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { useDashboardNavigation } from '../../routes/dashboardNavigation.js'
 import DashboardShell, { DashboardHeading, DashboardMetrics } from '../../layouts/DashboardShell.jsx'
 import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath, readMedicalId, medicalPaths } from '../../routes/workspaceRoutes.js'
@@ -289,11 +290,12 @@ function TrainingAlerts({ token, role, horses, assignedHorseIds, onSession, onHo
 }
 
 /** Báo cáo tuần (quyền lợi gói Nâng cao): chọn tuần, xem tổng hợp; gói Cơ bản thấy lời mời nâng gói. */
-function WeeklyReport({ token, horseId }) {
-  const thisWeek = shiftWeek(isoDate(new Date()), 0)
+function WeeklyReport({ token, horse }) {
+  const thisWeek = shiftWeek(getOwnerToday(), 0)
   const [week, setWeek] = useState(thisWeek)
-  const report = useApiQuery(getWeeklyReport, token, { id: horseId, search: week, enabled: Boolean(horseId) })
-  const locked = reportLocked(report.error)
+  const basic = horse.servicePackage === 'BASIC'
+  const report = useApiQuery(getWeeklyReport, token, { id: horse.apiId, search: week, enabled: !basic && Boolean(horse.apiId) })
+  const locked = basic || reportLocked(report.error)
   const data = report.data
   return (
     <section className="training-distance" aria-label="Báo cáo tuần">
@@ -301,7 +303,7 @@ function WeeklyReport({ token, horseId }) {
       {locked ? <p>Báo cáo tuần dành cho gói Nâng cao. Hãy nâng gói tại mục Phí gói để xem tổng hợp buổi tập, sinh hiệu và cảnh báo mỗi tuần.</p> : <>
         <p className="training-week-nav">
           <button className="training-button" type="button" onClick={() => setWeek(shiftWeek(week, -1))}>Tuần trước</button>
-          <strong>{localDate(data?.weekStart ?? week)} – {localDate(data?.weekEnd ?? shiftWeek(week, 1))}</strong>
+          <strong>{localDate(data?.weekStart ?? week)} – {localDate(data?.weekEnd ?? shiftWeek(week, 0, 6))}</strong>
           <button className="training-button" type="button" disabled={week >= thisWeek} onClick={() => setWeek(shiftWeek(week, 1))}>Tuần sau</button>
         </p>
         <QueryNotice query={report} text="Đang tải báo cáo tuần…" />
@@ -357,7 +359,7 @@ function FitnessView({ page, setPage, token, horseId, onSession, onBack, ownerHo
             <li key={`${reading.date}-${reading.source}-${index}`}><span>{localDate(reading.date)}</span><span>{reading.sourceName}</span><strong>{number.format(reading.weightKg)} kg</strong></li>
           ))}</ul>}
         </section>}
-        {owner && <WeeklyReport token={token} horseId={horseId} />}
+        {owner && <WeeklyReport token={token} horse={ownerHorse} />}
         {owner && <QueryNotice query={history} text="Đang tải kết quả tập luyện…" />}
         {metrics.map(([key, label, unit, limit]) => {
           const values = recent.filter((item) => item[key] != null).toReversed()
