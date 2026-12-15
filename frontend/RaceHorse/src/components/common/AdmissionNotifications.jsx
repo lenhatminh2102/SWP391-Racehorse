@@ -21,6 +21,17 @@ export default function AdmissionNotifications({ token, role, open: controlledOp
   const trigger = useRef(null)
 
   useEffect(() => {
+    if (!['GROOM', 'VETERINARIAN'].includes(role)) return
+    const refreshList = () => setRefresh((value) => value + 1)
+    const timer = window.setInterval(refreshList, 30000)
+    window.addEventListener('medical-notification-read', refreshList)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('medical-notification-read', refreshList)
+    }
+  }, [role])
+
+  useEffect(() => {
     if (!open || controlledOpen !== undefined) return
     function dismissOutside(event) {
       if (!menu.current?.contains(event.target)) setLocalOpen(false)
@@ -99,14 +110,14 @@ export default function AdmissionNotifications({ token, role, open: controlledOp
           {visible?.data && (visible.data.items.length === 0 ? <p>Chưa có thông báo.</p> : (
             <ul>{visible.data.items.map((notice) => {
               const trainingPath = trainingNotificationPath(notice.link, role)
-              const medicalPath = getMedicalNotificationPath(notice.link, role)
+              const medicalPath = getMedicalNotificationPath(notice.link, role, notice.read ? null : notice.id)
               return (
                 <li className="vet-live-notice" data-unread={!notice.read} key={notice.id}>
                   <strong>{notice.title}</strong>
                   <span>{notice.content}</span>
                   {getAdmissionRoute(notice.link)?.role === role && <a className="admission-notification-link" href={notice.link}>Mở hồ sơ</a>}
                   {trainingPath && <a className="admission-notification-link" href={trainingPath}>Mở huấn luyện</a>}
-                  {medicalPath && <a className="admission-notification-link" href={medicalPath}>Xem chi tiết</a>}
+                  {medicalPath && <a className="admission-notification-link" href={medicalPath}>{medicalPath.includes('?incidentId=') ? 'Mở báo cáo' : 'Xem chi tiết'}</a>}
                   {!notice.read && <button className="vet-text-button" type="button" onClick={() => markRead(notice)} disabled={marking}>Đánh dấu đã đọc</button>}
                 </li>
               )

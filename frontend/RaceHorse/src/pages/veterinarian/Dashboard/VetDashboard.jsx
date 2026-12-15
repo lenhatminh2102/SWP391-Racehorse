@@ -1,4 +1,8 @@
 import { getAdmissionExamQueue } from '../../../../api/admissionService.js'
+import { listTreatmentQueue } from '../../../../api/medicalRecordsService.js'
+import { horseHealthStatuses } from '../../../../api/horseService.js'
+import MedicalNotices from '../../../features/medical/MedicalNotices.jsx'
+import '../MedicalRecords/MedicalWorkspace.css'
 import { getTrainingDashboard } from '../../../../api/trainingService.js'
 import stablePortrait from '../../../assets/images/pexels-1996337.jpg'
 import { HorsePhoto } from '../../../features/medical/MedicalFeedback.jsx'
@@ -25,6 +29,7 @@ function PanelNotice({ query, loading, empty }) {
 export default function VetDashboard({ token }) {
   const queue = useApiQuery(loadQueue, token)
   const training = useApiQuery(getTrainingDashboard, token)
+  const treatment = useApiQuery(listTreatmentQueue, token)
   const cases = queue.data?.items ?? []
   const alerts = training.data?.openAlerts ?? []
   const today = getOwnerToday()
@@ -38,10 +43,25 @@ export default function VetDashboard({ token }) {
         <a className="vet-button" href={medicalPaths.incidents}><VetIcon name="bell" />Sự cố chuồng trại</a>
       </DashboardHeading>
       <DashboardMetrics label="Tổng hợp công việc thú y" items={[
-        { title: 'Hồ sơ cần xử lý', value: queue.data?.totalItems, icon: 'clipboard' },
+        { title: 'Chờ khám nhập chuồng', value: queue.data?.totalItems, icon: 'clipboard' },
+        { title: 'Ngựa chờ điều trị', value: treatment.data?.length, icon: 'cross' },
         { title: 'Cảnh báo chưa xử lý', value: training.data?.openAlertCount, icon: 'bell', tone: 'attention' },
-        { title: 'Buổi tập hôm nay', value: training.data?.todaySessions?.length, icon: 'calendar' },
       ]} />
+      <MedicalNotices token={token} role="VETERINARIAN" />
+      <section className="dashboard-panel" aria-labelledby="vet-dashboard-treatment">
+        <header className="dashboard-panel-header">
+          <h2 id="vet-dashboard-treatment">Theo dõi điều trị</h2>
+          <a className="dashboard-link" href={`${medicalPaths.health}?view=queue`}>Xem hàng chờ <VetIcon name="arrowRight" /></a>
+        </header>
+        <PanelNotice query={treatment} loading="Đang tải hàng chờ…" empty={!treatment.data?.length && 'Chưa có ngựa cần theo dõi.'} />
+        <ul className="dashboard-panel-list">{treatment.data?.slice(0, 4).map((horse) => <li key={horse.id}>
+          <a className="dashboard-row" href={`${medicalPaths.health}?view=queue&horseId=${horse.id}`}>
+            <span className="dashboard-row-body"><strong>{horse.name}</strong><small>{horse.code} · {horseHealthStatuses[horse.healthStatus]}</small></span>
+            {horse.trainingLocked && <span className="vet-badge" data-tone="injured">Đang khóa tập</span>}
+            <span className="dashboard-row-icon"><VetIcon name="chevronRight" /></span>
+          </a>
+        </li>)}</ul>
+      </section>
       <div className="dashboard-columns">
         <section className="dashboard-panel" aria-labelledby="vet-dashboard-cases">
           <header className="dashboard-panel-header">

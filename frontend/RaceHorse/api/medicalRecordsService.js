@@ -24,6 +24,10 @@ export function getRoutineExamSchedule({ token, signal }) {
   return apiRequest('/api/routine-exams/schedule', { token, signal })
 }
 
+export function getRoutineReminders({ token, signal }) {
+  return apiRequest('/api/routine-exams/reminders', { token, signal })
+}
+
 function listExams(path, { id, token, signal, page = 0, size = 5 }) {
   return apiRequest(`/api/horses/${encodeURIComponent(id)}/${path}?page=${page}&size=${size}`, { token, signal })
 }

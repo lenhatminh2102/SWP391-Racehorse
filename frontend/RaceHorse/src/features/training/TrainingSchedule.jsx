@@ -142,6 +142,8 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
               <p>{[
                 vitals.heartRateBpm != null && `Nhịp tim ${dateNumber.format(vitals.heartRateBpm)} bpm`,
                 vitals.temperatureC != null && `Thân nhiệt ${dateNumber.format(vitals.temperatureC)} °C`,
+                vitals.respiratoryRate != null && `Nhịp thở ${dateNumber.format(vitals.respiratoryRate)} lần/phút`,
+                vitals.weightKg != null && `Cân nặng ${dateNumber.format(vitals.weightKg)} kg`,
                 vitals.speedKmh != null && `Vận tốc ${dateNumber.format(vitals.speedKmh)} km/h`,
               ].filter(Boolean).join(' · ')}</p>
             </section>
@@ -155,6 +157,8 @@ function SessionDetail({ token, sessionId, role, userId, assignedHorseIds, readO
             }[saved.type] || 'Đã cập nhật buổi tập.'}
             {saved.type === 'vitals' && saved.result.alerts?.length > 0 && ' Đã tạo ' + saved.result.alerts.length + ' cảnh báo vượt ngưỡng.'}
           </p>}
+          {saved?.type === 'vitals' && <Warnings messages={saved.result.alerts?.map((alert) =>
+            `${alert.metricName} · ${alert.value} ${alert.unit} (ngưỡng ${alert.threshold} ${alert.unit})`)} />}
           <Warnings messages={saved?.session?.warnings} />
           {canCheckPlan && <QueryFeedback query={plan} loadingText="Đang tải thông tin giáo án…" />}
           {((planned && !health.data) || health.error) && <QueryFeedback query={health} loadingText="Đang kiểm tra điều kiện tập…" />}

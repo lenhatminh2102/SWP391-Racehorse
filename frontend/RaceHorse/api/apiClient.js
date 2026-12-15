@@ -41,9 +41,10 @@ export async function apiRequest(path, { token, body, responseType, ...options }
   if (!response.ok) {
     const fallback = response.status === 401 ? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.'
       : response.status === 403 ? 'Bạn không có quyền thực hiện thao tác này.'
+        : response.status === 404 ? 'Dữ liệu không còn hoặc không tìm thấy.'
         : `Yêu cầu thất bại (HTTP ${response.status}). Vui lòng thử lại.`
     const fieldMessage = Object.values(data?.errors ?? {}).find((message) => typeof message === 'string')
-    const error = new Error(fieldMessage || data?.message || data?.detail || fallback)
+    const error = new Error((response.status === 409 && data?.message) || fieldMessage || data?.message || data?.detail || fallback)
     error.status = response.status
     error.code = data?.code
     error.fields = data?.errors

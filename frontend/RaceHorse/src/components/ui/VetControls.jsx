@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 const icons = {
+  activity: <path d="M2 12h5l3-8 4 16 3-8h5" />,
   dashboard: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
   plus: <path d="M12 5v14M5 12h14" />,

@@ -7,6 +7,7 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import { medicalPaths, readMedicalId } from '../../routes/workspaceRoutes.js'
 import ClinicalExamForm from './ClinicalExamForm.jsx'
+import MedicalNotices, { OpenedNotice } from './MedicalNotices.jsx'
 import { DetailBack, LockImpact, MedicalError, QueryNotice } from './MedicalFeedback.jsx'
 import { medicalDate, validIncidentPhotos } from './medicalRules.js'
 import '../../pages/veterinarian/MedicalRecords/MedicalWorkspace.css'
@@ -186,6 +187,7 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
     <div className="vet-medical-stack">
       <QueryNotice query={detail} />
       {incident && <>
+        {(vet || user.role === 'GROOM') && String(incident.id) === new URLSearchParams(window.location.search).get('incidentId') && <OpenedNotice token={token} />}
         <dl className="vet-medical-entry-facts">
           <div><dt>Mã ngựa</dt><dd>{incident.horseCode || 'Chưa cấp mã'}</dd></div>
           {incident.stallCode && <div><dt>Ô chuồng</dt><dd>{incident.stallCode}</dd></div>}
@@ -201,6 +203,7 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
           })}
         </div>
         <MedicalError error={error} />
+        {result?.exam && <p role="status">Đã lưu bệnh án #{result.exam.id} và đóng sự cố.</p>}
         <LockImpact result={result?.lock} />
         <div className="vet-actions">
           {vet && incident.status === 'OPEN' && <button className="vet-button vet-primary" type="button" disabled={!ready} onClick={() => process('acknowledge')}>Tiếp nhận</button>}
@@ -252,6 +255,7 @@ export default function IncidentWorkspace({ user, token }) {
       controls={user.role === 'GROOM' &&
       <button className="vet-button vet-primary" type="button" onClick={() => { setSavedId(null); setCreating(true) }}><VetIcon name="plus" />Báo sự cố</button>} />
     {savedId && selected === savedId && <p className="vet-message" role="status">Đã gửi báo cáo sự cố #{savedId}.</p>}
+    {['VETERINARIAN', 'GROOM'].includes(user.role) && <MedicalNotices token={token} role={user.role} />}
     <div className="vet-medical-columns" data-detail={!!selected}>
       <section className="vet-panel">
         <header className="vet-panel-header"><h2>Danh sách sự cố</h2>

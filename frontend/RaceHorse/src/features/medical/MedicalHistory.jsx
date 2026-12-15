@@ -7,7 +7,7 @@ import { VetDialog, VetIcon, VetPagination } from '../../components/ui/VetContro
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { MedicalError, QueryNotice } from './MedicalFeedback.jsx'
-import { clinicalDateTime, medicalDate, vnd } from './medicalRules.js'
+import { mayEditRecord, medicalDate, vnd } from './medicalRules.js'
 
 const types = { ADMISSION: 'Khám nhập chuồng', ROUTINE: 'Khám định kỳ', FOLLOW_UP: 'Tái khám', INCIDENT: 'Khám sự cố' }
 const levels = { MILD: 'Nhẹ', MODERATE: 'Vừa', SEVERE: 'Nặng' }
@@ -19,13 +19,15 @@ async function loadHistory(options) {
   while (true) {
     const result = await getHorseMedicalHistory({ ...options, page })
     const record = result.items.find((entry) => String(entry.incidentId) === incidentId)
-    if (record || ++page >= result.totalPages) return { items: record ? [record] : [] }
+    if (record) return { items: [record], latest: page === 0 && record === result.items[0] }
+    if (++page >= result.totalPages) return { items: [] }
   }
 }
 
-function RecordDialog({ token, entry, action, latest, onClose, onSaved }) {
+function RecordDialog({ token, user, entry, action, latest, onClose, onSaved }) {
   const initial = readInjuries(entry)
   const [selected, setSelected] = useState(initial.selected)
+  const [severity, setSeverity] = useState(entry.severity ?? '')
   const editing = action === 'edit'
   const routine = entry.examType === 'ROUTINE'
   const showMap = initial.selected.length > 0 || (routine && (entry.healthStatus === 'INJURED' || initial.selected.length > 0))
@@ -39,6 +41,10 @@ function RecordDialog({ token, entry, action, latest, onClose, onSaved }) {
   async function submit(event) {
     event.preventDefault()
     if (sending.current || uncertain) return
+    if (editing && !mayEditRecord(user, entry, Date.now())) {
+      setUncertain(true)
+      return setError(new Error('Đã hết hạn sửa phiếu. Hãy thêm ghi chú theo dõi.'))
+    }
     const form = new FormData(event.currentTarget)
     if (editing && showMap) {
       if (entry.incidentId != null && !form.get('symptoms').trim()) return setError(new Error('Nhập triệu chứng.'))
@@ -59,7 +65,7 @@ function RecordDialog({ token, entry, action, latest, onClose, onSaved }) {
       onSaved()
     } catch (requestError) {
       setError(requestError)
-      if (!requestError.status || requestError.status >= 500) setUncertain(true)
+      if (requestError.status === 409 || !requestError.status || requestError.status >= 500) setUncertain(true)
     } finally {
       sending.current = false
       setPending(false)
@@ -81,9 +87,11 @@ function RecordDialog({ token, entry, action, latest, onClose, onSaved }) {
             <QueryNotice query={locations} />
             <InjuryMap routine={routine} locations={[...new Set([...(locations.data ?? []), ...initial.selected])]} selected={selected} onChange={setSelected} />
           </>}
-          {canChangeSeverity && <label className="vet-field">Mức độ<select name="severity" defaultValue={entry.severity ?? ''}>
+          {canChangeSeverity && <label className="vet-field">Mức độ<select name="severity" value={severity} onChange={(event) => setSeverity(event.target.value)}>
             <option value="" disabled>Chọn mức độ</option>{Object.entries(levels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>}
+          {canChangeSeverity && severity !== entry.severity && ['MODERATE', 'SEVERE'].includes(severity) &&
+            <p className="vet-medical-impact">Lượt đăng ký đua còn hiệu lực của giải chưa diễn ra sẽ bị hủy.{severity === 'SEVERE' && ' Khóa tập sẽ hủy buổi Vừa/Nặng từ hôm nay.'}</p>}
           {latest && !entry.recovered && <label className="vet-field">Ngày tái khám
             <input name="followUpDate" type="date" min={getOwnerToday()} defaultValue={entry.followUpDate >= getOwnerToday() ? entry.followUpDate : ''} />
           </label>}
@@ -129,9 +137,8 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
       {incidentId && <p>Sự cố #{incidentId}</p>}
       <QueryNotice query={query} empty={!items.length && 'Chưa có bệnh án phù hợp.'} />
       {items.map((entry, index) => {
-        const age = now - clinicalDateTime(entry.examDate)
-        const canEdit = vet && entry.vetId != null && String(entry.vetId) === String(user.id) && age >= 0 && age < 86400000
-        const latest = !incidentId && page === 0 && index === 0 && !weightsOnly
+        const canEdit = mayEditRecord(user, entry, now)
+        const latest = incidentId ? query.data.latest : page === 0 && index === 0 && !weightsOnly
         const health = entry.admissionHealth
         const injuries = readInjuries(entry)
         const facts = [
@@ -174,6 +181,6 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
       })}
       {query.data?.totalPages > 1 && <VetPagination page={page + 1} totalPages={query.data.totalPages} onPage={(next) => setPage(next - 1)} />}
     </div>
-    {dialog && <RecordDialog {...dialog} token={token} onSaved={refresh} onClose={(reload) => reload ? refresh() : setDialog(null)} />}
+    {dialog && <RecordDialog {...dialog} token={token} user={user} onSaved={refresh} onClose={(reload) => reload ? refresh() : setDialog(null)} />}
   </section>
 }

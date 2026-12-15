@@ -14,7 +14,7 @@ export function readMedicalId(value) {
   return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? value : null
 }
 
-export function getMedicalNotificationPath(link, role) {
+export function getMedicalNotificationPath(link, role, unreadId) {
   if (typeof link !== 'string') return null
   const prefix = rolePrefixes[role]
   if (link === '/groom/care-tasks' && role === 'GROOM') return prefix + '/daily'
@@ -35,9 +35,10 @@ export function getMedicalNotificationPath(link, role) {
   const race = readMedicalId(/^\/races\/(\d+)$/.exec(link)?.[1])
   if (race && operationRoles.races.includes(role)) return prefix + '/races?race=' + race
   const incident = /^\/(vet|groom)\/incidents\/(\d+)$/.exec(link)
+  const notification = readMedicalId(unreadId) ? '&notificationId=' + unreadId : ''
   const incidentId = readMedicalId(incident?.[2])
-  if (incidentId && role === 'GROOM' && incident[1] === 'groom') return '/groom/incidents?incidentId=' + incidentId
-  if (incidentId && role === 'VETERINARIAN' && incident[1] === 'vet') return medicalPaths.incidents + '?incidentId=' + incidentId
+  if (incidentId && role === 'GROOM' && incident[1] === 'groom') return '/groom/incidents?incidentId=' + incidentId + notification
+  if (incidentId && role === 'VETERINARIAN' && incident[1] === 'vet') return medicalPaths.incidents + '?incidentId=' + incidentId + notification
   const ownerHorse = readMedicalId(/^\/horses\/(\d+)$/.exec(link)?.[1])
   if (ownerHorse && role === 'HORSE_OWNER') return '/owner/health?horseId=' + ownerHorse
   const raceEntry = readMedicalId(/^\/race-entries\/(\d+)$/.exec(link)?.[1])
@@ -52,7 +53,7 @@ export function getMedicalNotificationPath(link, role) {
   const routineDate = query.get('routineDate')
   const areaId = readMedicalId(query.get('areaId'))
   if (!/^\d{4}-\d{2}-\d{2}$/.test(routineDate) || !areaId) return null
-  return medicalPaths.health + '?' + new URLSearchParams({ routineDate, areaId })
+  return medicalPaths.health + '?' + new URLSearchParams({ routineDate, areaId }) + notification
 }
 
 export const ownerClubHorsesPath = '/owner/club-horses'

@@ -4,6 +4,7 @@ import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabe
 import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
 import { HorsePhoto } from '../../../features/medical/MedicalFeedback.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import { MedicalError } from '../../../features/medical/MedicalFeedback.jsx'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import { HorseDocumentLink } from '../../horse-owner/MyHorses/HorseRecords.jsx'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
@@ -265,6 +266,7 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
   const todayISO = getOwnerToday()
   const arrived = detail?.arrivalDate && detail.arrivalDate <= todayISO
   const canRecord = scheduled && detail.papersChecked && arrived
+  const recheck = error && (error.status === 409 || !error.status || error.status >= 500)
 
   return (
     <VetDialog title={title} onClose={() => { if (!busy) onClose() }}>
@@ -294,11 +296,12 @@ function AdmissionExamDialog({ entry, token, onClose, onSaved }) {
           <AdmissionHistory medicalHistory={detail.horse?.declaredMedicalHistory} previousRaces={detail.previousRaces} />
           <AdmissionDocuments admissionId={id} horseId={detail.horse?.id} token={token} documents={detail.documents} />
           {message && <p ref={feedback} tabIndex={-1} className="vet-message" role="status">{message}</p>}
-          {error && <div className="vet-admission-section">
-            <p ref={feedback} tabIndex={-1} className="vet-message vet-error" role="alert">{error.message || 'Không lưu được kết quả khám. Hãy thử lại.'}</p>
-            {error.status === 409 && <button type="button" className="vet-button" onClick={reloadDetail}>Tải lại hồ sơ</button>}
+          {detail.warnings?.map((warning) => <p className="vet-message vet-error" key={warning}>{warning}</p>)}
+          {error && <div className="vet-admission-section" ref={feedback} tabIndex={-1}>
+            <MedicalError error={error} />
+            {recheck && <button type="button" className="vet-button" onClick={reloadDetail}>Tải lại hồ sơ</button>}
           </div>}
-          {exam ? (
+          {recheck ? <p>Kiểm tra lại hồ sơ trước khi gửi kết quả mới.</p> : exam ? (
             <ExamResult exam={exam} busy={busy} canDecide={scheduled && exam.approvedForAdmission == null}
               awaitingAdmission={scheduled && exam.approvedForAdmission === true}
               onDecide={(decision) => saveResult(decideAdmissionExam, decision, 'Đã lưu kết luận nhập chuồng.')} />

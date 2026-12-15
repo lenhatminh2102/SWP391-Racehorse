@@ -41,7 +41,7 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
 
   async function submit(event) {
     event.preventDefault()
-    if (sending.current || uncertain) return
+    if (sending.current || uncertain || !horseState) return
     const form = new FormData(event.currentTarget)
     const value = (name) => form.get(name)?.trim() || null
     const body = {
@@ -107,7 +107,8 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
         <HorsePhoto horse={horseState} />
         <div><strong>{horse?.name ?? incident?.horseName}</strong><p className="vet-medical-muted">{horse?.code ?? incident?.horseCode}</p></div>
       </div>
-      <fieldset className="vet-medical-form" disabled={pending || uncertain}>
+      {incident && <QueryNotice query={currentHorse} />}
+      <fieldset className="vet-medical-form" disabled={pending || uncertain || !horseState}>
         {!incident && <label className="vet-field">Kết quả tái khám
           <select value={outcome} onChange={selectOutcome} required>
             <option value="">Chọn kết quả</option><option value="false">Tiếp tục theo dõi</option><option value="true">Đã hồi phục</option>
@@ -153,7 +154,7 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
       {uncertain && <p role="alert">Chưa xác định được kết quả lưu. Xem lại sự cố hoặc bệnh án vừa tải lại trước khi gửi phiếu mới.</p>}
       <div className="vet-actions">
         <button type="button" className="vet-button" disabled={pending} onClick={close}>{uncertain ? 'Về hồ sơ' : 'Quay lại'}</button>
-        <button type="submit" className="vet-button vet-primary" disabled={pending || uncertain}>{pending ? 'Đang lưu…' : 'Lưu bệnh án'}</button>
+        <button type="submit" className="vet-button vet-primary" disabled={pending || uncertain || !horseState}>{pending ? 'Đang lưu…' : incident ? 'Lưu bệnh án' : 'Lưu tái khám'}</button>
       </div>
     </form>
   </VetDialog>
