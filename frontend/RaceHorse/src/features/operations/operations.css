@@ -22,6 +22,7 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
 }
 .ops .op-tools, .ops .op-line { align-items: end; }
+.ops article > .op-tools { align-items: center; }
 .ops .op-tabs { gap: 0 18px; border-bottom: 1px solid var(--line); }
 .ops button, .ops :is(input:not([type=checkbox]),select,textarea) {
   border-radius: 10px;

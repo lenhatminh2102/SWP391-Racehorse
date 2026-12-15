@@ -14,6 +14,23 @@ export function departureRequest(horse, fields, today) {
   return { type, departureDate, note: fields.get('note')?.trim() || null }
 }
 
+export function sharedUseRequest(stock, fields) {
+  const raw = fields.get('quantity')?.trim()
+  const quantity = Number(raw)
+  if (!/^(?:\d{1,8}(?:\.\d{1,2})?|\.\d{1,2})$/.test(raw)) throw new Error('Số lượng dùng chung chỉ nhận tối đa 2 chữ số thập phân.')
+  if (stock.category !== 'TOOL' || !Number.isFinite(quantity) || quantity <= 0 || quantity > stock.quantity) {
+    throw new Error('Chọn dụng cụ và nhập số lượng lớn hơn 0, không vượt quá tồn kho của khu.')
+  }
+  return { supplyId: stock.supplyId, areaId: stock.areaId, quantity, note: fields.get('note')?.trim() || null }
+}
+
+export function allocationPath(month, today) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > today.slice(0, 7)) {
+    throw new Error('Chọn một tháng hợp lệ từ tháng hiện tại trở về trước.')
+  }
+  return 'supplies/shared-usage/allocate?month=' + month
+}
+
 export function careConfirmation(task, fields) {
   return {
     abnormal: fields.has('abnormal'),
