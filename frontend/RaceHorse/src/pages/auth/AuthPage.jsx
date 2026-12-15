@@ -48,12 +48,14 @@ export default function AuthPage({ mode }) {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState('')
+  const [needsVerify, setNeedsVerify] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const title = isVerify ? 'Xác minh email' : isForgot ? 'Đặt lại mật khẩu' : isChangePassword ? 'Đổi mật khẩu' : isRegister ? 'Tạo tài khoản' : 'Đăng nhập'
 
   async function handleSubmit(event) {
     event.preventDefault()
     setError('')
+    setNeedsVerify(false)
 
     const data = Object.fromEntries(new FormData(event.currentTarget))
     if (setsPassword && data.password !== data.confirmPassword) {
@@ -86,7 +88,12 @@ export default function AuthPage({ mode }) {
         window.location.replace(getLoginDestination(user.role, requested) || '/?login=success')
       }
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Thao tác thất bại. Vui lòng thử lại.')
+      const text = submitError instanceof Error ? submitError.message : 'Thao tác thất bại. Vui lòng thử lại.'
+      if (mode === 'login' && /chưa được xác minh/i.test(text) && data.email) {
+        sessionStorage.setItem('racehorse.pendingEmail', data.email.trim().toLowerCase())
+        setNeedsVerify(true)
+      }
+      setError(text)
     } finally {
       setIsSubmitting(false)
     }
@@ -250,7 +257,8 @@ export default function AuthPage({ mode }) {
               </label>
             )}
 
-            {error && <p className="auth-feedback auth-feedback-error" role="alert">{error}</p>}
+            {error && <p className="auth-feedback auth-feedback-error" role="alert">{error}
+              {needsVerify && <> <a href="/verify-email">Nhập mã xác minh hoặc gửi lại mã</a></>}</p>}
 
             <button className="auth-submit" type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Đang xử lý…' : title}
