@@ -1,0 +1,47 @@
+.hm-loader {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: #fffaf3;
+  color: #67371f;
+  font: 600 1rem/1.5 var(--hm-font-body, 'Segoe UI', sans-serif);
+}
+
+.hm-loader::before {
+  content: '';
+  width: min(320px, 85vw, 110vh);
+  aspect-ratio: 320 / 176;
+  background: url('../assets/images/galloping-horse.svg') center / contain no-repeat;
+}
+
+/* Keep the same horse running from the first paint through session and route loading. */
+#root:empty + .hm-loader,
+.hm-pending .hm-loader {
+  display: grid;
+}
+
+/* Skip the overlay for quick requests and leave the current view in place. */
+.hm-pending #root:not(:empty) + .hm-loader {
+  background: rgb(255 250 243 / 86%);
+  backdrop-filter: blur(4px);
+  transition: opacity 120ms 160ms, visibility 0s 160ms;
+}
+
+@starting-style {
+  .hm-pending #root:not(:empty) + .hm-loader {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-loader::before { background-image: url('../assets/images/galloping-horse.svg#still'); }
+}
+
+@media (scripting: none) {
+  #root:empty + .hm-loader { display: none; }
+}

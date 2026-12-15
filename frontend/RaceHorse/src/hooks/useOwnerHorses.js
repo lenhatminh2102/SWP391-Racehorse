@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { listOwnerHorses } from '../../api/ownerService.js'
+import { useLoadingIndicator } from './useLoadingIndicator.js'
 
 export default function useOwnerHorses() {
   const [horses, setHorses] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  useLoadingIndicator(loading)
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -22,21 +24,22 @@ export default function useOwnerHorses() {
   }, [])
 
   useEffect(() => {
-    let active = true
-    listOwnerHorses()
+    const controller = new AbortController()
+    const { signal } = controller
+    listOwnerHorses({ signal })
       .then((results) => {
-        if (active) {
+        if (!signal.aborted) {
           setHorses(results)
           setError('')
         }
       })
       .catch((loadError) => {
-        if (active) setError(loadError instanceof Error ? loadError.message : 'Không tải được danh sách ngựa.')
+        if (!signal.aborted) setError(loadError instanceof Error ? loadError.message : 'Không tải được danh sách ngựa.')
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!signal.aborted) setLoading(false)
       })
-    return () => { active = false }
+    return () => controller.abort()
   }, [])
 
   return { horses, setHorses, loading, error, setError, refresh }
