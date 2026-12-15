@@ -17,6 +17,7 @@ const sections = [
       { id: 'incidents', href: '/manager/incidents', label: 'Sự cố chuồng trại', icon: 'list' },
       { id: 'routine', href: '/manager/routine', label: 'Kế hoạch khám', icon: 'calendar' },
       { id: 'vet-shifts', href: '/manager/vet-shifts', label: 'Lịch trực thú y', icon: 'calendar' },
+      { id: 'groom-leaves', href: '/manager/groom-leaves', label: 'Groom nghỉ và trực thay', icon: 'users' },
     ],
   },
   {

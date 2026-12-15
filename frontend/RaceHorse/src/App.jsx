@@ -54,6 +54,7 @@ const groomNavigation = [
   { key: 'inventory', label: 'Vật tư', href: '/groom/inventory', icon: 'farrier' },
   { key: 'training', label: 'Lịch tập được giao', href: groomTrainingPath, icon: 'calendar' },
   { key: 'incidents', label: 'Sự cố chuồng trại', href: '/groom/incidents', icon: 'bell' },
+  { key: 'groom-leaves', label: 'Nghỉ và trực thay', href: '/groom/groom-leaves', icon: 'calendar' },
   { key: 'profile', label: 'Hồ sơ cá nhân', href: '/groom/profile', icon: 'clipboard' },
 ]
 

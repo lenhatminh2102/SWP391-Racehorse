@@ -52,6 +52,8 @@ export function getMedicalNotificationPath(link, role, unreadId) {
   const raceEntry = readMedicalId(/^\/race-entries\/(\d+)$/.exec(link)?.[1])
   if (raceEntry && ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(role)) return '/race-entries/' + raceEntry
   if (/^\/(owner|manager)\/package-fees$/.test(link) && operationRole(link) === role) return link
+  if (link === '/manager/groom-leaves' && role === 'CLUB_MANAGER') return link
+  if (link === '/groom/leaves' && role === 'GROOM') return '/groom/groom-leaves'
   if (role !== 'VETERINARIAN') return null
   const careId = readMedicalId(/^\/vet\/preventive-care\/([1-9]\d*)$/.exec(link)?.[1])
   if (careId) return medicalPaths.care + '?careId=' + careId
@@ -81,6 +83,7 @@ const operationRoles = {
   finance: ['CLUB_MANAGER', 'HORSE_OWNER'],
   'package-fees': ['CLUB_MANAGER', 'HORSE_OWNER'],
   routine: ['CLUB_MANAGER'],
+  'groom-leaves': ['CLUB_MANAGER', 'GROOM'],
 }
 
 export function operationRole(path) {

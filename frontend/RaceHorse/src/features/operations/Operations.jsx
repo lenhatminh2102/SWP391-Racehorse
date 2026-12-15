@@ -4,6 +4,7 @@ import Races from './Races.jsx'
 import Inventory from './Inventory.jsx'
 import { Costs, Routine } from './Management.jsx'
 import PackageFees from './Packages.jsx'
+import GroomLeaves from './GroomLeaves.jsx'
 import './operations.css'
 
 const screens = {
@@ -14,6 +15,7 @@ const screens = {
   finance: ['Chi phí theo ngựa', Costs],
   'package-fees': ['Phí gói và thanh toán', PackageFees],
   routine: ['Kế hoạch khám định kỳ', Routine],
+  'groom-leaves': ['Groom nghỉ và trực thay', GroomLeaves],
 }
 
 export default function Operations({ page, ...props }) {
