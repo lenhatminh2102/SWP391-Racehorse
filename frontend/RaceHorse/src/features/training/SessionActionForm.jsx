@@ -79,15 +79,15 @@ function VitalsFields() {
       <label className="training-field"><span>Nhịp tim (bpm)</span><input name="heartRateBpm" type="number" min="20" max="250" step="1" required /></label>
       <label className="training-field"><span>Thân nhiệt (°C)</span><input name="temperatureC" type="number" min="35" max="42" step="0.1" required /></label>
       <label className="training-field"><span>Nhịp thở (lần/phút)</span><input name="respiratoryRate" type="number" min="4" max="150" step="1" /></label>
-      <label className="training-field"><span>Vận tốc (km/h)</span><input name="speedKmh" type="number" min="0.1" step="0.1" /></label>
-      <label className="training-field"><span>Cân nặng (kg)</span><input name="weightKg" type="number" min="0.1" step="0.1" /></label>
+      <label className="training-field"><span>Vận tốc (km/h)</span><input name="speedKmh" type="number" min="0" max="90" step="any" /></label>
+      <label className="training-field"><span>Cân nặng (kg)</span><input name="weightKg" type="number" min="0" max="1500" step="any" /></label>
     </div>
   )
 }
 
-async function checkHorse(token, horseId, intensity) {
+async function checkHorse(token, horseId, intensity, action) {
   const fitness = await getHorseFitness({ token, id: horseId })
-  const restriction = trainingRestriction(fitness, intensity)
+  const restriction = trainingRestriction(fitness, intensity, action)
   if (restriction) throw new Error(restriction)
 }
 
@@ -103,6 +103,7 @@ async function sessionOperation(action, token, session, plan, form) {
   const options = { token, id: session.id }
   switch (action) {
     case 'assignGroom': {
+      if (session.sessionDate < getOwnerToday()) throw new Error('Buổi tập đã qua ngày, không thể đổi nhân viên chăm ngựa.')
       const groomId = Number(form.get('groomId'))
       if (!Number.isSafeInteger(groomId) || groomId < 1) throw new Error('Vui lòng chọn nhân viên chăm ngựa.')
       checkSchedule(await listTrainingSessions({ token, date: session.sessionDate }), { ...session, groomId })
@@ -117,17 +118,30 @@ async function sessionOperation(action, token, session, plan, form) {
       await checkHorse(token, session.horseId, session.intensity)
       return startTrainingSession(options)
     case 'complete':
-      await checkHorse(token, session.horseId, session.intensity)
+      await checkHorse(token, session.horseId, session.intensity, action)
       return completeTrainingSession(options)
     case 'evaluate': {
+      const rating = Number(form.get('rating'))
       const comment = form.get('comment').trim()
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error('Chọn điểm từ 1 đến 5.')
+      if (comment.length > 1000) throw new Error('Nhận xét tối đa 1.000 ký tự.')
       if (form.has('videos')) {
         form.set('comment', comment)
-        return evaluateTrainingSession({ ...options, body: form })
+        const signal = AbortSignal.timeout(5 * 60 * 1000)
+        try {
+          return await evaluateTrainingSession({ ...options, body: form, signal })
+        } catch (error) {
+          if (signal.aborted) throw new Error('Hết thời gian chờ tải video. Kiểm tra lại buổi tập trước khi gửi lại.', { cause: error })
+          throw error
+        }
       }
-      return evaluateTrainingSession({ ...options, body: { rating: Number(form.get('rating')), comment: comment || null, videoUrls: [] } })
+      return evaluateTrainingSession({ ...options, body: { rating, comment: comment || null, videoUrls: [] } })
     }
-    case 'vitals':
+    case 'vitals': {
+      const speedKmh = optionalNumber(form, 'speedKmh')
+      const weightKg = optionalNumber(form, 'weightKg')
+      if (speedKmh != null && !(speedKmh > 0 && speedKmh <= 90)) throw new Error('Vận tốc phải lớn hơn 0 và không quá 90 km/h.')
+      if (weightKg != null && !(weightKg > 0 && weightKg <= 1500)) throw new Error('Cân nặng phải lớn hơn 0 và không quá 1.500 kg.')
       return recordTrainingVitals({
         token,
         sessionId: session.id,
@@ -135,10 +149,11 @@ async function sessionOperation(action, token, session, plan, form) {
           heartRateBpm: Number(form.get('heartRateBpm')),
           temperatureC: Number(form.get('temperatureC')),
           respiratoryRate: optionalNumber(form, 'respiratoryRate'),
-          speedKmh: optionalNumber(form, 'speedKmh'),
-          weightKg: optionalNumber(form, 'weightKg'),
+          speedKmh,
+          weightKg,
         },
       })
+    }
   }
 }
 
@@ -168,13 +183,21 @@ function GroomField({ session, options, required }) {
 }
 
 const bookingErrors = {
+  GROOM_ALREADY_BOOKED: 'Nhân viên chăm ngựa đã có lịch trong ca này. Vui lòng chọn người khác.',
   SHIFT_HELD: 'Ca đã có HLV khác giữ. Hãy chọn ca hoặc ngày khác.',
   SHIFT_FULL: 'Ca đã đủ ngựa. Hãy chọn ca hoặc ngày khác.',
   SHIFT_ALREADY_BOOKED_FOR_HORSE: 'Ngựa đã có lịch trong ca này. Hãy chọn ca khác.',
   TRAINING_DAY_LOCKED: 'Buổi tập đã khóa từ ngày tập. Không thể sửa, dời hoặc hủy lịch.',
 }
 
-export default function SessionActionForm({ action, role, session, plan, token, onClose, onSaved }) {
+const videoErrors = {
+  413: 'Video vượt giới hạn dung lượng. Hãy chọn tệp nhỏ hơn hoặc giảm số video.',
+  415: 'Định dạng hoặc nội dung video không hợp lệ. Hãy chọn tệp MP4, WebM hoặc MOV.',
+  502: 'Tải video không thành công. Vui lòng thử lại.',
+  503: 'Hệ thống chưa sẵn sàng lưu video. Vui lòng liên hệ quản trị viên.',
+}
+
+export default function SessionActionForm({ action, role, session, plan, token, onClose, onSaved, onVitalsConflict }) {
   const [error, setError] = useState('')
   const [files, setFiles] = useState([])
   const limits = useApiQuery(getUploadLimits, token, { enabled: action === 'evaluate' })
@@ -199,9 +222,12 @@ export default function SessionActionForm({ action, role, session, plan, token, 
       const result = await sessionOperation(action, token, session, plan, form)
       onSaved(result)
     } catch (requestError) {
-      if (files.length && requestError.status === 415) setError('Máy chủ chưa hỗ trợ định dạng gửi video này. Bạn có thể gỡ video để chỉ lưu đánh giá.')
-      else if (files.length && requestError.status === 413) setError('Dung lượng video vượt giới hạn máy chủ. Vui lòng chọn tệp nhỏ hơn.')
-      else setError(bookingErrors[requestError.code] || requestError.message)
+      if (action === 'vitals' && requestError.code === 'VITALS_ALREADY_RECORDED') {
+        onVitalsConflict()
+      } else {
+        const videoMessage = files.length > 0 && videoErrors[requestError.status]
+        setError(videoMessage || bookingErrors[requestError.code] || requestError.message)
+      }
     } finally {
       submitting.current = false
       setPending(false)
@@ -225,9 +251,14 @@ export default function SessionActionForm({ action, role, session, plan, token, 
         {action === 'cancel' && <label className="training-field"><span>Lý do hủy</span><textarea name="reason" rows="3" maxLength="500" required /></label>}
         {action === 'start' && <p>Bắt đầu buổi tập của {session.horseName}.</p>}
         {action === 'complete' && <p>Xác nhận {session.horseName} đã hoàn thành buổi tập ngày {formatDate(session.sessionDate)}.</p>}
+        {action === 'evaluate' && <QueryFeedback query={limits} loadingText="Đang tải giới hạn video…"
+          errorText="Không tải được giới hạn video. Bạn có thể thử lại hoặc gửi đánh giá không kèm video." />}
         {action === 'evaluate' && <EvaluationFields files={files} limits={limits.data}
           onFiles={next => { setFiles(next); setError('') }} />}
         {action === 'vitals' && <VitalsFields />}
+        {pending && files.length > 0 && <p role="status" className="training-upload-status">
+          <progress aria-label="Đang tải video" /> Đang tải {files.length} video và lưu đánh giá. Vui lòng giữ trang này mở.
+        </p>}
         {error && <p role="alert" className="training-error">{error}</p>}
         <div className="training-session-actions">
           <button type="button" className="training-button" onClick={onClose}>{action === 'create' ? 'Quay lại giáo án' : 'Quay lại chi tiết'}</button>

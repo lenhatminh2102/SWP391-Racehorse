@@ -81,6 +81,10 @@ function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }
       setError('Chọn ngựa, mẫu giáo án, ngày bắt đầu và ngày kết thúc.')
       return
     }
+    if (startDate < getOwnerToday()) {
+      setError('Ngày bắt đầu giáo án phải từ hôm nay trở đi.')
+      return
+    }
     if (endDate < earliestEndDate) {
       setError(durationHint)
       return
@@ -131,7 +135,7 @@ function CreatePlan({ token, assignedHorses, initialHorseId, onCancel, onSaved }
           </label>
           <label className="training-field">
             Ngày bắt đầu
-            <input name="startDate" type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+            <input name="startDate" type="date" required min={getOwnerToday()} value={startDate} onChange={(event) => setStartDate(event.target.value)} />
           </label>
           <label className="training-field">
             Ngày kết thúc

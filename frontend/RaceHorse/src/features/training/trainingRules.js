@@ -86,7 +86,7 @@ export function checkSchedule(board, candidate) {
     if (row.sessionDate && candidate.sessionDate && row.sessionDate !== candidate.sessionDate) continue
     if (sessionShift(row) !== shift) continue
     if (sameTrainingId(row.horseId, candidate.horseId)) throw new Error('Ngựa đã có buổi tập trong ca này.')
-    if (sameTrainingId(row.groomId, candidate.groomId)) throw new Error('Nhân viên chăm ngựa đã được phân công trong ca này.')
+    if (sameTrainingId(row.groomId, candidate.groomId)) throw new Error('Nhân viên chăm ngựa đã được phân công trong ca này. Vui lòng chọn người khác.')
   }
 }
 
@@ -106,13 +106,13 @@ export function canScheduleTrainingSession(plan, role, userId, today) {
   return role === 'CLUB_MANAGER' || (role === 'HEAD_TRAINER' && sameTrainingId(plan.trainerId, userId))
 }
 
-export function trainingRestriction(health, intensity) {
+export function trainingRestriction(health, intensity, action) {
   if (health.healthStatus === 'INJURED') return 'Ngựa đang chấn thương.'
   if (health.healthStatus === 'QUARANTINE') return 'Ngựa đang cách ly.'
   if (health.trainingLocked && intensity !== 'LIGHT') {
     return intensity ? 'Ngựa đang bị khóa huấn luyện, chỉ được xếp buổi Nhẹ.' : 'Ngựa đang bị khóa huấn luyện.'
   }
-  if (health.healthStatus === 'MONITORING' && intensity && intensity !== 'LIGHT') {
+  if (action !== 'complete' && health.healthStatus === 'MONITORING' && intensity && intensity !== 'LIGHT') {
     return 'Ngựa đang được theo dõi, chỉ được tập Nhẹ.'
   }
   return ''
@@ -160,16 +160,31 @@ export function trainingNotificationPath(path, role) {
   return null
 }
 
+const videoTypes = ['video/mp4', 'video/webm', 'video/quicktime']
+
+export function videoLimits(limits = {}) {
+  const fileLimits = [limits.maxVideoFileBytes ?? 100 * 1048576, limits.maxFileBytes].filter(bytes => bytes > 0)
+  return {
+    count: limits.maxVideoFiles > 0 ? Math.min(10, limits.maxVideoFiles) : 10,
+    types: videoTypes.filter(type => !limits.videoTypes || limits.videoTypes.includes(type)),
+    fileBytes: Math.min(...fileLimits),
+    requestBytes: limits.maxRequestBytes,
+  }
+}
+
 export function videoError(files, limits) {
-  if (files.length > 10) return 'Chỉ đính kèm tối đa 10 video.'
+  if (!files.length) return ''
+  const { count, types, fileBytes, requestBytes } = videoLimits(limits)
+  if (files.length > count) return `Chỉ đính kèm tối đa ${count} video.`
   for (const file of files) {
     if (!file.size) return `Tệp ${file.name} trống.`
-    if (!/\.(mp4|webm|mov)$/i.test(file.name) || (file.type && !file.type.startsWith('video/'))) {
-      return `${file.name} không phải video MP4, WebM hoặc MOV.`
+    const validExtension = file.type === 'video/webm' ? /\.webm$/i : /\.(mp4|mov)$/i
+    if (!types.includes(file.type) || !validExtension.test(file.name)) {
+      return `Không nhận diện được ${file.name}. Hãy chọn video MP4, WebM hoặc MOV đúng định dạng.`
     }
-    if (limits?.maxFileBytes > 0 && file.size > limits.maxFileBytes) return `${file.name} vượt giới hạn dung lượng mỗi tệp.`
+    if (file.size > fileBytes) return `${file.name} vượt giới hạn dung lượng mỗi tệp.`
   }
-  if (limits?.maxRequestBytes > 0 && files.reduce((sum, f) => sum + f.size, 0) >= limits.maxRequestBytes) {
+  if (requestBytes > 0 && files.reduce((sum, f) => sum + f.size, 0) >= requestBytes) {
     return 'Tổng dung lượng video quá lớn. Vui lòng gỡ bớt tệp.'
   }
   return ''
