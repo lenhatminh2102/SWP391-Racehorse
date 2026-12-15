@@ -1,0 +1,114 @@
+import { useEffect } from 'react'
+import { getTrainingDashboard, listTrainingSessions, listOwnerTrainingSessions } from '../../../api/trainingService.js'
+import { useApiQuery } from '../../hooks/useApiQuery.js'
+import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import { sessionTimeRange, exerciseLabels, formatTime, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { trainingWeek } from './trainingWeek.js'
+import { surfaceLabels, intensityLabels, dateNumber, formatDate } from './sessionFormat.js'
+import { QueryFeedback, SessionStatus, OwnerPagination } from './SessionFeedback.jsx'
+
+function loadDay({ token, search, signal }) {
+  return listTrainingSessions({ token, date: search, signal })
+}
+
+export function OwnerSessions({ token, horseId, onSession, page, setPage }) {
+  const query = useApiQuery(listOwnerTrainingSessions, token, { id: horseId, page, size: 20 })
+  const { items = [], totalPages = 0 } = query.data ?? {}
+  return (
+    <section className="training-panel">
+      <h2>Lịch và kết quả buổi tập</h2>
+      <QueryFeedback query={query} loadingText="Đang tải lịch tập…" />
+      {query.data && !items.length && <p role="status">Chưa có buổi tập nào.</p>}
+      <ol className="training-session-list">
+        {items.map(item => (
+          <li className="training-session-row" key={item.id}>
+            <div className="training-session-row-info">
+              <time dateTime={item.sessionDate}>{formatDate(item.sessionDate)}</time>
+              <span>{sessionTimeRange(item)}</span>
+            </div>
+            <div className="training-session-row-info">
+              <strong>{[item.intensityName || intensityLabels[item.intensity], item.surfaceName,
+                item.distanceM != null && 'Cự ly dự kiến ' + dateNumber.format(item.distanceM) + ' m'].filter(Boolean).join(' · ')}</strong>
+              {item.status === 'DONE' && <span>{item.evaluatedAt
+                ? (item.rating != null ? 'Đánh giá ' + item.rating + '/5' : 'Đã đánh giá') : 'Chờ HLV đánh giá'}</span>}
+              {item.cancelReason && <span>{item.cancelReason}</span>}
+            </div>
+            <SessionStatus session={item} />
+            <button type="button" className="training-button" onClick={() => onSession(item.id)}>Xem buổi tập</button>
+          </li>
+        ))}
+      </ol>
+      <OwnerPagination page={page} setPage={setPage} totalPages={totalPages} />
+    </section>
+  )
+}
+
+export function SessionList({ token, role, userId, horseIds, date, onDate, onSession, refreshKey }) {
+  const groom = role === 'GROOM'
+  const board = useApiQuery(loadDay, token, { search: date, size: refreshKey })
+  const restrictions = useApiQuery(getTrainingDashboard, token, { enabled: !groom, size: refreshKey })
+  const { reload: reloadBoard } = board
+  const { reload: reloadRestrictions } = restrictions
+  useEffect(() => {
+    function refresh() {
+      reloadBoard()
+      if (!groom) reloadRestrictions()
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [groom, reloadBoard, reloadRestrictions])
+  const sessions = board.data?.filter((session) => (!horseIds || horseIds.has(String(session.horseId)))
+    && (!groom || sameTrainingId(session.groomId, userId)))
+  const restrictedHorses = new Map(restrictions.data?.restrictedHorses?.map((horse) => [horse.id, horse]))
+
+  return (
+    <section className="training-panel training-session-panel" aria-labelledby="training-schedule-heading">
+      <header className="training-session-heading">
+        <div>
+          <h2 id="training-schedule-heading">{horseIds && !groom ? 'Lịch tập của tôi' : 'Lịch tập trong ngày'}</h2>
+        </div>
+        <div className="training-session-actions">
+          <label className="training-field">
+            <span>Ngày xem lịch</span>
+            <input type="date" value={date} onChange={(event) => { if (event.target.value) onDate(event.target.value) }} />
+          </label>
+          <button type="button" className="training-button" onClick={() => onDate(getOwnerToday())}>Hôm nay</button>
+        </div>
+      </header>
+      <div className="training-week" role="group" aria-label="Chọn ngày trong tuần">
+        {trainingWeek(date).map((day, index) => (
+          <button type="button" key={day} onClick={() => onDate(day)} aria-pressed={date === day}
+            aria-label={(index === 6 ? 'Chủ nhật' : 'Thứ ' + (index + 2)) + ' ngày ' + formatDate(day)}>
+            <span>{index === 6 ? 'CN' : 'T' + (index + 2)}</span>
+            <time dateTime={day}>{day.slice(-2)}</time>
+          </button>
+        ))}
+      </div>
+      <QueryFeedback query={board} loadingText="Đang tải lịch tập…" />
+      {sessions?.length === 0 && <p className="training-session-empty" role="status">{groom ? 'Bạn chưa được giao buổi tập nào vào ngày' : 'Không có buổi tập ngày'} {formatDate(date)}.</p>}
+      {sessions?.length > 0 && (
+        <ol className="training-session-list">
+          {sessions.map((session) => {
+            const time = formatTime(session.startTime)
+            const { exercise } = readSessionVolume(session.volume)
+            const health = restrictedHorses.get(session.horseId)
+            const blocked = session.status === 'PLANNED' && health && trainingRestriction(health, session.intensity)
+            return (
+              <li key={session.id} className="training-session-row">
+                <time dateTime={session.sessionDate + (time ? 'T' + time : '')}>{sessionTimeRange(session) || 'Chưa có giờ'}</time>
+                <div className="training-session-row-info">
+                  <strong>{session.horseName}</strong>
+                  <span>{[session.horseCode, exerciseLabels[exercise], session.surfaceName || surfaceLabels[session.surface], `${dateNumber.format(session.distanceM)} m`].filter(Boolean).join(' · ')}</span>
+                  <span>{session.intensityName || intensityLabels[session.intensity]}</span>
+                  {role === 'HEAD_TRAINER' && session.groomName && <span>Nhân viên chăm ngựa · {session.groomName}</span>}
+                </div>
+                {blocked ? <span className="training-session-status" data-status="CANCELED">Tạm chặn · {blocked}</span> : <SessionStatus session={session} />}
+                <button className="training-button" type="button" onClick={() => onSession(session.id)} aria-label={'Xem buổi tập của ' + session.horseName + ' #' + session.id}>Xem buổi tập</button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+}

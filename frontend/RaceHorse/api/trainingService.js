@@ -59,6 +59,10 @@ export async function listAllClubTrainingHorses({ token, signal }) {
   return horses
 }
 
+export function listOwnerTrainingSessions({ token, signal, id, page = 0, size = 20 }) {
+  return readList('/api/owner/horses/' + encodeURIComponent(id) + '/training-sessions', { page, size }, { token, signal })
+}
+
 export function getTrainingSession({ id, token, signal }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { token, signal })
 }

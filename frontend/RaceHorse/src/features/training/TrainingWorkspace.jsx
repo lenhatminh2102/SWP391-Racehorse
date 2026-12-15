@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import StaffProfile from '../../pages/account/StaffProfile.jsx'
 import stablePhoto from '../../assets/images/pexels-1996333.jpg'
 import { listOwnerClubHorses } from '../../../api/ownerService.js'
-import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listThresholdAlerts, listUncoveredHorses } from '../../../api/trainingService.js'
+import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listOwnerTrainingSessions, listThresholdAlerts, listUncoveredHorses } from '../../../api/trainingService.js'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import DashboardShell, { DashboardHeading, DashboardMetrics } from '../../layouts/DashboardShell.jsx'
-import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
+import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath, readMedicalId, medicalPaths } from '../../routes/workspaceRoutes.js'
 import ManagerTraining from '../../pages/club-manager/ManagerTraining.jsx'
 import TrainingPlans from './TrainingPlans.jsx'
+import { OwnerPagination } from './SessionFeedback.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
 import { canEvaluateTrainingSession, sessionTimeRange, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import './TrainingWorkspace.css'
@@ -41,7 +42,7 @@ const roleViews = {
     className: 'owner-training',
     title: 'Tiến độ huấn luyện',
     description: 'Giáo án, lịch tập và kết quả huấn luyện của từng ngựa.',
-    tabs: [plans, ['fitness', 'Thể trạng']],
+    tabs: [schedule, plans, ['fitness', 'Thể trạng']],
   },
 }
 
@@ -285,10 +286,14 @@ function TrainingAlerts({ token, role, horses, assignedHorseIds, onSession, onHo
   )
 }
 
-function FitnessView({ token, horseId, onSession, onBack }) {
+function FitnessView({ page, setPage, token, horseId, onSession, onBack, owner }) {
+  const history = useApiQuery(listOwnerTrainingSessions, token, { enabled: owner && Boolean(horseId), id: horseId, page, size: 20 })
   const fitness = useApiQuery(getHorseFitness, token, { id: horseId, enabled: Boolean(horseId) })
   const data = fitness.data
-  const recent = data?.recentSessions ?? []
+  const recent = owner
+    ? (history.data?.items ?? []).filter(item => item.status === 'DONE' && item.evaluatedAt)
+      .map(item => ({ ...item, sessionId: item.id }))
+    : data?.recentSessions ?? []
   const metrics = [
     ['distanceM', 'Cự ly dự kiến của các buổi đã tập', 'm'],
     ['heartRateBpm', 'Nhịp tim sau buổi tập', 'bpm'],
@@ -317,6 +322,7 @@ function FitnessView({ token, horseId, onSession, onBack }) {
             <li key={`${reading.date}-${reading.source}-${index}`}><span>{localDate(reading.date)}</span><span>{reading.sourceName}</span><strong>{number.format(reading.weightKg)} kg</strong></li>
           ))}</ul>}
         </section>}
+        {owner && <QueryNotice query={history} text="Đang tải kết quả tập luyện…" />}
         {metrics.map(([key, label, unit, limit]) => {
           const values = recent.filter((item) => item[key] != null).toReversed()
           if (!values.length) return null
@@ -330,7 +336,9 @@ function FitnessView({ token, horseId, onSession, onBack }) {
             </section>
           )
         })}
-        {!recent.length && <p className="training-placeholder">Chưa có kết quả buổi tập.</p>}
+        {!recent.length && (!owner || history.data) && <p className="training-placeholder">
+          {owner && (page || history.data.totalPages > 1) ? 'Trang này chưa có buổi tập đã đánh giá.' : 'Chưa có kết quả buổi tập.'}
+        </p>}
         {recent.length > 0 && <h3>Kết quả từng buổi tập</h3>}
         <ul className="training-list">{recent.map((item) => (
           <li key={item.sessionId}>
@@ -342,6 +350,7 @@ function FitnessView({ token, horseId, onSession, onBack }) {
             <button type="button" className="training-button" onClick={() => onSession(item.sessionId)}>Xem buổi tập</button>
           </li>
         ))}</ul>
+        {owner && history.data && <OwnerPagination page={page} setPage={setPage} totalPages={history.data.totalPages} />}
       </>}
     </section>
   )
@@ -358,7 +367,10 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   const personal = trainer && !showClub
   const assignedHorses = roster.data?.filter((item) => sameTrainingId(item.trainerId, userId))
   const assignedHorseIds = assignedHorses && new Set(assignedHorses.map((item) => String(item.id)))
+  const [sessionId, setSessionId] = useState(() => role === 'VETERINARIAN'
+    ? readMedicalId(new URLSearchParams(window.location.search).get('sessionId')) : null)
   const [view, setView] = useState(() => {
+    if (sessionId) return 'session'
     const params = new URLSearchParams(window.location.search)
     const requested = params.get('view')
     if (trainer && requested === 'fitness' && /^[1-9]\d*$/.test(params.get('horse'))) return 'fitness'
@@ -366,8 +378,8 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   })
   const [sessionBackView, setSessionBackView] = useState(tabs[0][0])
   const [fitnessBackView, setFitnessBackView] = useState(tabs[0][0])
-  const [sessionId, setSessionId] = useState(null)
   const [sessionAction, setSessionAction] = useState('')
+  const [ownerPage, setOwnerPage] = useState(0)
   const [horseId, setHorseId] = useState(() => owner || trainer ? new URLSearchParams(window.location.search).get('horse') : null)
   const horse = horseId == null ? ownerHorses.data?.[0] : ownerHorses.data?.find((item) => String(item.apiId) === String(horseId))
   const displayedHorseId = owner ? horse?.apiId : horseId
@@ -384,6 +396,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
 
   function chooseOwnerHorse(event) {
     const id = event.target.value
+    setOwnerPage(0)
     setSelectedPlanId(null)
     setHorseId(id)
     navigate(activeTab)
@@ -397,6 +410,8 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
     setView(next)
     if (staffRole && tabs.some(([key]) => key === next)) {
       window.history.replaceState(window.history.state, '', staffLink(next))
+    } else if (role === 'VETERINARIAN' && tabs.some(([key]) => key === next)) {
+      window.history.replaceState(window.history.state, '', medicalPaths.training + '?view=' + next)
     }
   }
 
@@ -456,7 +471,8 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
     fitness: ['Thể trạng ngựa', 'Theo dõi cự ly và kết quả tập luyện.'],
     session: ['Chi tiết buổi tập', 'Đối chiếu mục tiêu với kết quả thực tế.'],
   }
-  const [heading, helper] = (trainer && trainerHeadings[view]) || [title, description]
+  const [heading, helper] = view === 'session' ? trainerHeadings.session
+    : (trainer && trainerHeadings[view]) || [title, description]
   const showOverviewPhoto = trainer && view === 'overview'
   const workspace = (
     <div className={`training-workspace ${className}`}>
@@ -491,10 +507,10 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
       {view === 'assignment' && role === 'CLUB_MANAGER' && <ManagerTraining token={token} />}
       {view === 'overview' && scopeReady && <TrainingOverview token={token} onSession={openSession} onHorse={openFitness} onSchedule={() => navigate('schedule')} onAlerts={() => navigate('alerts')} onCreatePlan={createPlanFor} assignedHorses={assignedHorses} assignedHorseIds={assignedHorseIds} personal={personal} />}
       {view === 'plans' && (!owner || horse) && <TrainingPlans key={owner ? horse.apiId : personal ? 'mine' : 'club'} ownerHorse={horse} token={token} role={role} userId={userId} filterTrainerId={personal ? userId : undefined} assignedHorses={assignedHorses} availableHorses={personal ? assignedHorses : roster.data} initialCreateHorseId={createPlanHorseId} onSession={openSession} onHorse={openFitness} onAddSession={startScheduling} refreshKey={refreshKey} selectedPlanId={selectedPlanId} onPlanChange={setSelectedPlanId} />}
-      {(view === 'schedule' || view === 'session') && (!owner || horse) && scopeReady && <TrainingSchedule token={token} role={role} userId={userId} assignedHorseIds={assignedHorseIds} horseIds={personal ? assignedHorseIds : undefined} sessionId={view === 'session' ? sessionId : null} initialAction={sessionAction} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={owner} />}
+      {(view === 'schedule' || view === 'session') && (!owner || horse) && scopeReady && <TrainingSchedule page={ownerPage} setPage={setOwnerPage} ownerHorseId={owner ? displayedHorseId : undefined} token={token} role={role} userId={userId} assignedHorseIds={assignedHorseIds} horseIds={personal ? assignedHorseIds : undefined} sessionId={view === 'session' ? sessionId : null} initialAction={sessionAction} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={owner} />}
       {view === 'alerts' && <TrainingAlerts token={token} role={role} horses={roster.data} assignedHorseIds={assignedHorseIds} onSession={openSession} onHorse={openFitness} />}
       {view === 'pending' && role === 'VETERINARIAN' && <PendingVitals token={token} onSession={openSession} />}
-      {view === 'fitness' && (!owner || horse) && <FitnessView token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
+      {view === 'fitness' && (!owner || horse) && <FitnessView page={ownerPage} setPage={setOwnerPage} owner={owner} token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
     </div>
   )
 
