@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveOperation } from '../../../api/operationsService.js'
 import {
   catalogPackages, changePackageRequest, chargeMonthPath, dueNotice, feeState, feeSummary, firstMonthSummary, packageCode,
   paymentReturn, settingsRequest,
 } from '../../../api/packageFields.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { Action, Field, Records, Select, Tabs } from './Controls.jsx'
+import { Action, Field, Notice, Records, Select, Tabs } from './Controls.jsx'
 import { dateLabel, money, useApprovedHorses, useResource } from './resources.js'
 
 const stateLabels = { PAID: 'Đã thanh toán', PENDING: 'Đang chờ thanh toán', UNPAID: 'Chưa thanh toán' }
@@ -50,14 +50,21 @@ function FeeStatus({ fee }) {
     {fee.paid && fee.paidAt && ' lúc ' + dateLabel(fee.paidAt)}{fee.paid && fee.reference && ' · Mã GD ' + fee.reference}</small>
 }
 
-/** Ngựa vừa được nhận vào CLB: chủ chọn gói rồi thanh toán tháng đầu trước hạn, quá hạn thì ngựa bị hủy khỏi CLB. */
-function AdmissionDue({ token, notify, reloadKey, onChanged }) {
-  const due = useResource(token, 'packages/due')
+function usePackageCatalog(token) {
   const catalog = useResource(token, 'packages')
-  const packages = catalogPackages(catalog.data)
-  const { reload } = due
-  useEffect(() => { if (reloadKey) reload() }, [reloadKey, reload])
+  if (catalog.loading || catalog.error) return catalog
+  const options = catalog.data?.packages
+  const complete = Array.isArray(options) && ['BASIC', 'ADVANCED'].every(code =>
+    options.some(p => p.code === code && Number.isFinite(Number(p.monthlyFee)) && Number(p.monthlyFee) > 0))
+  return complete ? catalog : { ...catalog, error: new Error('Bảng giá gói dịch vụ chưa đầy đủ. Vui lòng tải lại.') }
+}
+
+/** Ngựa vừa được nhận vào CLB: chủ chọn gói rồi thanh toán tháng đầu trước hạn, quá hạn thì ngựa bị hủy khỏi CLB. */
+function AdmissionDue({ token, notify, due, onChanged }) {
+  const catalog = usePackageCatalog(token)
   if (!due.data?.length) return due.error ? <p role="alert">{due.error.message}</p> : null
+  if (catalog.loading || catalog.error) return <Notice query={catalog} />
+  const packages = catalogPackages(catalog.data)
   return <section className="op-due" aria-label="Ngựa chờ chọn gói">
     <h2>Chọn gói và thanh toán cho ngựa vừa được nhận</h2>
     <p className="op-muted">Ngựa đã được duyệt vào CLB. Hãy chọn gói và thanh toán phí tháng đầu trước hạn
@@ -81,7 +88,6 @@ function AdmissionDue({ token, notify, reloadKey, onChanged }) {
               ? <div className="op-tools">
                 <button type="button" className="op-primary" onClick={() => window.location.assign(item.payment.checkoutUrl)}>Tiếp tục thanh toán</button>
                 <SyncButton token={token} orderCode={item.payment.orderCode} onDone={order => {
-                  due.reload()
                   onChanged()
                   notify(order.status === 'PAID' ? 'Đã thanh toán. ' + item.horseName + ' chính thức ở lại CLB.' : 'PayOS chưa ghi nhận thanh toán cho mã này.')
                 }} />
@@ -89,7 +95,7 @@ function AdmissionDue({ token, notify, reloadKey, onChanged }) {
               : <Action primary={!item.feeId || chosen} label={chosen ? 'Thanh toán QR' : item.feeId ? 'Đổi sang gói này' : 'Chọn gói và thanh toán'}
                 title={pkg.label + ' · ' + item.horseName} confirm="Mở trang PayOS"
                 submit={() => saveOperation(token, 'packages/due/' + item.horseId, 'POST', { servicePackage: code })}
-                onSaved={order => order?.checkoutUrl ? window.location.assign(order.checkoutUrl) : due.reload()}>
+                onSaved={order => order?.checkoutUrl ? window.location.assign(order.checkoutUrl) : onChanged()}>
                 <p>Phí tháng đầu: <strong>{money.format(pkg.price)}</strong>. Hạn thanh toán {dateLabel(item.dueDate)}.</p>
                 <p>Bạn sẽ được chuyển sang trang PayOS để quét mã QR. Chọn lại gói khác thì lệnh cũ bị hủy và tạo lệnh mới theo giá gói mới.</p>
               </Action>}
@@ -102,7 +108,13 @@ function AdmissionDue({ token, notify, reloadKey, onChanged }) {
 
 function OwnerFees({ token, notify }) {
   const fees = useResource(token, 'package-payments/my')
-  const [synced, setSynced] = useState(0)
+  const due = useResource(token, 'packages/due')
+  const { reload: reloadFees } = fees
+  const { reload: reloadDue } = due
+  const refresh = useCallback(() => {
+    reloadFees()
+    reloadDue()
+  }, [reloadFees, reloadDue])
   const handled = useRef(false)
 
   useEffect(() => {
@@ -111,27 +123,26 @@ function OwnerFees({ token, notify }) {
     const back = paymentReturn(window.location.search)
     if (!back) return
     window.history.replaceState(null, '', window.location.pathname)
-    if (back.result === 'cancel') {
-      notify('Bạn đã hủy thanh toán. Khoản phí vẫn chưa được trả.')
-      if (back.orderCode) syncOrder(token, back.orderCode).catch(() => {}).finally(fees.reload)
+    if (!back.orderCode) {
+      notify(back.result === 'cancel' ? 'Bạn đã hủy thanh toán.' : 'Thiếu mã giao dịch. Vui lòng kiểm tra lại khoản phí.')
       return
     }
-    if (!back.orderCode) return
     syncOrder(token, back.orderCode)
       .then(order => notify(order.status === 'PAID'
         ? 'Thanh toán thành công. Trung tâm đã nhận ' + money.format(order.amount) + '.'
+        : order.status === 'CANCELLED' || order.status === 'CANCELED' ? 'Bạn đã hủy thanh toán. Khoản phí vẫn chưa được trả.'
         : 'PayOS chưa xác nhận giao dịch. Bấm "Kiểm tra lại" sau ít phút.'))
       .catch(err => notify(err.message))
-      .finally(() => { fees.reload(); setSynced(n => n + 1) })
-  }, [token, notify, fees.reload])
+      .finally(refresh)
+  }, [token, notify, refresh])
 
   function refreshed(order) {
-    fees.reload()
+    refresh()
     notify(order.status === 'PAID' ? 'Khoản phí đã được thanh toán.' : 'PayOS chưa ghi nhận thanh toán cho mã này.')
   }
 
   return <>
-    <AdmissionDue token={token} notify={notify} reloadKey={synced} onChanged={fees.reload} />
+    <AdmissionDue token={token} notify={notify} due={due} onChanged={refresh} />
     <p className="op-muted">Phí gói được tính theo số ngày ngựa ở trung tâm và ghi vào ngày 1 tháng sau.
       Bấm “Thanh toán QR” để mở trang PayOS và quét mã bằng ứng dụng ngân hàng.</p>
     {fees.data && <Balance fees={fees.data} />}
@@ -214,7 +225,8 @@ function PackageSettings({ token, catalog, notify }) {
 
 function HorsePackages({ token, manager, notify }) {
   const horses = useApprovedHorses(token)
-  const catalog = useResource(token, 'packages')
+  const catalog = usePackageCatalog(token)
+  if (catalog.loading || catalog.error) return <Notice query={catalog} />
   const servicePackages = catalogPackages(catalog.data)
   return <>
     {manager && <PackageSettings token={token} catalog={catalog} notify={notify} />}
@@ -236,7 +248,7 @@ function HorsePackages({ token, manager, notify }) {
             submit={fields => saveOperation(token, 'horses/' + horse.id + '/service-package', 'PUT', changePackageRequest(fields, current))}
             onSaved={result => {
               horses.reload()
-              notify('Đã đổi ' + horse.name + ' sang ' + (result?.label || 'gói mới') + '.')
+              notify(['Đã đổi ' + horse.name + ' sang ' + (result?.label || 'gói mới') + '.', ...(result?.warnings ?? [])].join(' '))
             }}>
             <Select name="servicePackage" label="Gói mới" defaultValue={current}
               options={Object.entries(servicePackages).map(([code, item]) => [code, item.label + ' · ' + money.format(item.price) + '/tháng'])} />
