@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { canLiftTrainingLock, examRestrictions, mayEditRecord, readMedicines, recordChanges, recordLocations } from '../src/features/medical/medicalRules.js'
 import { daysLabel, doseLabel, schedulePayload, templatePayload } from '../src/pages/veterinarian/PreventiveCare/careRules.js'
-import { getMedicalNotificationPath } from '../src/routes/workspaceRoutes.js'
+import { getLoginDestination, getMedicalNotificationPath, groomIncidentReportPath } from '../src/routes/workspaceRoutes.js'
 
 test('medical notices respect role and carry the unread notification ID to the matching detail', () => {
   assert.equal(getMedicalNotificationPath('/vet/incidents/41', 'VETERINARIAN', 19), '/medical/incidents?incidentId=41&notificationId=19')
@@ -10,6 +10,15 @@ test('medical notices respect role and carry the unread notification ID to the m
   assert.equal(getMedicalNotificationPath('/vet/incidents/41', 'GROOM', 2), null)
   assert.equal(getMedicalNotificationPath('/horse-workflow.html?areaId=4&routineDate=2026-12-14', 'VETERINARIAN', 9),
     '/medical/health?routineDate=2026-12-14&areaId=4&notificationId=9')
+})
+
+test('the admission notice opens the groom roster and its report link selects the horse', () => {
+  const path = getMedicalNotificationPath('/groom/horses/19', 'GROOM')
+  assert.equal(path, '/groom/horses?horseId=19')
+  assert.equal(getLoginDestination('GROOM', path), path)
+  assert.equal(getLoginDestination('HORSE_OWNER', path), '/owner/dashboard')
+  assert.equal(getMedicalNotificationPath('/groom/horses/19', 'CLUB_MANAGER'), null)
+  assert.equal(groomIncidentReportPath(19), '/groom/incidents?reportHorse=19')
 })
 
 test('an injury needs a location and a severity, and a manual lock needs a nonblank reason', () => {

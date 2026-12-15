@@ -19,7 +19,7 @@ import ManagerLayout from './layouts/ManagerLayout.jsx'
 import TrainingSchedule from './features/training/TrainingSchedule.jsx'
 import GroomTraining from './features/training/GroomTraining.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
-import { getAdmissionRoute, getLoginDestination, getMedicalPage, getMedicalSupportRole, getRaceEntryId, getStaffProfileRole, getTrainingRole, ownerTrainingSessionId, groomTrainingPath, medicalPaths, ownerClubHorsesPath, readMedicalId } from './routes/workspaceRoutes.js'
+import { getAdmissionRoute, getLoginDestination, getMedicalPage, getMedicalSupportRole, getRaceEntryId, getStaffProfileRole, getTrainingRole, ownerTrainingSessionId, groomHorsesPath, groomTrainingPath, medicalPaths, ownerClubHorsesPath, readMedicalId } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
 
 const VetLayout = lazy(() => import('./layouts/VetLayout.jsx'))
@@ -27,6 +27,7 @@ const ManagerWorkspace = lazy(() => import('./pages/club-manager/ManagerWorkspac
 const TrainingWorkspace = lazy(() => import('./features/training/TrainingWorkspace.jsx'))
 const Operations = lazy(() => import('./features/operations/Operations.jsx'))
 const IncidentWorkspace = lazy(() => import('./features/medical/IncidentWorkspace.jsx'))
+const GroomHorses = lazy(() => import('./pages/groom/GroomHorses.jsx'))
 
 const ownerPages = {
   '/owner/dashboard': OwnerDashboard,
@@ -48,6 +49,7 @@ const managerPages = {
 }
 
 const groomNavigation = [
+  { key: 'horses', label: 'Ngựa đang chăm', href: groomHorsesPath, icon: 'horse' },
   { key: 'daily', label: 'Chăm sóc và dinh dưỡng', href: '/groom/daily', icon: 'clipboard' },
   { key: 'inventory', label: 'Vật tư', href: '/groom/inventory', icon: 'farrier' },
   { key: 'training', label: 'Lịch tập được giao', href: groomTrainingPath, icon: 'calendar' },
@@ -202,6 +204,16 @@ export default function App() {
       return <ManagerLayout user={user} token={token} page="profile"><StaffProfile user={user} /></ManagerLayout>
     }
     return <GroomWorkspace user={user} token={token} page="profile"><StaffProfile user={user} /></GroomWorkspace>
+  }
+
+  if (path === groomHorsesPath) {
+    if (!user) return <Redirect to={`/login?${new URLSearchParams({ next: path + window.location.search })}`} />
+    if (user.role !== 'GROOM') return <Redirect to={getLoginDestination(user.role) || '/'} />
+    return <GroomWorkspace user={user} token={token} page="horses">
+      <Suspense fallback={<p role="status">Đang mở danh sách ngựa…</p>}>
+        <GroomHorses token={token} horseId={readMedicalId(new URLSearchParams(window.location.search).get('horseId'))} />
+      </Suspense>
+    </GroomWorkspace>
   }
 
   const medicalRole = getMedicalSupportRole(path)
