@@ -15,16 +15,16 @@ import AdmissionNotifications from './components/common/AdmissionNotifications.j
 import MedicalReadWorkspace from './features/medical/MedicalReadViews.jsx'
 import { operationRole } from './routes/workspaceRoutes.js'
 import DashboardShell from './layouts/DashboardShell.jsx'
-import VetLayout from './layouts/VetLayout.jsx'
 import ManagerLayout from './layouts/ManagerLayout.jsx'
-import ManagerWorkspace from './pages/club-manager/ManagerWorkspace.jsx'
 import TrainingSchedule from './features/training/TrainingSchedule.jsx'
-import TrainingWorkspace from './features/training/TrainingWorkspace.jsx'
 import GroomTraining from './features/training/GroomTraining.jsx'
 import OwnerLayout from './pages/horse-owner/OwnerLayout.jsx'
 import { getAdmissionRoute, getLoginDestination, getMedicalPage, getMedicalSupportRole, getRaceEntryId, getStaffProfileRole, getTrainingRole, ownerTrainingSessionId, groomTrainingPath, medicalPaths, ownerClubHorsesPath, readMedicalId } from './routes/workspaceRoutes.js'
 import { useApiQuery } from './hooks/useApiQuery.js'
 
+const VetLayout = lazy(() => import('./layouts/VetLayout.jsx'))
+const ManagerWorkspace = lazy(() => import('./pages/club-manager/ManagerWorkspace.jsx'))
+const TrainingWorkspace = lazy(() => import('./features/training/TrainingWorkspace.jsx'))
 const Operations = lazy(() => import('./features/operations/Operations.jsx'))
 const IncidentWorkspace = lazy(() => import('./features/medical/IncidentWorkspace.jsx'))
 

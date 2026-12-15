@@ -12,6 +12,15 @@ export default defineConfig(({ mode }) => ({
     ),
   },
   plugins: [react(), tailwindcss()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'three-core', test: /[\\/]three[\\/]build[\\/]three\.core\.js$/ }],
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     strictPort: true,
