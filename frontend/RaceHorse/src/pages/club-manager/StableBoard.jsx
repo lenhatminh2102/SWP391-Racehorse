@@ -277,8 +277,11 @@ export default function StableBoard({ token }) {
           </header>
           {selected && <>
             <dl className="stable-facts">
-              <div><dt>Người chăm sóc</dt><dd>{selected.groomName || 'Chưa phân công'}</dd></div>
+              <div><dt>Groom của ô chuồng</dt><dd>{selected.groomName || 'Chưa phân công'}</dd></div>
               <div><dt>Ngựa đang ở</dt><dd>{selected.horse ? <a className="mgr-link" href={`/manager/horses?horseId=${selected.horse.id}`}>{selected.horse.name}</a> : '—'}</dd></div>
+              {selected.horse && <div><dt>Groom của ngựa</dt><dd>
+                <a className="mgr-link" href={`/manager/groom-leaves?horseId=${selected.horse.id}`}>Xem phân công</a>
+              </dd></div>}
               {selected.horse?.healthStatus && <div><dt>Sức khỏe</dt><dd>{horseHealthStatuses[selected.horse.healthStatus] ?? selected.horse.healthStatus}</dd></div>}
             </dl>
             {(selected.horse || available.includes(selected)) && <PlacementForm key={`${selected.id}-${selected.horse?.id ?? 'empty'}`} token={token}

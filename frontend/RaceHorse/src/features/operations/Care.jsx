@@ -199,7 +199,7 @@ function ActiveDiet({ token, horse, setHorse }) {
       {allowed && <button onClick={diet.reload}>Làm mới</button>}
     </div>
     {!horse && <p className="op-muted">Chọn ngựa để xem khẩu phần đang áp dụng.</p>}
-    {horse && horses.data && !allowed && <p role="alert">Ngựa này không thuộc ô chuồng bạn phụ trách.</p>}
+    {horse && horses.data && !allowed && <p role="alert">Hôm nay bạn không phụ trách ngựa này.</p>}
     {allowed && (diet.error?.status === 404
       ? <p className="op-muted">Ngựa này chưa có khẩu phần đang áp dụng.</p>
       : <Notice query={diet} />)}

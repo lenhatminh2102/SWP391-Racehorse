@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import StaffProfile from '../../pages/account/StaffProfile.jsx'
 import stablePhoto from '../../assets/images/pexels-1996333.jpg'
 import { listOwnerClubHorses } from '../../../api/ownerService.js'
-import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listOwnerTrainingSessions, listThresholdAlerts, listUncoveredHorses } from '../../../api/trainingService.js'
+import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listOwnerTrainingSessions, listThresholdAlerts, listUncoveredHorses, getWeeklyReport } from '../../../api/trainingService.js'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
+import { isoDate, reportLines, reportLocked, shiftWeek } from '../../../api/weeklyReportFields.js'
 import DashboardShell, { DashboardHeading, DashboardMetrics } from '../../layouts/DashboardShell.jsx'
 import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath, readMedicalId, medicalPaths } from '../../routes/workspaceRoutes.js'
 import ManagerTraining from '../../pages/club-manager/ManagerTraining.jsx'
@@ -286,10 +287,43 @@ function TrainingAlerts({ token, role, horses, assignedHorseIds, onSession, onHo
   )
 }
 
-function FitnessView({ page, setPage, token, horseId, onSession, onBack, owner }) {
+/** Báo cáo tuần (quyền lợi gói Nâng cao): chọn tuần, xem tổng hợp; gói Cơ bản thấy lời mời nâng gói. */
+function WeeklyReport({ token, horseId }) {
+  const thisWeek = shiftWeek(isoDate(new Date()), 0)
+  const [week, setWeek] = useState(thisWeek)
+  const report = useApiQuery(getWeeklyReport, token, { id: horseId, search: week, enabled: Boolean(horseId) })
+  const locked = reportLocked(report.error)
+  const data = report.data
+  return (
+    <section className="training-distance" aria-label="Báo cáo tuần">
+      <h3>Báo cáo tuần</h3>
+      {locked ? <p>Báo cáo tuần dành cho gói Nâng cao. Hãy nâng gói tại mục Phí gói để xem tổng hợp buổi tập, sinh hiệu và cảnh báo mỗi tuần.</p> : <>
+        <p className="training-week-nav">
+          <button className="training-button" type="button" onClick={() => setWeek(shiftWeek(week, -1))}>Tuần trước</button>
+          <strong>{localDate(data?.weekStart ?? week)} – {localDate(data?.weekEnd ?? shiftWeek(week, 1))}</strong>
+          <button className="training-button" type="button" disabled={week >= thisWeek} onClick={() => setWeek(shiftWeek(week, 1))}>Tuần sau</button>
+        </p>
+        <QueryNotice query={report} text="Đang tải báo cáo tuần…" />
+        {data && <dl className="training-session-details">{reportLines(data, (n) => number.format(n)).map(([label, value]) => (
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+        ))}</dl>}
+      </>}
+    </section>
+  )
+}
+
+function FitnessView({ page, setPage, token, horseId, onSession, onBack, ownerHorse }) {
+  const owner = Boolean(ownerHorse)
   const history = useApiQuery(listOwnerTrainingSessions, token, { enabled: owner && Boolean(horseId), id: horseId, page, size: 20 })
-  const fitness = useApiQuery(getHorseFitness, token, { id: horseId, enabled: Boolean(horseId) })
-  const data = fitness.data
+  // /fitness includes readings from unevaluated sessions. Owners use their horse profile and evaluated history.
+  const fitness = useApiQuery(getHorseFitness, token, { id: horseId, enabled: !owner && Boolean(horseId) })
+  const data = owner ? {
+    horseName: ownerHorse.name,
+    healthStatusName: healthLabels[ownerHorse.healthStatus],
+    trainingLocked: ownerHorse.trainingLocked,
+    currentWeightKg: ownerHorse.weight,
+    currentWeightSourceName: 'Hồ sơ ngựa',
+  } : fitness.data
   const recent = owner
     ? (history.data?.items ?? []).filter(item => item.status === 'DONE' && item.evaluatedAt)
       .map(item => ({ ...item, sessionId: item.id }))
@@ -311,7 +345,7 @@ function FitnessView({ page, setPage, token, horseId, onSession, onBack, owner }
         <p className="training-fitness-summary">
           <strong>{data.healthStatusName || 'Chưa cập nhật sức khỏe'}</strong>
           {data.trainingLocked && <span>Đang khóa huấn luyện</span>}
-          <span>{data.openAlertCount ?? 0} cảnh báo chưa xử lý</span>
+          {!owner && <span>{data.openAlertCount ?? 0} cảnh báo chưa xử lý</span>}
         </p>
         {data.currentWeightKg != null && <section className="training-distance" aria-label="Cân nặng">
           <h3>Cân nặng</h3>
@@ -322,6 +356,7 @@ function FitnessView({ page, setPage, token, horseId, onSession, onBack, owner }
             <li key={`${reading.date}-${reading.source}-${index}`}><span>{localDate(reading.date)}</span><span>{reading.sourceName}</span><strong>{number.format(reading.weightKg)} kg</strong></li>
           ))}</ul>}
         </section>}
+        {owner && <WeeklyReport token={token} horseId={horseId} />}
         {owner && <QueryNotice query={history} text="Đang tải kết quả tập luyện…" />}
         {metrics.map(([key, label, unit, limit]) => {
           const values = recent.filter((item) => item[key] != null).toReversed()
@@ -510,7 +545,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
       {(view === 'schedule' || view === 'session') && (!owner || horse) && scopeReady && <TrainingSchedule page={ownerPage} setPage={setOwnerPage} ownerHorseId={owner ? displayedHorseId : undefined} token={token} role={role} userId={userId} assignedHorseIds={assignedHorseIds} horseIds={personal ? assignedHorseIds : undefined} sessionId={view === 'session' ? sessionId : null} initialAction={sessionAction} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={owner} />}
       {view === 'alerts' && <TrainingAlerts token={token} role={role} horses={roster.data} assignedHorseIds={assignedHorseIds} onSession={openSession} onHorse={openFitness} />}
       {view === 'pending' && role === 'VETERINARIAN' && <PendingVitals token={token} onSession={openSession} />}
-      {view === 'fitness' && (!owner || horse) && <FitnessView page={ownerPage} setPage={setOwnerPage} owner={owner} token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
+      {view === 'fitness' && (!owner || horse) && <FitnessView page={ownerPage} setPage={setOwnerPage} ownerHorse={horse} token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
     </div>
   )
 

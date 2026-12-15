@@ -1,8 +1,8 @@
 # Flow 02 · Đính kèm video khi đánh giá buổi tập
 
-FE đã đổi ô dán link thành chọn file từ máy. Đây là hợp đồng đề xuất cho BE. Hiện tại `TrainingSessionController.evaluate` chỉ nhận JSON và `EvaluateSessionRequest.videoUrls` chỉ nhận URL HTTP/HTTPS.
+BE đã hỗ trợ gửi đánh giá có hoặc không có video. FE dùng thời gian chờ 5 phút khi gửi file.
 
-## API cần bổ sung
+## API đánh giá
 
 Giữ `POST /api/training-sessions/{id}/evaluate` và quyền HEAD_TRAINER phụ trách buổi tập. Phân biệt hai kiểu yêu cầu theo Content-Type.
 
@@ -29,8 +29,8 @@ curl "$BASE_URL/api/training-sessions/42/evaluate" \
 ## Lưu trữ và phản hồi
 
 - Dùng lại quy tắc buổi DONE, chưa đánh giá, trong 48 giờ. Kiểm tra quyền và điều kiện trước khi ghi file.
-- FE cho chọn MP4, WebM, MOV. BE kiểm tra nội dung, định dạng, số lượng và dung lượng thực, từ chối file rỗng. Áp dụng giới hạn mỗi file và mỗi request thống nhất với `GET /api/upload-limits` (`maxFileBytes`, `maxRequestBytes`, giá trị -1 nghĩa là không giới hạn tương ứng).
-- Lưu file bằng tên do server tạo, liên kết với bản ghi `SessionVideo`. Không lưu đường dẫn máy cá nhân, URL blob hoặc dữ liệu base64. Bảo vệ việc đọc video theo quyền xem buổi tập. Nếu dùng URL ký có hạn thì tạo lại khi đọc chi tiết, không lưu URL hết hạn làm tham chiếu cố định.
+- FE cho chọn MP4, WebM, MOV. BE kiểm tra nội dung, định dạng, số lượng và dung lượng thực, từ chối file rỗng. FE đọc `videoTypes`, `maxVideoFiles` và `maxVideoFileBytes` (mặc định 100 MB) từ `GET /api/upload-limits`. Đồng thời áp dụng `maxFileBytes` và `maxRequestBytes` của máy chủ. Giá trị -1 nghĩa là không giới hạn tương ứng.
+- Lưu file bằng tên do server tạo, liên kết với bản ghi `SessionVideo`. Không lưu đường dẫn máy cá nhân, URL blob hoặc dữ liệu base64. BE dùng tên UUID và chỉ trả link cho chủ ngựa khi đã đánh giá. Ai có URL Cloudinary đều có thể mở trực tiếp.
 - Chỉ lưu đánh giá, liên kết video và phát thông báo hiện có khi tất cả file hợp lệ. Nếu bất kỳ file nào lỗi, dọn file đã ghi dở, không đánh dấu đã đánh giá. Cho phép gửi lại sau khi sửa lỗi.
 - Trả HTTP 200 với `TrainingSessionResponse` như hiện tại. Cả phản hồi lưu và `GET /api/training-sessions/{id}` phải trả `videoUrls` theo thứ tự file, là URL HTTP/HTTPS tuyệt đối mở được trong tab mới cho người có quyền. FE mở bằng thẻ liên kết nên không tự gắn Bearer token khi xem. Giữ khả năng xem các link cũ.
 - Ví dụ một phần phản hồi
@@ -46,6 +46,6 @@ curl "$BASE_URL/api/training-sessions/42/evaluate" \
 
 ## Lỗi và nghiệm thu
 
-Trả JSON có `message` rõ ràng. Dùng 400 cho dữ liệu không hợp lệ, 401/403 cho xác thực và quyền, 413 khi quá dung lượng, 415 khi không hỗ trợ định dạng. Không trả thành công nếu file bị bỏ qua.
+Trả JSON có `message` rõ ràng. Dùng 400 cho dữ liệu không hợp lệ, 401/403 cho xác thực và quyền, 413 khi quá dung lượng, 415 khi không hỗ trợ định dạng, 502 khi tải lên Cloudinary thất bại và 503 khi thiếu cấu hình dịch vụ. Không trả thành công nếu file bị bỏ qua.
 
 Kiểm tra lưu không video, một và nhiều video, file quá lớn, sai định dạng, người không có quyền và lỗi lưu file thứ hai. Đăng nhập bằng tài khoản được phép xem buổi tập và mở lại từng video sau khi tải lại trang.

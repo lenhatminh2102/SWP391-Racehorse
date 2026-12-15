@@ -5,8 +5,9 @@ import {
   periodLabel, returnRequest,
 } from '../../../api/groomLeaveFields.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { Action, Field, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
-import { useResource } from './resources.js'
+import { Action, Field, Notice, Records, Select, Tabs, Text } from '../operations/Controls.jsx'
+import { linkedId, useResource } from '../operations/resources.js'
+import GroomAssignments from './GroomAssignments.jsx'
 
 function Coverages({ items }) {
   if (!items?.length) return null
@@ -33,7 +34,7 @@ function ReturnAction({ token, leave, label, onSaved }) {
     submit={fields => saveOperation(token, 'groom-leaves/' + leave.id + '/return', 'POST', returnRequest(fields))}
     onSaved={onSaved}>
     <Field type="date" name="returnDate" label="Làm lại từ ngày" min={today} defaultValue={today} />
-    <p>Người trực thay dừng từ ngày này; việc chưa làm từ ngày này trả về Groom chính.</p>
+    <p>Từ ngày quay lại, việc chưa làm được giao về cho Groom chính.</p>
   </Action>
 }
 
@@ -67,7 +68,7 @@ function GroomOwnLeaves({ token, notify }) {
         {leave.status === 'APPROVED' && <ReturnAction token={token} leave={leave} label="Tôi đã quay lại"
           onSaved={() => {
             leaves.reload()
-            notify('Đã báo quay lại. Bạn chăm lại các ngựa của mình.')
+            notify('Đã ghi nhận ngày bạn quay lại làm việc.')
           }} />}
       </div>
     </article>}</Records>
@@ -91,18 +92,21 @@ function ApproveForm({ token, leaveId }) {
   const data = detail.data
   if (!data) return <Notice query={detail} />
   const candidates = data.candidates ?? []
+  const startsLater = data.startDate > today
+  const available = candidates.filter(g => g.active && (startsLater || canTakeMore(g)))
   return <>
     <Select name="mode" label="Thời hạn trực thay" defaultValue={data.endDate ? 'UNTIL_DATE' : 'UNTIL_RETURN'}
       options={Object.entries(coverageModes)} />
-    <Field type="date" name="endDate" label="Đến ngày (khi chọn đến một ngày cụ thể)" min={today} required={false}
-      defaultValue={data.endDate ?? ''} />
+    <Field type="date" name="endDate" label="Đến ngày (khi chọn đến một ngày cụ thể)"
+      min={startsLater ? data.startDate : today} required={false}
+      defaultValue={data.endDate >= today ? data.endDate : ''} />
     {!data.horses?.length && <p className="op-muted">{data.groomName} không phụ trách ngựa nào, chỉ cần duyệt.</p>}
     {data.horses?.map(horse => <Select key={horse.id} name={'sub-' + horse.id}
       label={'Trực thay ' + horse.name + ' (' + horse.code + (horse.stallCode ? ' · ô ' + horse.stallCode : '') + ')'}
-      options={candidates.filter(canTakeMore).map(g => [g.groomId, candidateLabel(g)])}
-      placeholder={candidates.some(canTakeMore) ? 'Chọn Groom…' : 'Không còn Groom nhận thêm được'} />)}
+      options={available.map(g => [g.groomId, candidateLabel(g)])}
+      placeholder={available.length ? 'Chọn Groom…' : 'Không còn Groom nhận thêm được'} />)}
     <Text label="Ghi chú (không bắt buộc)" required={false} />
-    <p>Mỗi Groom tối đa 2 ngựa, tính cả ngựa chính và ngựa trực thay; hệ thống chặn nếu vượt hoặc trùng thời gian.</p>
+    <p>Số ngựa trong danh sách là của hôm nay. Khi duyệt, hệ thống kiểm tra giới hạn 2 ngựa và lịch nghỉ trong thời gian trực thay.</p>
   </>
 }
 
@@ -141,7 +145,7 @@ function ManagerLeaves({ token, notify }) {
         {leave.status === 'APPROVED' && <ReturnAction token={token} leave={leave} label="Ghi nhận quay lại"
           onSaved={() => {
             leaves.reload()
-            notify(leave.groomName + ' đã quay lại; trực thay kết thúc.')
+            notify('Đã cập nhật ngày quay lại làm việc của ' + leave.groomName + '.')
           }} />}
       </div>
     </article>}</Records>
@@ -191,42 +195,14 @@ function ManagerCoverages({ token, notify }) {
   </>
 }
 
-function ManagerWorkload({ token, notify }) {
-  const [overOnly, setOverOnly] = useState(false)
-  const workload = useResource(token, 'grooms/workload' + (overOnly ? '?overLimit=true' : ''))
-  const all = useResource(token, 'grooms/workload')
-  const grooms = all.data ?? []
-  return <>
-    <div className="op-tools">
-      <label className="op-check"><input type="checkbox" checked={overOnly} onChange={e => setOverOnly(e.target.checked)} />
-        Chỉ Groom vượt 2 ngựa (cần phân lại)</label>
-    </div>
-    <Records query={workload} empty={overOnly ? 'Không có Groom nào vượt giới hạn.' : 'Chưa có Groom.'}>{g => <article key={g.groomId}>
-      <div><h3>{g.groomName}{!g.active && ' · đã khóa'}{g.onLeave && ' · đang nghỉ'}</h3>
-        <small>{g.total}/{g.limit} ngựa{g.overLimit && ' · vượt giới hạn, cần phân lại'}</small>
-        {g.coveringToday.length > 0 && <p>Đang trực thay: {g.coveringToday.map(h => h.name).join(', ')}</p>}
-        {g.primaryHorses.length === 0 && <p className="op-muted">Chưa phụ trách ngựa nào.</p>}</div>
-      <div className="op-list">{g.primaryHorses.map(h => <div key={h.id} className="op-tools">
-        <span>{h.name} · {h.code}{h.stallCode && ' · ô ' + h.stallCode}</span>
-        <Action label="Đổi Groom" title={'Giao hẳn ' + h.name + ' cho Groom khác'} confirm="Giao ngựa"
-          submit={fields => saveOperation(token, 'horses/' + h.id + '/groom', 'PUT', { groomId: Number(fields.get('groomId')) })}
-          onSaved={result => {
-            workload.reload()
-            all.reload()
-            notify(result.horseName + ' đã giao cho ' + result.groomName + (result.movedTasks ? ', chuyển ' + result.movedTasks + ' việc chưa làm' : '') + '.')
-          }}>
-          <Select name="groomId" label="Groom chính mới"
-            options={grooms.filter(o => o.groomId !== g.groomId && o.active && o.total < o.limit).map(o => [o.groomId, candidateLabel(o)])} />
-          <p>Việc chưa làm từ hôm nay của {g.groomName} cho ngựa này chuyển sang Groom mới; việc đã làm giữ nguyên người thực hiện.</p>
-        </Action>
-      </div>)}</div>
-    </article>}</Records>
-  </>
-}
-
 export default function GroomLeaves({ token, user, notify }) {
   const manager = user.role === 'CLUB_MANAGER'
-  const [tab, setTab] = useState(manager ? 'leaves' : 'mine')
+  const horseId = manager ? linkedId('horseId') : null
+  const [tab, setTab] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab')
+    if (manager) return horseId || requested === 'workload' ? 'workload' : 'leaves'
+    return requested === 'covering' ? 'covering' : 'mine'
+  })
   if (!manager) {
     return <>
       <Tabs items={{ mine: 'Yêu cầu nghỉ của tôi', covering: 'Ngựa tôi trực thay' }} value={tab} onChange={setTab} />
@@ -238,6 +214,6 @@ export default function GroomLeaves({ token, user, notify }) {
       value={tab} onChange={setTab} />
     {tab === 'leaves' && <ManagerLeaves token={token} notify={notify} />}
     {tab === 'coverages' && <ManagerCoverages token={token} notify={notify} />}
-    {tab === 'workload' && <ManagerWorkload token={token} notify={notify} />}
+    {tab === 'workload' && <GroomAssignments token={token} notify={notify} horseId={horseId} />}
   </>
 }
