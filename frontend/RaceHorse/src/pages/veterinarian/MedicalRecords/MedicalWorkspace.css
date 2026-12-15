@@ -98,6 +98,10 @@
 .vet-medical-entry { padding: .9rem .75rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 details.vet-medical-entry, fieldset.vet-medical-entry { padding: 1rem; border: 1px solid var(--vet-line); border-radius: .8rem; }
 fieldset.vet-medical-entry { display: grid; gap: .85rem; grid-template-columns: minmax(0, 1fr); }
+.vet-dose-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.vet-dose-preview { padding: .8rem 1rem; border-left: 3px solid var(--hm-copper); border-radius: .25rem .65rem .65rem .25rem; background: #faf2e8; color: #593525; }
+.vet-dose-preview p { margin: .3rem 0; }
+.vet-dose-preview [role=alert] { color: #932917; font-weight: 600; }
 .vet-medical-entry legend { color: var(--hm-copper); font-weight: 700; padding-inline: .4rem; }
 .vet-medical-entry summary { list-style: none; display: flex; gap: .65rem; align-items: center; cursor: pointer; }
 .vet-medical-entry summary::-webkit-details-marker { display: none; }

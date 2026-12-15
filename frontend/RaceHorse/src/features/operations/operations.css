@@ -79,6 +79,7 @@
   display: inline-flex; align-items: center; min-height: 44px; padding: 6px 8px;
   color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: 4px;
 }
+.ops .op-dose { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 6px; background: #f0e5d8; color: var(--accent); font-size: .85rem; }
 .ops .op-progress {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 16px; padding: 18px 20px; border: 1px solid var(--line); background: #fffaf4; border-radius: 14px;

@@ -12,8 +12,9 @@ function ConfirmTask({ task }) {
   const [abnormal, setAbnormal] = useState(false)
   return <>
     <p className="op-wide">{task.stallCode} · {task.mealName || task.taskTypeName} · {task.dueTime?.slice(0, 5)}</p>
+    {task.taskType === 'MEDICATION' && <p className="op-wide op-muted">Chỉ ghi lượng thực tế của liều này. Kho thuốc đã được trừ khi bác sĩ kê đơn.</p>}
     {task.items.map(item => <Field key={item.supplyId} name={'quantity-' + item.supplyId}
-      label={item.supplyName + ' thực tế (' + item.unit + ') · Dự kiến ' + item.plannedQuantity} type="number" step="any" min="0" defaultValue={item.plannedQuantity} />)}
+      label={item.supplyName + ' thực tế (' + item.unit + ') · Dự kiến ' + item.plannedQuantity} type="number" step={task.taskType === 'MEDICATION' ? '0.01' : 'any'} min="0" defaultValue={item.plannedQuantity} />)}
     {task.items.length > 0 && <Text name="varianceReason" label="Lý do nếu lượng thực tế chênh lệch" maxLength={200} />}
     <label className="op-check op-wide"><input type="checkbox" name="abnormal" checked={abnormal}
       onChange={e => setAbnormal(e.target.checked)} />Có dấu hiệu bất thường, gửi sự cố cho bác sĩ</label>
@@ -91,6 +92,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
       <article key={task.id} data-overdue={task.overdue}>
         <div><h3>{task.dueTime?.slice(0, 5) || 'Trong ngày'} · {task.taskTypeName} {task.mealName} · {task.horseName}</h3>
           <small>{[task.stallCode, task.groomName || 'Chưa giao', task.statusName, task.overdue && 'Quá giờ'].filter(Boolean).join(' · ')}</small>
+          {task.taskType === 'MEDICATION' && task.status === 'PENDING' && <strong className="op-dose">Liều theo đơn</strong>}
           <Quantities items={task.items} />
           {task.groomNote && <p>{task.groomNote}</p>}
           {task.varianceReason && <p>Lý do chênh lệch · {task.varianceReason}</p>}
@@ -102,7 +104,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
             {groom && task.meal && <button onClick={() => onDiet(String(task.horseId))}>Xem khẩu phần</button>}
             {groom && <a className="op-link" href={'/groom/incidents?reportHorse=' + task.horseId}>Báo sự cố</a>}
           </>}
-          {task.status === 'PENDING' && groom && <Action primary label="Xác nhận đã làm" title={task.horseName + ' · ' + task.taskTypeName}
+          {task.status === 'PENDING' && groom && <Action primary label={task.taskType === 'MEDICATION' ? 'Xác nhận cho thuốc' : 'Xác nhận đã làm'} title={task.horseName + ' · ' + task.taskTypeName}
             onSaved={saved} submit={fields => saveOperation(token, 'care-tasks/' + task.id + '/confirm', 'POST', careConfirmation(task, fields))}>
             <ConfirmTask task={task} />
           </Action>}
