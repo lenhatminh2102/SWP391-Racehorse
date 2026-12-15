@@ -188,9 +188,13 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 | Giáo án | `GET/POST /api/training-plans`, `GET /api/training-plans/{id}`, `PUT /api/training-plans/{id}/close`, `GET /api/training-templates`, `GET /api/training-plans/uncovered-horses` | Trainer lập và đóng giáo án của ngựa phụ trách. Owner xem theo ngựa sở hữu. |
 | Lịch tập | `GET /api/training-sessions`, `GET/PUT /api/training-sessions/{id}`, `POST /api/training-plans/{planId}/sessions`, `POST /api/training-sessions/{id}/{start,cancel,complete,evaluate}` | HLV phụ trách bắt đầu buổi vào ngày tập, xác nhận hoàn thành và đánh giá. Lịch hiển thị cả buổi đang thực hiện và buổi tạm chặn. |
 | Sinh hiệu và cảnh báo | `GET /api/training-sessions/pending-vitals`, `POST /api/training-sessions/{sessionId}/vital-signs`, `GET /api/threshold-alerts`, `PUT /api/threshold-alerts/{id}/handle` | Thú y nhập sinh hiệu trong khu y tế. HLV phụ trách và thú y xử lý cảnh báo theo quyền. |
-| Groom | `PUT /api/training-sessions/{id}/groom` | Endpoint có trong Swagger. Phạm vi Flow 2 đã chốt loại thao tác Groom khỏi giao diện. |
+| Groom | `GET /api/training-sessions/grooms`, `PUT /api/training-sessions/{id}/groom` | HLV phụ trách có thể đổi Groom trong ngày khi buổi vẫn ở trạng thái PLANNED. |
 
-Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. Manager và HLV phụ trách có thể tạo hoặc sửa buổi tập. Gửi cả `startTime` và `endTime` theo định dạng `HH:mm`. Backend trả 409 khi trùng lịch ngựa hoặc HLV. Chủ ngựa mở thông báo đánh giá qua `/owner/training-sessions/{id}` để xem chi tiết buổi tập.
+Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. Manager và HLV phụ trách có thể tạo hoặc sửa buổi tập. Gửi `shift` (MORNING hoặc AFTERNOON) thay cho giờ tự do. Chỉ xếp buổi từ ngày mai theo giờ Việt Nam, nghỉ Chủ nhật. BE quyết định HLV giữ ca và số ngựa tối đa mỗi ca. Khóa sửa và hủy từ ngày tập, ngoại trừ hủy vì ngựa bị khóa tập, chấn thương hoặc cách ly.
+
+Chủ ngựa xem lịch mới nhất qua `GET /api/owner/horses/{horseId}/training-sessions?page=0&size=20`. Chỉ hiện kết quả sau khi HLV đánh giá. Thông báo cho chủ ngựa dùng `/owner/training-sessions/{id}`, thông báo bác sĩ dùng `/vet/training-sessions/{id}`.
+
+Phiên đăng nhập lưu token và thời điểm hết hạn trong localStorage. FE dùng expiresAt do BE cấp (mặc định 24 giờ), không gia hạn khi thao tác.
 
 ### Flow 3 — Sự cố, khám và khóa huấn luyện
 
