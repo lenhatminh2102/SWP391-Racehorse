@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  changePackageRequest, chargeMonthPath, feeState, feeSummary, packageCode, paymentReturn, previousMonth,
+  catalogPackages, changePackageRequest, firstMonthSummary, chargeMonthPath, dueNotice, feeState, feeSummary, packageCode, paymentReturn, previousMonth,
+  settingsRequest,
 } from '../api/packageFields.js'
 import { horseToForm, toDossierRequest } from '../api/horseForm.js'
 import { getMedicalNotificationPath, getLoginDestination } from '../src/routes/workspaceRoutes.js'
@@ -57,4 +58,37 @@ test('package fee pages and their notifications open for the right roles', () =>
   assert.equal(getMedicalNotificationPath('/manager/package-fees', 'HORSE_OWNER'), null)
   assert.equal(getLoginDestination('HORSE_OWNER', '/owner/package-fees?payment=success&orderCode=1'),
     '/owner/package-fees?payment=success&orderCode=1')
+})
+
+test('catalog prices override the defaults', () => {
+  const merged = catalogPackages({ packages: [{ code: 'BASIC', label: 'Gói cơ bản', monthlyFee: 12000, features: ['a'] }] })
+  assert.equal(merged.BASIC.price, 12000)
+  assert.deepEqual(merged.BASIC.features, ['a'])
+  assert.equal(merged.ADVANCED.features.length, 1)
+})
+
+test('payment deadline notice', () => {
+  assert.equal(dueNotice({ daysLeft: 3 }).text, 'Còn 3 ngày')
+  assert.equal(dueNotice({ daysLeft: 0 }).tone, 'danger')
+  assert.match(dueNotice({ daysLeft: -1 }).text, /hủy/)
+})
+
+test('manager package settings are validated', () => {
+  const form = (o) => new Map(Object.entries(o))
+  const ok = { basicMonthlyFee: '12000', advancedMonthlyFee: '20000', basicMaxSessionsPerWeek: '3', paymentDueDays: '3',
+    basicMaxRacesPerMonth: '', basicRoutineExamGapDays: '28' }
+  assert.deepEqual(settingsRequest(form(ok)), { basicMonthlyFee: 12000, advancedMonthlyFee: 20000, basicMaxSessionsPerWeek: 3,
+    paymentDueDays: 3, basicMaxRacesPerMonth: null, basicRoutineExamGapDays: 28 })
+  assert.throws(() => settingsRequest(form({ ...ok, advancedMonthlyFee: '12000' })), /cao hơn/)
+  assert.throws(() => settingsRequest(form({ ...ok, basicMonthlyFee: '1000' })), /2\.000/)
+})
+
+test('first-month package revenue counts only fees of newly admitted horses', () => {
+  const fees = [
+    { description: 'Gói nâng cao tháng đầu (nhận ngựa 16/12/2026)', amount: 20000, paid: true },
+    { description: 'Gói cơ bản tháng đầu (nhận ngựa 15/12/2026)', amount: 12000, paid: false },
+    { description: 'Phí Gói cơ bản tháng 11/2026', amount: 12000, paid: true },
+  ]
+  assert.deepEqual(firstMonthSummary(fees), { count: 2, paidCount: 1, paid: 20000 })
+  assert.deepEqual(firstMonthSummary(), { count: 0, paidCount: 0, paid: 0 })
 })

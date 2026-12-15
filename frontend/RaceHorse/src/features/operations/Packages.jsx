@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { saveOperation } from '../../../api/operationsService.js'
 import {
-  changePackageRequest, chargeMonthPath, feeState, feeSummary, packageCode, paymentReturn, previousMonth, servicePackages,
+  catalogPackages, changePackageRequest, chargeMonthPath, dueNotice, feeState, feeSummary, firstMonthSummary, packageCode,
+  paymentReturn, settingsRequest,
 } from '../../../api/packageFields.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { Action, Field, Records, Select, Tabs } from './Controls.jsx'
@@ -33,9 +34,11 @@ function SyncButton({ token, orderCode, onDone }) {
   </>
 }
 
-function Balance({ fees }) {
+function Balance({ fees, showNewHorses }) {
   const sum = feeSummary(fees)
+  const first = firstMonthSummary(fees)
   return <div className="op-tools">
+    {showNewHorses && <div className="op-balance"><span>Thu từ ngựa mới mua gói ({first.paidCount}/{first.count} ngựa đã trả)</span><strong>{money.format(first.paid)}</strong></div>}
     <div className="op-balance"><span>Đã thanh toán ({sum.paidCount})</span><strong>{money.format(sum.paid)}</strong></div>
     <div className="op-balance"><span>Chưa thanh toán ({sum.unpaidCount})</span><strong>{money.format(sum.unpaid)}</strong></div>
   </div>
@@ -47,8 +50,59 @@ function FeeStatus({ fee }) {
     {fee.paid && fee.paidAt && ' lúc ' + dateLabel(fee.paidAt)}{fee.paid && fee.reference && ' · Mã GD ' + fee.reference}</small>
 }
 
+/** Ngựa vừa được nhận vào CLB: chủ chọn gói rồi thanh toán tháng đầu trước hạn, quá hạn thì ngựa bị hủy khỏi CLB. */
+function AdmissionDue({ token, notify, reloadKey, onChanged }) {
+  const due = useResource(token, 'packages/due')
+  const catalog = useResource(token, 'packages')
+  const packages = catalogPackages(catalog.data)
+  const { reload } = due
+  useEffect(() => { if (reloadKey) reload() }, [reloadKey, reload])
+  if (!due.data?.length) return due.error ? <p role="alert">{due.error.message}</p> : null
+  return <section className="op-due" aria-label="Ngựa chờ chọn gói">
+    <h2>Chọn gói và thanh toán cho ngựa vừa được nhận</h2>
+    <p className="op-muted">Ngựa đã được duyệt vào CLB. Hãy chọn gói và thanh toán phí tháng đầu trước hạn
+      {catalog.data?.paymentDueDays ? ' (' + catalog.data.paymentDueDays + ' ngày kể từ ngày nhận)' : ''}.
+      Quá hạn chưa thanh toán, ngựa sẽ bị hủy khỏi CLB.</p>
+    <div className="op-list">{due.data.map(item => {
+      const notice = dueNotice(item)
+      const pending = item.payment?.status === 'PENDING' && item.payment.checkoutUrl
+      return <article key={item.horseId}>
+        <div>
+          <h3>{item.horseName} · {item.horseCode}</h3>
+          <small>Nhận ngày {dateLabel(item.admittedAt)} · Hạn thanh toán {dateLabel(item.dueDate)} · <strong data-tone={notice.tone}>{notice.text}</strong></small>
+          {item.feeId && <p>Đã chọn {item.servicePackageLabel}: <strong>{money.format(item.amount)}</strong> cho tháng đầu.</p>}
+        </div>
+        <div className="op-package-options">{Object.entries(packages).map(([code, pkg]) => {
+          const chosen = item.feeId && item.servicePackage === code
+          return <div key={code} className="op-package-option" data-chosen={chosen || undefined}>
+            <h4>{pkg.label} · {money.format(pkg.price)}/tháng</h4>
+            <ul>{pkg.features.map(text => <li key={text}>{text}</li>)}</ul>
+            {chosen && pending
+              ? <div className="op-tools">
+                <button type="button" className="op-primary" onClick={() => window.location.assign(item.payment.checkoutUrl)}>Tiếp tục thanh toán</button>
+                <SyncButton token={token} orderCode={item.payment.orderCode} onDone={order => {
+                  due.reload()
+                  onChanged()
+                  notify(order.status === 'PAID' ? 'Đã thanh toán. ' + item.horseName + ' chính thức ở lại CLB.' : 'PayOS chưa ghi nhận thanh toán cho mã này.')
+                }} />
+              </div>
+              : <Action primary={!item.feeId || chosen} label={chosen ? 'Thanh toán QR' : item.feeId ? 'Đổi sang gói này' : 'Chọn gói và thanh toán'}
+                title={pkg.label + ' · ' + item.horseName} confirm="Mở trang PayOS"
+                submit={() => saveOperation(token, 'packages/due/' + item.horseId, 'POST', { servicePackage: code })}
+                onSaved={order => order?.checkoutUrl ? window.location.assign(order.checkoutUrl) : due.reload()}>
+                <p>Phí tháng đầu: <strong>{money.format(pkg.price)}</strong>. Hạn thanh toán {dateLabel(item.dueDate)}.</p>
+                <p>Bạn sẽ được chuyển sang trang PayOS để quét mã QR. Chọn lại gói khác thì lệnh cũ bị hủy và tạo lệnh mới theo giá gói mới.</p>
+              </Action>}
+          </div>
+        })}</div>
+      </article>
+    })}</div>
+  </section>
+}
+
 function OwnerFees({ token, notify }) {
   const fees = useResource(token, 'package-payments/my')
+  const [synced, setSynced] = useState(0)
   const handled = useRef(false)
 
   useEffect(() => {
@@ -68,7 +122,7 @@ function OwnerFees({ token, notify }) {
         ? 'Thanh toán thành công. Trung tâm đã nhận ' + money.format(order.amount) + '.'
         : 'PayOS chưa xác nhận giao dịch. Bấm "Kiểm tra lại" sau ít phút.'))
       .catch(err => notify(err.message))
-      .finally(fees.reload)
+      .finally(() => { fees.reload(); setSynced(n => n + 1) })
   }, [token, notify, fees.reload])
 
   function refreshed(order) {
@@ -77,6 +131,7 @@ function OwnerFees({ token, notify }) {
   }
 
   return <>
+    <AdmissionDue token={token} notify={notify} reloadKey={synced} onChanged={fees.reload} />
     <p className="op-muted">Phí gói được tính theo số ngày ngựa ở trung tâm và ghi vào ngày 1 tháng sau.
       Bấm “Thanh toán QR” để mở trang PayOS và quét mã bằng ứng dụng ngân hàng.</p>
     {fees.data && <Balance fees={fees.data} />}
@@ -104,7 +159,7 @@ function OwnerFees({ token, notify }) {
 
 function ManagerFees({ token, notify }) {
   const today = getOwnerToday()
-  const [month, setMonth] = useState(() => previousMonth(today))
+  const [month, setMonth] = useState(() => today.slice(0, 7))
   const valid = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= today.slice(0, 7)
   const fees = useResource(token, valid && 'package-payments?month=' + month)
   function refreshed(order) {
@@ -127,7 +182,7 @@ function ManagerFees({ token, notify }) {
       </Action>
     </div>
     {!valid && <p role="alert">Chọn một tháng từ tháng hiện tại trở về trước.</p>}
-    {fees.data && <Balance fees={fees.data} />}
+    {fees.data && <Balance fees={fees.data} showNewHorses />}
     <Records query={fees} empty="Tháng này chưa ghi phí gói.">{fee => <article key={fee.costEntryId}>
       <div><h3>{fee.horseName} · {fee.ownerName || 'Chưa có chủ'}</h3><FeeStatus fee={fee} /><p>{fee.description}</p></div>
       <strong>{money.format(fee.amount)}</strong>
@@ -138,13 +193,36 @@ function ManagerFees({ token, notify }) {
   </>
 }
 
+function PackageSettings({ token, catalog, notify }) {
+  const basic = catalog.data?.packages?.find(p => p.code === 'BASIC')
+  const advanced = catalog.data?.packages?.find(p => p.code === 'ADVANCED')
+  if (!basic || !advanced) return null
+  return <div className="op-tools">
+    <Action label="Sửa giá và quy định gói" title="Giá và quy định gói dịch vụ" confirm="Lưu"
+      submit={fields => saveOperation(token, 'packages/settings', 'PUT', settingsRequest(fields))}
+      onSaved={() => { catalog.reload(); notify('Đã lưu giá và quy định gói.') }}>
+      <Field label="Giá Gói cơ bản (đ/tháng)" name="basicMonthlyFee" type="number" min="2000" step="1000" defaultValue={basic.monthlyFee} />
+      <Field label="Giá Gói nâng cao (đ/tháng)" name="advancedMonthlyFee" type="number" min="2000" step="1000" defaultValue={advanced.monthlyFee} />
+      <Field label="Gói cơ bản: số buổi tập tối đa mỗi tuần" name="basicMaxSessionsPerWeek" type="number" min="1" max="14" defaultValue={basic.maxSessionsPerWeek} />
+      <Field label="Gói cơ bản: số giải đua tối đa mỗi tháng" name="basicMaxRacesPerMonth" type="number" min="1" max="31" defaultValue={basic.maxRacesPerMonth} />
+      <Field label="Gói cơ bản: số ngày giữa hai lần khám định kỳ" name="basicRoutineExamGapDays" type="number" min="7" max="90" defaultValue={basic.routineExamGapDays} />
+      <Field label="Số ngày chủ ngựa được chọn gói và thanh toán sau khi được nhận" name="paymentDueDays" type="number" min="1" max="30" defaultValue={catalog.data.paymentDueDays} />
+      <p>Giá mới áp dụng cho các khoản phí ghi từ bây giờ; khoản đã ghi giữ nguyên. Giá tối thiểu 2.000đ (giới hạn của PayOS).</p>
+    </Action>
+  </div>
+}
+
 function HorsePackages({ token, manager, notify }) {
   const horses = useApprovedHorses(token)
+  const catalog = useResource(token, 'packages')
+  const servicePackages = catalogPackages(catalog.data)
   return <>
+    {manager && <PackageSettings token={token} catalog={catalog} notify={notify} />}
     <div className="op-list">{Object.entries(servicePackages).map(([code, item]) => <article key={code}>
-      <div><h3>{item.label}</h3><p>{item.summary}</p></div>
+      <div><h3>{item.label}</h3><ul>{item.features.map(text => <li key={text}>{text}</li>)}</ul></div>
       <strong>{money.format(item.price)} / tháng</strong>
     </article>)}</div>
+    {catalog.data?.paymentDueDays && <p className="op-muted">Ngựa mới được nhận: chủ ngựa chọn gói và thanh toán tháng đầu trong {catalog.data.paymentDueDays} ngày, quá hạn ngựa bị hủy khỏi CLB.</p>}
     <h2>{manager ? 'Gói của từng ngựa' : 'Gói của ngựa tôi'}</h2>
     {!manager && <p className="op-muted">Muốn đổi gói, vui lòng liên hệ quản lý câu lạc bộ.</p>}
     <Records query={horses} empty="Chưa có ngựa nào.">{horse => {
@@ -162,7 +240,7 @@ function HorsePackages({ token, manager, notify }) {
             }}>
             <Select name="servicePackage" label="Gói mới" defaultValue={current}
               options={Object.entries(servicePackages).map(([code, item]) => [code, item.label + ' · ' + money.format(item.price) + '/tháng'])} />
-            <p>Gói cơ bản: tối đa 3 buổi tập mỗi tuần và không đăng ký đua. Phí tháng tính theo gói ở thời điểm ghi phí.</p>
+            <p>{servicePackages.BASIC.label}: {servicePackages.BASIC.features.slice(-4).join('; ')}. Phí tháng tính theo gói ở thời điểm ghi phí.</p>
           </Action>
         </div>}
       </article>
