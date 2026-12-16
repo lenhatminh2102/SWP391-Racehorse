@@ -3,7 +3,7 @@ export const intensityLabels = { LIGHT: 'Nhẹ', MEDIUM: 'Vừa', HEAVY: 'Nặng
 
 export const actionLabels = {
   edit: 'Dời hoặc sửa lịch',
-  assignGroom: 'Phân công nhân viên chăm ngựa',
+  requestCancel: 'Xin hủy buổi tập',
   cancel: 'Hủy buổi tập',
   start: 'Bắt đầu buổi tập',
   complete: 'Xác nhận đã tập',

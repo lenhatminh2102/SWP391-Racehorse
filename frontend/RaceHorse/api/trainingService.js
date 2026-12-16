@@ -2,6 +2,7 @@ import { apiRequest } from './apiClient.js'
 
 const plansPath = '/api/training-plans'
 const sessionsPath = '/api/training-sessions'
+const cancelRequestsPath = '/api/training-session-cancel-requests'
 const alertsPath = '/api/threshold-alerts'
 
 function readList(path, filters, options) {
@@ -75,16 +76,20 @@ export function updateTrainingSession({ id, token, signal, body }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}`, { method: 'PUT', token, signal, body })
 }
 
-export async function listTrainingGrooms({ token, signal }) {
-  const grooms = await apiRequest(`${sessionsPath}/grooms`, { token, signal })
-  if (!Array.isArray(grooms) || !grooms.every(groom =>
-    Number.isSafeInteger(groom?.id) && groom.id > 0 && typeof groom.fullName === 'string' && groom.fullName.trim()
-  )) throw new Error('Danh sách nhân viên chăm ngựa không hợp lệ.')
-  return grooms.sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))
+export function listTrainingCancelRequests({ token, signal, search }) {
+  return readList(cancelRequestsPath, { status: search }, { token, signal })
 }
 
-export function assignTrainingGroom({ id, groomId, token, signal }) {
-  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/groom`, { method: 'PUT', token, signal, body: { groomId } })
+export function requestTrainingCancellation({ id, token, signal, body }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/cancel-requests`, { method: 'POST', token, signal, body })
+}
+
+export function approveTrainingCancellation({ id, token, signal, body }) {
+  return apiRequest(`${cancelRequestsPath}/${encodeURIComponent(id)}/approve`, { method: 'POST', token, signal, body })
+}
+
+export function rejectTrainingCancellation({ id, token, signal, body }) {
+  return apiRequest(`${cancelRequestsPath}/${encodeURIComponent(id)}/reject`, { method: 'POST', token, signal, body })
 }
 
 export function startTrainingSession({ id, token, signal }) {

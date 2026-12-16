@@ -100,7 +100,7 @@ export function SessionList({ token, role, userId, horseIds, date, onDate, onSes
                   <strong>{session.horseName}</strong>
                   <span>{[session.horseCode, exerciseLabels[exercise], session.surfaceName || surfaceLabels[session.surface], `${dateNumber.format(session.distanceM)} m`].filter(Boolean).join(' · ')}</span>
                   <span>{session.intensityName || intensityLabels[session.intensity]}</span>
-                  {role === 'HEAD_TRAINER' && session.groomName && <span>Nhân viên chăm ngựa · {session.groomName}</span>}
+                  {['HEAD_TRAINER', 'CLUB_MANAGER'].includes(role) && session.groomName && <span>Nhân viên chăm ngựa · {session.groomName}</span>}
                 </div>
                 {blocked ? <span className="training-session-status" data-status="CANCELED">Tạm chặn · {blocked}</span> : <SessionStatus session={session} />}
                 <button className="training-button" type="button" onClick={() => onSession(session.id)} aria-label={'Xem buổi tập của ' + session.horseName + ' #' + session.id}>Xem buổi tập</button>

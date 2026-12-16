@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
-import { assignTrainingGroom, cancelTrainingSession, completeTrainingSession, createTrainingSession, startTrainingSession, evaluateTrainingSession, getHorseFitness, listTrainingSessions, listTrainingGrooms, recordTrainingVitals, updateTrainingSession } from '../../../api/trainingService.js'
+import { cancelTrainingSession, completeTrainingSession, createTrainingSession, startTrainingSession, evaluateTrainingSession, getHorseFitness, recordTrainingVitals, requestTrainingCancellation, updateTrainingSession } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { getUploadLimits } from '../../../api/horseService.js'
+import { getHorse, getUploadLimits } from '../../../api/horseService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { firstTrainingDate, sessionShift, shiftLabels, checkSchedule, buildTrainingSessionRequest, exerciseLabels, readSessionVolume, sameTrainingId, trainingRestriction, videoError } from './trainingRules.js'
+import { firstTrainingDate, sessionShift, shiftLabels, hasTrainingShiftStarted, buildTrainingSessionRequest, exerciseLabels, readSessionVolume, trainingRestriction, videoError } from './trainingRules.js'
 import { surfaceLabels, intensityLabels, actionLabels, formatDate } from './sessionFormat.js'
 import { QueryFeedback } from './SessionFeedback.jsx'
 import EvaluationFields from './EvaluationFields.jsx'
@@ -13,16 +13,15 @@ function optionalNumber(form, name) {
   return value ? Number(value) : null
 }
 
-function SessionFields({ session, plan }) {
+function SessionFields({ session, plan, basicPackage }) {
   const today = getOwnerToday()
   const minDate = firstTrainingDate(plan, today)
-  const [dateError, setDateError] = useState('')
+  const [date, setDate] = useState(session?.sessionDate || minDate)
+  const [shift, setShift] = useState(sessionShift(session))
   function selectDate(event) {
-    const input = event.currentTarget
-    if (input.value && input.valueAsDate?.getUTCDay() === 0) {
-      input.value = ''
-      setDateError('CLB nghỉ Chủ nhật. Vui lòng chọn ngày khác.')
-    } else setDateError('')
+    const sessionDate = event.currentTarget.value
+    setDate(sessionDate)
+    if (hasTrainingShiftStarted({ sessionDate, shift })) setShift('')
   }
   const { exercise, load } = readSessionVolume(session?.volume)
 
@@ -30,8 +29,8 @@ function SessionFields({ session, plan }) {
     <div className="training-session-fields">
       <label className="training-field">
         <span>Ngày tập</span>
-        <input name="sessionDate" type="date" min={minDate} max={plan?.endDate} defaultValue={session?.sessionDate || minDate} onChange={selectDate} required />
-        {dateError ? <small className="training-error" role="alert">{dateError}</small> : <small>Đặt từ ngày mai, thứ Hai đến thứ Bảy.</small>}
+        <input name="sessionDate" type="date" min={plan?.startDate > today ? plan.startDate : today} max={plan?.endDate} value={date} onChange={selectDate} required />
+        <small>Có thể đặt hôm nay và Chủ nhật nếu ca chưa bắt đầu (giờ Việt Nam).</small>
       </label>
       <label className="training-field">
         <span>Loại bài tập</span>
@@ -42,9 +41,11 @@ function SessionFields({ session, plan }) {
       </label>
       <label className="training-field">
         <span>Ca tập</span>
-        <select name="shift" defaultValue={sessionShift(session)} required>
+        <select name="shift" value={shift} onChange={(event) => setShift(event.currentTarget.value)} required>
           <option value="" disabled>Chọn ca tập</option>
-          {Object.entries(shiftLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {Object.entries(shiftLabels).map(([key, label]) => (
+            <option key={key} value={key} disabled={hasTrainingShiftStarted({ sessionDate: date, shift: key })}>{label}</option>
+          ))}
         </select>
       </label>
       <label className="training-field">
@@ -62,13 +63,17 @@ function SessionFields({ session, plan }) {
         <span>Cường độ</span>
         <select name="intensity" defaultValue={session?.intensity || ''} required>
           <option value="" disabled>Chọn cường độ</option>
-          {Object.entries(intensityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {Object.entries(intensityLabels).map(([value, label]) => (
+            <option key={value} value={value} disabled={basicPackage && value === 'HEAVY'}>{label}</option>
+          ))}
         </select>
+        {basicPackage && <small>Gói cơ bản cho phép tập Nhẹ hoặc Vừa.</small>}
       </label>
       <label className="training-field">
         <span>Khối lượng bài tập</span>
         <input name="volume" maxLength={100} defaultValue={load} placeholder="3 lượt × 200 m hoặc 20 phút chạy" />
       </label>
+      <p>Hệ thống tự phân công nhân viên đang chăm ngựa vào ngày tập.</p>
     </div>
   )
 }
@@ -94,25 +99,17 @@ async function checkHorse(token, horseId, intensity, action) {
 async function sessionOperation(action, token, session, plan, form) {
   if (action === 'create' || action === 'edit') {
     const body = buildTrainingSessionRequest(form, session)
-    const horseId = session?.horseId ?? plan.horseId
-    await checkHorse(token, horseId, body.intensity)
-    checkSchedule(await listTrainingSessions({ token, date: body.sessionDate }), { ...body, id: session?.id, horseId })
     if (action === 'edit') return updateTrainingSession({ token, id: session.id, body })
     return createTrainingSession({ token, planId: plan.id, body })
   }
   const options = { token, id: session.id }
   switch (action) {
-    case 'assignGroom': {
-      if (session.sessionDate < getOwnerToday()) throw new Error('Buổi tập đã qua ngày, không thể đổi nhân viên chăm ngựa.')
-      const groomId = Number(form.get('groomId'))
-      if (!Number.isSafeInteger(groomId) || groomId < 1) throw new Error('Vui lòng chọn nhân viên chăm ngựa.')
-      checkSchedule(await listTrainingSessions({ token, date: session.sessionDate }), { ...session, groomId })
-      return assignTrainingGroom({ ...options, groomId })
-    }
-    case 'cancel': {
+    case 'cancel':
+    case 'requestCancel': {
       const reason = form.get('reason').trim()
       if (!reason) throw new Error('Vui lòng nhập lý do hủy buổi tập.')
-      return cancelTrainingSession({ ...options, body: { reason } })
+      const request = action === 'cancel' ? cancelTrainingSession : requestTrainingCancellation
+      return request({ ...options, body: { reason } })
     }
     case 'start':
       await checkHorse(token, session.horseId, session.intensity)
@@ -157,37 +154,11 @@ async function sessionOperation(action, token, session, plan, form) {
   }
 }
 
-function GroomField({ session, options, required }) {
-  const current = options.find(groom => sameTrainingId(groom.id, session?.groomId))
-  const unavailable = session?.groomId != null && !current
-  const names = new Set()
-  const duplicates = new Set()
-  for (const { fullName } of options) {
-    if (names.has(fullName)) duplicates.add(fullName)
-    names.add(fullName)
-  }
-  return (
-    <label className="training-field">
-      <span>Nhân viên chăm ngựa</span>
-      <select name="groomId" required={required || unavailable} defaultValue={current?.id ?? ''}>
-        {(required || unavailable) && <option value="" disabled>Chọn nhân viên chăm ngựa</option>}
-        {!required && <option value={unavailable ? 'none' : ''}>Chưa phân công</option>}
-        {options.map(({ id, fullName }) => (
-          <option key={id} value={id}>{fullName}{duplicates.has(fullName) && ` · #${id}`}</option>
-        ))}
-      </select>
-      {unavailable && <small>Nhân viên cũ không còn trong danh sách. Vui lòng chọn lại.</small>}
-      <small>Chọn Groom đang phụ trách ngựa hoặc người trực thay. Phân công này chỉ áp dụng cho buổi tập.</small>
-    </label>
-  )
-}
-
 const bookingErrors = {
-  GROOM_ALREADY_BOOKED: 'Nhân viên chăm ngựa đã có lịch trong ca này. Vui lòng chọn người khác.',
+  NO_GROOM_ASSIGNED: 'Ngựa chưa có nhân viên chăm vào ngày tập. Hãy liên hệ Quản lý để phân công.',
   SHIFT_HELD: 'Ca đã có HLV khác giữ. Hãy chọn ca hoặc ngày khác.',
   SHIFT_FULL: 'Ca đã đủ ngựa. Hãy chọn ca hoặc ngày khác.',
   SHIFT_ALREADY_BOOKED_FOR_HORSE: 'Ngựa đã có lịch trong ca này. Hãy chọn ca khác.',
-  TRAINING_DAY_LOCKED: 'Buổi tập đã khóa từ ngày tập. Không thể sửa, dời hoặc hủy lịch.',
 }
 
 const videoErrors = {
@@ -197,21 +168,24 @@ const videoErrors = {
   503: 'Hệ thống chưa sẵn sàng lưu video. Vui lòng liên hệ quản trị viên.',
 }
 
-export default function SessionActionForm({ action, role, session, plan, token, onClose, onSaved, onVitalsConflict }) {
+export default function SessionActionForm({ action, session, plan, token, onClose, onSaved, onVitalsConflict, onCancelRequestConflict }) {
   const [error, setError] = useState('')
   const [files, setFiles] = useState([])
   const limits = useApiQuery(getUploadLimits, token, { enabled: action === 'evaluate' })
+  const booking = action === 'create' || action === 'edit'
+  const horseId = session?.horseId ?? plan?.horseId
+  const horse = useApiQuery(getHorse, token, { id: horseId, enabled: booking && Boolean(horseId) })
+  const basicPackage = horse.data?.servicePackage === 'BASIC'
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
-  const assigning = action === 'assignGroom'
-  const showGrooms = role === 'HEAD_TRAINER' && (assigning || action === 'create' || action === 'edit')
-  const grooms = useApiQuery(listTrainingGrooms, token, { enabled: showGrooms })
-  const missingGrooms = assigning ? !grooms.data?.length : showGrooms && grooms.loading
-
   async function submit(event) {
     event.preventDefault()
-    if (submitting.current || missingGrooms) return
+    if (submitting.current) return
     const form = new FormData(event.currentTarget)
+    if (booking && !form.get('intensity')) {
+      setError(basicPackage ? 'Gói cơ bản cho phép tập Nhẹ hoặc Vừa. Vui lòng chọn lại.' : 'Vui lòng chọn cường độ.')
+      return
+    }
     const message = videoError(files, limits.data)
     if (message) return setError(message)
     for (const file of files) form.append('videos', file)
@@ -224,6 +198,8 @@ export default function SessionActionForm({ action, role, session, plan, token, 
     } catch (requestError) {
       if (action === 'vitals' && requestError.code === 'VITALS_ALREADY_RECORDED') {
         onVitalsConflict()
+      } else if (action === 'requestCancel' && requestError.code === 'CANCEL_REQUEST_EXISTS') {
+        onCancelRequestConflict(requestError.message)
       } else {
         const videoMessage = files.length > 0 && videoErrors[requestError.status]
         setError(videoMessage || bookingErrors[requestError.code] || requestError.message)
@@ -238,17 +214,9 @@ export default function SessionActionForm({ action, role, session, plan, token, 
     <form className="training-session-form" onSubmit={submit}>
       <fieldset disabled={pending}>
         <legend>{action === 'create' ? 'Thông tin buổi tập' : actionLabels[action]}</legend>
-        {(action === 'create' || action === 'edit') && <SessionFields key={plan?.id} session={session} plan={plan} />}
-        {showGrooms && (
-          <>
-            <QueryFeedback query={grooms} loadingText="Đang tải danh sách nhân viên…" />
-            {grooms.data?.length === 0 && <p role="status">Chưa có nhân viên chăm ngựa đang hoạt động.</p>}
-            {grooms.data && !missingGrooms && (
-              <GroomField session={session} options={grooms.data} required={assigning} />
-            )}
-          </>
-        )}
-        {action === 'cancel' && <label className="training-field"><span>Lý do hủy</span><textarea name="reason" rows="3" maxLength="500" required /></label>}
+        {booking && <SessionFields key={plan?.id} session={session} plan={plan} basicPackage={basicPackage} />}
+        {['cancel', 'requestCancel'].includes(action) && <label className="training-field"><span>Lý do hủy</span><textarea name="reason" rows="3" maxLength="500" required /></label>}
+        {action === 'requestCancel' && <p>HLV phụ trách sẽ xem xét yêu cầu. Bác sĩ phụ trách và Quản lý cũng được thông báo.</p>}
         {action === 'start' && <p>Bắt đầu buổi tập của {session.horseName}.</p>}
         {action === 'complete' && <p>Xác nhận {session.horseName} đã hoàn thành buổi tập ngày {formatDate(session.sessionDate)}.</p>}
         {action === 'evaluate' && <QueryFeedback query={limits} loadingText="Đang tải giới hạn video…"
@@ -262,9 +230,9 @@ export default function SessionActionForm({ action, role, session, plan, token, 
         {error && <p role="alert" className="training-error">{error}</p>}
         <div className="training-session-actions">
           <button type="button" className="training-button" onClick={onClose}>{action === 'create' ? 'Quay lại giáo án' : 'Quay lại chi tiết'}</button>
-          <button className="training-button training-button-primary" type="submit" disabled={missingGrooms}>
+          <button className="training-button training-button-primary" type="submit">
             {pending ? 'Đang lưu…' : {
-              create: 'Lên lịch buổi tập', edit: 'Lưu lịch tập', assignGroom: 'Lưu phân công',
+              create: 'Lên lịch buổi tập', edit: 'Lưu lịch tập', requestCancel: 'Gửi yêu cầu hủy',
               start: 'Xác nhận bắt đầu', complete: 'Xác nhận hoàn thành', cancel: 'Xác nhận hủy', evaluate: 'Lưu đánh giá', vitals: 'Lưu sinh hiệu',
             }[action]}
           </button>
