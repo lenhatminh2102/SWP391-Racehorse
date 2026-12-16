@@ -107,10 +107,10 @@ function Editor({ title, submit, close, children, confirm, danger }) {
   </dialog>
 }
 
-export function Action({ label, title, onSaved, primary, ...props }) {
+export function Action({ label, title, onSaved, primary, disabled, ...props }) {
   const [open, setOpen] = useState(false)
   return <>
-    <button type="button" className={primary ? 'op-primary' : ''} onClick={() => setOpen(true)}>{label}</button>
+    <button type="button" className={primary ? 'op-primary' : ''} disabled={disabled} onClick={() => setOpen(true)}>{label}</button>
     {open && <Editor title={title || label} close={(saved, result) => {
       setOpen(false)
       if (saved) onSaved(result)
