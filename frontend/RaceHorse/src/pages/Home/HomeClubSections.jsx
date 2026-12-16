@@ -1,6 +1,8 @@
 import { horseBreeds, horseSexes } from '../../../api/horseService.js'
-import { servicePackages } from '../../../api/packageFields.js'
+import { catalogPackages, servicePackages } from '../../../api/packageFields.js'
+import { readOperations } from '../../../api/operationsService.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
+import { useApiQuery } from '../../hooks/useApiQuery.js'
 import HorsePortrait from '../horse-owner/HorsePortrait.jsx'
 import './HomeClubSections.css'
 
@@ -43,7 +45,11 @@ const featuredHorses = [
 
 const formatPrice = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
 
-export default function HomeClubSections({ workspacePath }) {
+export default function HomeClubSections({ workspacePath, token }) {
+  const catalog = useApiQuery(readOperations, token, { id: 'packages', enabled: Boolean(token) })
+  const prices = catalogPackages(catalog.data)
+  const hasLivePrices = Object.values(prices).every((plan) => Number(plan.monthlyFee) > 0 && Number.isFinite(plan.price))
+  const displayedPackages = hasLivePrices ? prices : servicePackages
   return <>
     <section id="dich-vu-cham-soc" className="home-club-section home-club-care" aria-labelledby="home-care-title">
       <div className="wrap home-shell">
@@ -65,16 +71,19 @@ export default function HomeClubSections({ workspacePath }) {
       <div className="wrap home-shell home-pricing-inner">
         <div className="home-club-heading">
           <h2 id="home-pricing-title">Bảng giá</h2>
-          <p>Mức phí demo. Chi phí tính theo số ngày ngựa ở trung tâm và thanh toán theo tháng.</p>
+          <p>{hasLivePrices ? 'Chi phí tính theo số ngày ngựa ở trung tâm và thanh toán theo tháng.'
+            : 'Mức phí tham khảo. Xem giá hiện hành trong mục Phí gói dịch vụ sau khi đăng nhập.'}</p>
           <a className="home-action" href={workspacePath || '/register'}>
             {workspacePath ? 'Mở khu vực của tôi' : 'Đăng ký chủ ngựa'}
           </a>
         </div>
         <ul className="home-price-list">
-          {Object.values(servicePackages).map(({ label, price, summary }) => <li key={label}>
-            <h3>{label}</h3>
-            <p className="home-price-amount"><strong>{formatPrice.format(price)}</strong> <span>/ ngựa / tháng</span></p>
-            <p>{summary}</p>
+          {Object.entries(displayedPackages).map(([code, plan]) => <li key={code}>
+            <h3>{plan.label}</h3>
+            <p className="home-price-amount"><strong>{formatPrice.format(plan.price)}</strong> <span>/ ngựa / tháng</span></p>
+            <p>{hasLivePrices && code === 'BASIC'
+              ? `Ô chuồng, chăm sóc hằng ngày, huấn luyện Nhẹ hoặc Vừa tối đa ${plan.maxSessionsPerWeek} buổi mỗi tuần và đăng ký tối đa ${plan.maxRacesPerMonth} giải đua mỗi tháng.`
+              : plan.summary}</p>
           </li>)}
         </ul>
       </div>

@@ -121,7 +121,7 @@ function ProductPreview({ viewId, setViewId }) {
   )
 }
 
-export default function Home({ user = null }) {
+export default function Home({ user = null, token }) {
   const [viewId, setViewId] = useState(previewViews[0].id)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const workspacePath = getWorkspacePath(user?.role)
@@ -213,7 +213,7 @@ export default function Home({ user = null }) {
           </div>
         </section>
 
-        <HomeClubSections workspacePath={workspacePath} />
+        <HomeClubSections workspacePath={workspacePath} token={token} />
 
         <section id="tinh-nang" className="home-product" aria-labelledby="home-product-title">
           <div id="nghiep-vu" className="wrap home-shell home-product-inner">

@@ -206,7 +206,7 @@ export default function App() {
   }
 
   if (path === '/') {
-    return <Home user={user} />
+    return <Home user={user} token={token} />
   }
 
   return <DashboardNavigation.Provider value={{ navigate, screenKey: route.key }}>
@@ -332,5 +332,5 @@ function DashboardRoutes({ path, session, onUserChange }) {
     </OwnerLayout>
   }
 
-  return user ? <Home user={user} /> : <Redirect to="/login" />
+  return user ? <Home user={user} token={token} /> : <Redirect to="/login" />
 }
