@@ -10,6 +10,7 @@ const sections = [
       { id: 'dashboard', href: '/manager/dashboard', label: 'Tổng quan', icon: 'grid' },
       { id: 'horses', href: '/manager/horses', label: 'Đàn ngựa', icon: 'horse' },
       { id: 'stalls', href: '/manager/stalls', label: 'Chuồng trại', icon: 'box' },
+      { id: 'grooms', href: '/manager/grooms', label: 'Phân công Groom', icon: 'users' },
       { id: 'training', href: '/manager/training', label: 'Huấn luyện', icon: 'activity' },
       { id: 'daily', href: '/manager/daily', label: 'Chăm sóc và dinh dưỡng', icon: 'list' },
       { id: 'races', href: '/manager/races', label: 'Giải đua', icon: 'horse' },

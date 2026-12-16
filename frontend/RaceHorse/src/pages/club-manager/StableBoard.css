@@ -133,6 +133,8 @@
 .stable-stall span { display: flex; align-items: center; gap: .38rem; color: var(--stall-mark, var(--manager-muted)); font-size: .77rem; }
 .stable-stall span::before { content: ''; width: .45rem; flex: none; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
 .stable-stall small { font-size: .79rem; font-weight: 650; }
+.stable-stall .stable-groom { display: flex; gap: .3rem; margin-top: .2rem; color: var(--manager-muted); font-size: .73rem; font-weight: 500; }
+.stable-groom svg { width: .9rem; height: .9rem; margin-top: .08rem; flex: none; }
 .stable-board [data-status="AVAILABLE"] { --stall-mark: var(--manager-green); --stall-tint: #edf6f0; }
 .stable-board [data-status="RESERVED"] { --stall-mark: var(--manager-amber); --stall-tint: #fcf4e2; }
 .stable-board [data-status="OCCUPIED"] { --stall-mark: #784425; --stall-tint: #faf0e6; }

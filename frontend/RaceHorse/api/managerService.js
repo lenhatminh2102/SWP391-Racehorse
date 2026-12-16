@@ -74,6 +74,25 @@ export function updateStallStatus({ token, id, status }) {
   return apiRequest(`/api/stalls/${encodeURIComponent(id)}/status`, { token, method: 'PATCH', body: { status } })
 }
 
+export async function assignStallGroom({ token, stall, groomId }) {
+  if (!Number.isSafeInteger(groomId) || groomId <= 0 || groomId === stall.groomId) {
+    throw new Error('Vui lòng chọn Groom mới cho ô chuồng.')
+  }
+  // PUT also writes the code and area. Check for changes since the manager opened the board.
+  const query = new URLSearchParams({ areaId: stall.area.id })
+  const areaStalls = await apiRequest(`/api/stalls?${query}`, { token })
+  const current = areaStalls.find((item) => item.id === stall.id)
+  if (!current || current.code !== stall.code || current.area.id !== stall.area.id
+    || current.groomId !== stall.groomId || current.horse?.id !== stall.horse?.id) {
+    const error = new Error(`Ô ${stall.code} đã thay đổi. Vui lòng kiểm tra lại trước khi phân công.`)
+    error.status = 409
+    throw error
+  }
+  return apiRequest(`/api/stalls/${encodeURIComponent(stall.id)}`, {
+    token, method: 'PUT', body: { code: current.code, areaId: current.area.id, groomId },
+  })
+}
+
 export async function listCheckedAdmissions({ token, signal }) {
   const query = new URLSearchParams({ status: 'SCHEDULED', size: 100 })
   query.append('status', 'WAITING_STALL')

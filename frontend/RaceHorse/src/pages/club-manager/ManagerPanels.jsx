@@ -9,6 +9,7 @@ const titleByPage = {
   audit: ['Nhật ký hoạt động', 'Các thay đổi trong hệ thống theo thời gian.'],
   access: ['Vai trò và quyền hạn', 'Chọn vai trò khi tạo tài khoản trong mục Nhân sự.'],
   stalls: ['Chuồng trại', 'Nhận ngựa đã khám, chuyển ô và theo dõi từng khu chuồng.'],
+  grooms: ['Phân công Groom', 'Theo dõi số ngựa từng Groom chăm sóc và chọn người phụ trách cho từng ô chuồng.'],
   'vet-shifts': ['Lịch trực thú y', 'Xếp ca sáng, ca chiều và quản lý ngày nghỉ trong tuần.'],
 }
 

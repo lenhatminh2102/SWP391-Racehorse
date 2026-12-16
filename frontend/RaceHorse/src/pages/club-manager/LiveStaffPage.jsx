@@ -4,11 +4,11 @@ import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { Initials, ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } from './ManagerPanels.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 
-function StaffEditor({ token, roles, account, onSaved, onClose }) {
+function StaffEditor({ token, roles, account, defaultRole, onSaved, onClose }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [action, setAction] = useState('')
-  const [role, setRole] = useState(account?.role || '')
+  const [role, setRole] = useState(account?.role || defaultRole)
   const isEditing = Boolean(account)
   const handover = useApiQuery(getStaffHandover, token, { id: account?.id, enabled: action === 'deactivate' })
 
@@ -65,6 +65,7 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
   if (action) {
     const labels = { deactivate: 'Vô hiệu hoá tài khoản', reactivate: 'Kích hoạt lại tài khoản', 'reset-password': 'Đặt lại mật khẩu' }
     const blocked = action === 'deactivate' && (!handover.data || handover.data.blockers?.length)
+    const stalls = handover.data?.stalls ?? []
     return <Panel title={labels[action]} className="mgr-confirm">
       <form className="mgr-live-content mgr-fields" onSubmit={confirmAction}>
         <div className="mgr-person-cell"><Initials name={account.fullName} /><div><b>{account.fullName}</b><br />{account.email}</div></div>
@@ -72,7 +73,10 @@ function StaffEditor({ token, roles, account, onSaved, onClose }) {
         {action === 'deactivate' && <>
           <QueryFeedback query={handover} loadingLabel="Đang kiểm tra công việc bàn giao…" />
           {handover.data?.blockers?.map((blocker) => <p key={blocker} role="alert">{blocker}</p>)}
-          {handover.data && <p>{handover.data.activeTrainingPlans} giáo án đang chạy · {handover.data.pendingCareTasks} việc chăm sóc chưa hoàn tất.</p>}
+          {handover.data && (account.role === 'GROOM' ? <>
+            <p>{stalls.length} ô chuồng · {handover.data.pendingCareTasks} việc chăm sóc chưa hoàn tất.</p>
+            {stalls.length > 0 && <p>Ô cần bàn giao · <strong>{stalls.join(', ')}</strong></p>}
+          </> : <p>{handover.data.activeTrainingPlans} giáo án đang chạy · {handover.data.pendingCareTasks} việc chăm sóc chưa hoàn tất.</p>)}
           {handover.data?.handoverRequired && <label>Người nhận bàn giao<select name="handoverToUserId" required defaultValue="">
             <option value="" disabled>Chọn người nhận</option>
             {handover.data.candidates.map((person) => <option key={person.id} value={person.id}>{person.fullName} · {person.email}</option>)}
@@ -127,7 +131,7 @@ export default function LiveStaffPage({ token, roles }) {
   const [editor, setEditor] = useState(null)
   const [message, setMessage] = useState('')
   const [temporaryPassword, setTemporaryPassword] = useState('')
-  const [role, setRole] = useState('')
+  const [role, setRole] = useState(() => new URLSearchParams(window.location.search).get('role') === 'GROOM' ? 'GROOM' : '')
   const [status, setStatus] = useState('')
   const requestStaff = useCallback((options) => listStaff({
     ...options,
@@ -166,7 +170,8 @@ export default function LiveStaffPage({ token, roles }) {
       )}
       {editor ? (
         editor === 'create' || staffDetail.data
-          ? <StaffEditor token={token} roles={roles} account={staffDetail.data} onSaved={handleSaved} onClose={() => setEditor(null)} />
+          ? <StaffEditor token={token} roles={roles} account={staffDetail.data} defaultRole={role === 'GROOM' ? role : ''}
+            onSaved={handleSaved} onClose={() => setEditor(null)} />
           : <Panel title="Chi tiết tài khoản">
             <QueryFeedback query={staffDetail} loadingLabel="Đang tải chi tiết tài khoản…" />
             <button className="mgr-secondary-button" type="button" onClick={() => setEditor(null)}>Quay lại</button>

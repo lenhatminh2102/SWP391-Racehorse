@@ -1,0 +1,31 @@
+.admission-reschedule-summary {
+  display: grid;
+  width: 100%;
+  gap: .55rem;
+  padding: 1rem;
+  border: 1px solid var(--hm-line);
+  border-radius: .85rem;
+  background: var(--hm-tint);
+  font-size: .87rem;
+  overflow-wrap: anywhere;
+}
+.admission-reschedule-summary > div:first-child {
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.admission-reschedule-summary span[data-status] {
+  padding: .3rem .65rem;
+  border-radius: 1rem;
+  font-size: .76rem;
+  font-weight: 650;
+  background: #f1ebe5;
+  color: #68503e;
+}
+.admission-reschedule-summary span[data-status="PENDING"] { background: #ffefcf; color: #795019; }
+.admission-reschedule-summary span[data-status="APPROVED"] { background: #e1f1e7; color: var(--hm-green); }
+.admission-reschedule-summary span[data-status="DECLINED"] { background: #fbe8e3; color: #8c382d; }
+.admission-reschedule-summary p { margin: 0; white-space: pre-wrap; }
+.admission-reschedule-summary small { color: var(--hm-muted); font-size: .77rem; }

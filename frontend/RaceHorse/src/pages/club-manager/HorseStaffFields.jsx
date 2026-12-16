@@ -5,9 +5,12 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { Panel, QueryFeedback } from './ManagerPanels.jsx'
 
 export function ResponsibleStaffFields({ query, change = false }) {
+  const fields = [['trainerId', 'HLV phụ trách', query.data?.trainers]]
+  if (change) fields.push(['vetId', 'Bác sĩ phụ trách', query.data?.vets])
+
   return <>
     <QueryFeedback query={query} loadingLabel="Đang tải người phụ trách…" />
-    {[['trainerId', 'HLV phụ trách', query.data?.trainers], ['vetId', 'Bác sĩ phụ trách', query.data?.vets]].map(([name, label, people]) => (
+    {fields.map(([name, label, people]) => (
       <label key={name}>{label}<select name={name} defaultValue="">
         <option value="">{change ? 'Giữ người hiện tại' : 'Để hệ thống tự chọn'}</option>
         {people?.map((person) => <option key={person.id} value={person.id} disabled={person.full && !change}>{person.fullName} ({person.load}/{person.limit}){person.full ? ' · Đã đầy' : ''}</option>)}

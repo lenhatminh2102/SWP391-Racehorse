@@ -289,6 +289,19 @@
 .owner-detail-actions, .owner-detail-cancel, .owner-detail-card .owner-detail-feedback { margin-top: 1rem; }
 .owner-detail-card .owner-detail-feedback { color: var(--hm-green); }
 .owner-detail-card .owner-detail-feedback-error { color: #8c382d; }
+.owner-reschedule, .owner-reschedule form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .8rem;
+  overflow-wrap: anywhere;
+}
+.owner-reschedule {
+  border-top: 1px solid var(--owner-rule);
+  padding-top: 1rem;
+}
+.owner-reschedule form > strong { font-size: 1.05rem; color: var(--owner-brown); }
+.owner-reschedule small { color: var(--owner-muted); }
+.owner-reschedule > button, .owner-reschedule .admission-reschedule-summary button { justify-self: start; }
 .owner-horse-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; margin: 0; }
 .owner-horse-detail-grid > div { padding-block: .9rem; border-top: 1px solid var(--owner-rule); }
 .owner-horse-detail-grid .owner-detail-field-wide { grid-column: 1 / -1; }
