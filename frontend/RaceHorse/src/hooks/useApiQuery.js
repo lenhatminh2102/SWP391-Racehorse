@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from 'react'
+import { useLoadingIndicator } from './useLoadingIndicator.js'
 
 export function useApiQuery(request, token, { enabled = true, id, search, page, size, weightsOnly, keepPreviousData = false } = {}) {
   const [result, setResult] = useState(null)
@@ -17,8 +18,10 @@ export function useApiQuery(request, token, { enabled = true, id, search, page, 
 
   const current = enabled && result?.request === request && result.key === key ? result : null
   const loading = enabled && current?.revision !== revision
+  const data = !loading || keepPreviousData ? current?.data : undefined
+  useLoadingIndicator(loading && data === undefined)
   return {
-    data: !loading || keepPreviousData ? current?.data : undefined,
+    data,
     error: loading ? undefined : current?.error,
     loading,
     reload,

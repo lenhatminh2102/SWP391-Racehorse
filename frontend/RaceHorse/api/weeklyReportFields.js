@@ -6,12 +6,12 @@ export function isoDate(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-/** Thứ Hai của tuần chứa `value` (yyyy-MM-dd), lệch `weeks` tuần. */
-export function shiftWeek(value, weeks) {
+/** Tuần chứa `value` (yyyy-MM-dd), lệch `weeks` tuần. Thứ Hai là ngày 0, Chủ nhật là ngày 6. */
+export function shiftWeek(value, weeks, dayOffset = 0) {
   const [y, m, d] = value.split('-').map(Number)
   const date = new Date(y, m - 1, d)
   const back = (date.getDay() + 6) % 7
-  date.setDate(date.getDate() - back + weeks * 7)
+  date.setDate(date.getDate() - back + weeks * 7 + dayOffset)
   return isoDate(date)
 }
 

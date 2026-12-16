@@ -74,7 +74,7 @@ function RoutineSchedule({ token, query, focus, onSelect }) {
   )
 }
 
-function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRefresh }) {
+function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRefresh, onTreatment }) {
   const [status, setStatus] = useState(needsFollowUp && horse.healthStatus === 'ELIGIBLE' ? '' : horse.healthStatus ?? '')
   const [selected, setSelected] = useState([])
   const locations = useApiQuery(listInjuryLocations, token, { enabled: status === 'INJURED' })
@@ -118,6 +118,11 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
       <div className="tw:flex tw:items-center tw:gap-3"><HorsePhoto horse={horse} />
         <strong>{horse.name} · {horse.code}{slot && ` · ${shortDate(slot.scheduledFor)} · Ô ${slot.stallCode}`}</strong>
       </div>
+      {needsFollowUp && <div className="vet-message vet-warning">
+        <p>Ngựa đang điều trị nên phiếu này không chọn được "Đủ điều kiện". Để xác nhận hồi phục và gỡ khóa,
+          dùng <strong>Ghi khám điều trị</strong> và chọn kết quả <strong>Hồi phục</strong>.</p>
+        {onTreatment && <button type="button" className="vet-button vet-primary" onClick={onTreatment}>Mở Ghi khám điều trị</button>}
+      </div>}
       <fieldset className="vet-medical-form" disabled={pending || uncertain}>
         <label className="vet-field">Tình trạng sức khỏe
           <select name="healthStatus" required value={status} onChange={event => setStatus(event.target.value)}>
@@ -188,7 +193,8 @@ function HorseMedicalDetail({ user, token, selection, queue, onEdit, onClose, on
       {incidentId && <a className="vet-button" href={medicalPaths.health + '?horseId=' + selection.id}>Xem toàn bộ bệnh án</a>}
       <LockHistory key={'lock-' + revision} token={token} horseId={selection.id} />
       {horse && queue.data && selection.action === 'routine' && <RoutineForm horse={horse} slot={selection.slot} token={token}
-        needsFollowUp={followUp} onClose={onClose} onSaved={saved} onRefresh={refresh} />}
+        needsFollowUp={followUp} onClose={onClose} onSaved={saved} onRefresh={refresh}
+        onTreatment={horse.lifeStatus === 'ACTIVE' && treatmentHorse ? () => onEdit('treatment') : null} />}
       {horse && selection.action === 'treatment' && <ClinicalExamForm token={token} horse={horse} onClose={onClose} onRefresh={refresh}
         onSaved={(record) => saved(record.recovered ? 'Đã ghi nhận hồi phục. Có thể kiểm tra điều kiện gỡ khóa.' : 'Đã lưu kết quả tái khám.')} />}
 

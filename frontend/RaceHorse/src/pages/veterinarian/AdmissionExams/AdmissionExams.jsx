@@ -9,6 +9,7 @@ import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import { HorseDocumentLink } from '../../horse-owner/MyHorses/HorseRecords.jsx'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { medicalPaths } from '../../../routes/workspaceRoutes.js'
+import { useDashboardNavigation } from '../../../routes/dashboardNavigation.js'
 import { formatExamDay, getExamStatus } from './examStatus.js'
 import './AdmissionExams.css'
 import '../MedicalRecords/MedicalWorkspace.css'
@@ -327,6 +328,7 @@ function loadExamQueue({ id: stage, page = 0, token, signal }) {
 }
 
 export default function AdmissionExams({ session, admissionId }) {
+  const { navigate } = useDashboardNavigation()
   const { token } = session
   const [page, setPage] = useState(0)
   const [stage, setStage] = useState('')
@@ -406,7 +408,7 @@ export default function AdmissionExams({ session, admissionId }) {
       />}
     </section>
     {selection && <AdmissionExamDialog entry={selection} token={token} onSaved={refreshQueue} onClose={() => {
-      if (admissionId != null) window.location.replace(medicalPaths.admissions)
+      if (admissionId != null) navigate(medicalPaths.admissions, { replace: true })
       else setSelection(null)
     }} />}
   </div>

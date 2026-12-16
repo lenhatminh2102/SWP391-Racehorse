@@ -8,10 +8,11 @@ import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { readMedicalId } from '../../../routes/workspaceRoutes.js'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import { MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
-import { daysLabel, doseLabel, fixedInterval, schedulePayload } from './careRules.js'
+import { careAreas, daysLabel, doseLabel, fixedInterval, schedulePayload } from './careRules.js'
 import CareTemplate from './CareTemplate.jsx'
 import './CareSchedule.css'
 
+const extendedCare = import.meta.env.VITE_PREVENTIVE_CARE_EXTENSIONS === 'true'
 const types = { VACCINATION: 'Tiêm phòng', DEWORMING: 'Tẩy giun', FARRIER: 'Kiểm tra móng' }
 const statuses = { SCHEDULED: 'Đã lên lịch', COMPLETED: 'Đã thực hiện', CANCELED: 'Đã hủy' }
 const careIcons = { VACCINATION: 'vaccine', DEWORMING: 'deworm', FARRIER: 'farrier' }
@@ -109,13 +110,12 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
   )
 }
 
-function CareBoard({ query, areaId, horseId, onArea, onHorse, onTemplate }) {
-  const areas = query.data?.areas ?? []
+function CareBoard({ areas, query, areaId, horseId, onArea, onHorse, onTemplate }) {
   const area = areas.find((item) => String(item.areaId) === areaId) ?? areas[0]
   return <section className="vet-panel">
     <header className="vet-panel-header">
       <h2>Chăm sóc theo khu chuồng</h2>
-      <button className="vet-button" type="button" disabled={!onTemplate} onClick={onTemplate}><VetIcon name="vaccine" />Cấu hình mẫu chung</button>
+      {extendedCare && <button className="vet-button" type="button" disabled={!onTemplate} onClick={onTemplate}><VetIcon name="vaccine" />Cấu hình mẫu chung</button>}
       <button className="vet-button" type="button" disabled={query.loading} onClick={query.reload}>Làm mới</button>
     </header>
     <div className="vet-live-care-body">
@@ -162,9 +162,11 @@ export default function CareSchedule({ token }) {
   const [operation, setOperation] = useState(null)
   const [message, setMessage] = useState('')
   const [highlight, setHighlight] = useState(noticeId)
-  const template = useApiQuery(getCareTemplate, token)
-  const board = useApiQuery(getCareMonitoring, token, { keepPreviousData: true })
-  const query = useApiQuery(loadSchedules, token, { id: horseFilter, search: status, keepPreviousData: true })
+  const template = useApiQuery(getCareTemplate, token, { enabled: extendedCare })
+  const board = useApiQuery(getCareMonitoring, token, { enabled: extendedCare, keepPreviousData: true })
+  const query = useApiQuery(loadSchedules, token, extendedCare
+    ? { id: horseFilter, search: status, keepPreviousData: true }
+    : { keepPreviousData: true })
   const roster = useApiQuery(listAllClubTrainingHorses, token)
   const byHorse = new Map(roster.data?.map((horse) => [horse.id, horse]))
   for (const area of board.data?.areas ?? []) {
@@ -177,6 +179,12 @@ export default function CareSchedule({ token }) {
   const records = all.filter((item) => (!horseFilter || String(item.horseId) === horseFilter) && (!type || item.type === type) && (!status || item.status === status) && (!date || item.dueDate === date))
   const filtering = Boolean(date || horseFilter || type || status)
   const today = getOwnerToday()
+  const areas = extendedCare ? board.data?.areas ?? [] : careAreas(horses, all, today)
+  const boardQuery = extendedCare ? board : {
+    loading: roster.loading || query.loading,
+    error: roster.error || query.error,
+    reload() { roster.reload(); query.reload() },
+  }
 
   const detail = useRef(null)
   const { reload: reloadBoard } = board
@@ -242,7 +250,7 @@ export default function CareSchedule({ token }) {
       {roster.data && !horses.length && <p className="vet-message vet-warning">Chưa có ngựa trong câu lạc bộ để lên lịch chăm sóc.</p>}
       <QueryNotice query={template} />
       {template.data?.configured === false && <p className="vet-message vet-warning">Chưa cấu hình mẫu chung. Hãy lưu mẫu trước khi nhận ngựa để tự động lên lịch tiêm và tẩy giun.</p>}
-      <CareBoard onTemplate={template.data ? () => start('template') : undefined} query={board} areaId={areaId} horseId={horseFilter}
+      <CareBoard onTemplate={template.data ? () => start('template') : undefined} areas={areas} query={boardQuery} areaId={areaId} horseId={horseFilter}
         onArea={(id) => { setAreaId(id); selectHorse('') }}
         onHorse={(id) => { selectHorse(id); detail.current?.scrollIntoView({ block: 'start' }) }} />
       <section className="vet-panel" aria-labelledby="live-care-title" ref={detail}>

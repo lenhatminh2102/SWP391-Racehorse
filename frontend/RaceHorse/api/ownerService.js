@@ -66,6 +66,7 @@ export function mapOwnerHorse(horse) {
     stallId: horse.stallId ?? null,
     stallCode: horse.stallCode ?? null,
     stableAreaName: horse.stableAreaName ?? null,
+    servicePackage: horse.servicePackage,
     trainingLocked: horse.trainingLocked ?? null,
     lifeStatus: horse.lifeStatus,
     change: horse.createdAt ? new Intl.DateTimeFormat('vi-VN').format(new Date(horse.createdAt)) : 'Đã đồng bộ từ BE',

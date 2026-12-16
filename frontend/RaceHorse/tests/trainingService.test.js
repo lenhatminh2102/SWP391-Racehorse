@@ -31,8 +31,8 @@ const planBody = {
   horseId: 11, templateId: 2, startDate: '2026-12-07', endDate: '2026-12-21', goal: 'Tăng sức bền',
 }
 const sessionBody = {
-  sessionDate: '2026-12-07', startTime: '07:30', distanceM: 600,
-  intensity: 'LIGHT', surface: 'TURF', volume: 'Hai lượt', groomId: 33,
+  sessionDate: '2026-12-07', shift: 'MORNING', distanceM: 600,
+  intensity: 'LIGHT', surface: 'TURF', volume: 'Hai lượt',
 }
 const evaluation = { rating: 4, comment: 'Đạt mục tiêu', videoUrls: ['https://example.test/review'] }
 const cancellation = { reason: 'Sân chưa sẵn sàng' }
@@ -54,7 +54,11 @@ const cases = [
   ['getTrainingSession', 'GET', '/api/training-sessions/15', { id: 15 }],
   ['createTrainingSession', 'POST', '/api/training-plans/12/sessions', { planId: 12, body: sessionBody }, sessionBody],
   ['updateTrainingSession', 'PUT', '/api/training-sessions/15', { id: 15, body: sessionBody }, sessionBody],
-  ['assignTrainingGroom', 'PUT', '/api/training-sessions/15/groom', { id: 15, groomId: 33 }, { groomId: 33 }],
+  ['requestTrainingCancellation', 'POST', '/api/training-sessions/15/cancel-requests', { id: 15, body: cancellation }, cancellation],
+  ['listTrainingCancelRequests', 'GET', '/api/training-session-cancel-requests?status=PENDING', { search: 'PENDING' }],
+  ['listTrainingCancelRequests', 'GET', '/api/training-session-cancel-requests', { search: '' }],
+  ['approveTrainingCancellation', 'POST', '/api/training-session-cancel-requests/3/approve', { id: 3, body: { note: null } }, { note: null }],
+  ['rejectTrainingCancellation', 'POST', '/api/training-session-cancel-requests/3/reject', { id: 3, body: cancellation }, cancellation],
   ['completeTrainingSession', 'POST', '/api/training-sessions/15/complete', { id: 15 }],
   ['evaluateTrainingSession', 'POST', '/api/training-sessions/15/evaluate', { id: 15, body: evaluation }, evaluation],
   ['cancelTrainingSession', 'POST', '/api/training-sessions/15/cancel', { id: 15, body: cancellation }, cancellation],

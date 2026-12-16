@@ -5,7 +5,7 @@ import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { ownerClubHorsesPath } from '../../../routes/workspaceRoutes.js'
-import OwnerLayout, { HealthBadge } from '../OwnerLayout.jsx'
+import { HealthBadge } from '../OwnerLayout.jsx'
 import HorsePortrait from '../HorsePortrait.jsx'
 import { HorseMedicalHistory } from '../MyHorses/HorseRecords.jsx'
 import { LockHistory, MedicalCosts } from '../../../features/medical/MedicalReadViews.jsx'
@@ -15,7 +15,7 @@ import './HealthTracking.css'
 const healthTone = { ELIGIBLE: 'ready', MONITORING: 'watch', INJURED: 'danger', QUARANTINE: 'danger' }
 const weightFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
 
-export default function HealthTracking({ user, session }) {
+export default function HealthTracking({ session }) {
   const [selectedId, setSelectedId] = useState(() => new URLSearchParams(window.location.search).get('horseId') || '')
   const { data: horses = [], loading, error, reload } = useApiQuery(listOwnerClubHorses, session.token)
   const horse = selectedId ? horses.find((item) => String(item.apiId) === selectedId) : horses[0]
@@ -29,7 +29,6 @@ export default function HealthTracking({ user, session }) {
   }
 
   return (
-    <OwnerLayout user={user} page="health">
       <div className="owner-care-page">
         <DashboardHeading title="Sức khỏe đàn ngựa" description="Xem tình trạng hiện tại, cân nặng và lịch sử khám của từng ngựa."
           controls={horses.length > 0 && <label className="owner-care-picker">
@@ -85,6 +84,5 @@ export default function HealthTracking({ user, session }) {
           </div>
         </section>}
       </div>
-    </OwnerLayout>
   )
 }

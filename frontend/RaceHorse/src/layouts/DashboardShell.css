@@ -34,7 +34,10 @@
 }
 .dashboard-skip:not(:focus) { clip-path: inset(50%); }
 
+/* Keep the sidebar and topbar interactive while the main view is loading. */
+.hm-pending #root:has(.dashboard-shell) + .hm-loader { z-index: 4; }
 .dashboard-sidebar {
+  z-index: 5;
   grid-row: 1 / -1;
   min-width: 0;
   min-height: 100dvh;
