@@ -93,17 +93,20 @@ export default function HomeClubSections({ workspacePath, token }) {
       <div className="wrap home-shell">
         <div className="home-club-heading"><h2 id="home-horses-title">Ngựa trong CLB</h2></div>
         <ul className="home-horse-grid">
-          {featuredHorses.map(({ name, breed, sex, photo, source, credit, license }) => <li key={name}>
+          {featuredHorses.map(({ name, breed, sex, photo, source }) => <li key={name}>
             <HorsePortrait photo={photo} name={source ? undefined : name} className="home-horse-photo" />
             <div className="home-horse-info">
               <h3>{name}</h3>
               <p>{horseBreeds[breed]} · {horseSexes[sex]}</p>
-              {source && <small>Ảnh minh họa từ <a href={source}>{credit}</a>
-                {license && <> · <a href={license}>CC BY-SA 3.0</a></>}
-              </small>}
             </div>
           </li>)}
         </ul>
+        <details className="home-horse-credits">
+          <summary>Nguồn ảnh</summary>
+          {featuredHorses.filter(({ license }) => license).map(({ name, source, credit, license }) => (
+            <small key={name}><a href={source}>{credit}</a>{' · '}<a href={license}>CC BY-SA 3.0</a></small>
+          ))}
+        </details>
       </div>
     </section>
   </>
