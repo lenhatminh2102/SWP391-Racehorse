@@ -11,6 +11,7 @@ export default function TrainingTrack({ horseName, samples, initialIndex = 0, re
   const current = useRef(initialIndex)
   const camera = useRef({ orbit: 0, zoom: 1 })
   const [index, setIndex] = useState(initialIndex)
+  const [speed, setSpeed] = useState(1)
   const [manualPause, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [angle, setAngle] = useState('Góc ngang')
   const [failed, setFailed] = useState(false)
@@ -46,7 +47,7 @@ export default function TrainingTrack({ horseName, samples, initialIndex = 0, re
     }
     function draw(now) {
       if (previous != null && !document.hidden) {
-        elapsed.current = Math.min(duration, elapsed.current + now - previous)
+        elapsed.current = Math.min(duration, elapsed.current + (now - previous) * speed)
         let next = current.current
         while (samples[next + 1]?.elapsedMs <= elapsed.current) next++
         if (next !== current.current) {
@@ -97,7 +98,7 @@ export default function TrainingTrack({ horseName, samples, initialIndex = 0, re
       element?.removeEventListener('pointermove', drag)
       element?.removeEventListener('wheel', wheel)
     }
-  }, [paused, angle, failed, finished, duration, samples, onProgress, onPause])
+  }, [paused, speed, angle, failed, finished, duration, samples, onProgress, onPause])
 
   function chooseAngle(name) {
     camera.current = { orbit: 0, zoom: 1 }
@@ -117,6 +118,11 @@ export default function TrainingTrack({ horseName, samples, initialIndex = 0, re
       <div className="track-controls">
         <strong>Mô phỏng 3D</strong>
         <span>Dữ liệu mô phỏng</span>
+        {!(finished && recording) && <div className="track-speed" role="group" aria-label="Tốc độ mô phỏng">
+          {[1, 2, 4, 8].map(rate => (
+            <button type="button" key={rate} aria-pressed={speed === rate} onClick={() => setSpeed(rate)}>{rate}×</button>
+          ))}
+        </div>}
         {!recording && !finished && <button type="button" onClick={restart}>↻ Xem từ đầu</button>}
         {!(finished && recording) && <button type="button" className="track-play" disabled={stopped} onClick={() => {
           if (finished) return restart()
