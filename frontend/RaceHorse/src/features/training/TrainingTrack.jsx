@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRacecourse } from './trainingRacecourse.js'
 import { TrainingTelemetry } from './TrainingTelemetry.jsx'
-import { buildTimeline, clock, duration, frequency } from './trainingTimeline.js'
+import { clock } from './trainingTimeline.js'
 import './TrainingTrack.css'
 
-const samples = buildTimeline()
-
-export default function TrainingTrack({ horseName }) {
+export default function TrainingTrack({ horseName, samples, initialIndex = 0, recording, stopped, onProgress, onPause }) {
   const canvas = useRef(null)
   const course = useRef(null)
-  const elapsed = useRef(0)
+  const elapsed = useRef(samples[initialIndex].elapsedMs)
+  const current = useRef(initialIndex)
   const camera = useRef({ orbit: 0, zoom: 1 })
-  const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [index, setIndex] = useState(initialIndex)
+  const [manualPause, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [angle, setAngle] = useState('Góc ngang')
   const [failed, setFailed] = useState(false)
-  const time = index / frequency
+  const paused = manualPause || stopped
+  const duration = samples.at(-1).elapsedMs
+  const time = samples[index].elapsedMs
   const finished = time >= duration
-  const stage = finished ? 'Kết thúc mô phỏng' : time < 20 ? 'Khởi động' : time < 50 ? 'Tăng tốc' : time < 90 ? 'Duy trì' : 'Giảm tốc'
+  const stage = samples[index].stage
 
   useEffect(() => {
     if (failed) return
@@ -38,24 +39,30 @@ export default function TrainingTrack({ horseName }) {
     const element = canvas.current
     let frame, previous, pointer
     function paint() {
-      const pos = elapsed.current * frequency
-      const i = Math.floor(pos)
-      const a = samples[i].distance
-      const b = samples[i+1]?.distance ?? a
-      view?.render(a + (b-a)*(pos-i), angle, camera.current.orbit, camera.current.zoom)
+      const a = samples[current.current]
+      const b = samples[current.current + 1]
+      const fraction = b ? (elapsed.current - a.elapsedMs) / (b.elapsedMs - a.elapsedMs) : 0
+      view?.render(a.distance + ((b?.distance ?? a.distance) - a.distance) * fraction, angle, camera.current.orbit, camera.current.zoom)
     }
     function draw(now) {
       if (previous != null && !document.hidden) {
-        const before = Math.floor(elapsed.current * frequency)
-        elapsed.current = Math.min(duration, elapsed.current + (now-previous)/1000)
-        const next = Math.floor(elapsed.current * frequency)
-        if (before !== next) setIndex(next)
+        elapsed.current = Math.min(duration, elapsed.current + now - previous)
+        let next = current.current
+        while (samples[next + 1]?.elapsedMs <= elapsed.current) next++
+        if (next !== current.current) {
+          current.current = next
+          setIndex(next)
+          onProgress?.(next)
+        }
       }
       previous = document.hidden ? null : now
       paint()
       if (!paused && elapsed.current < duration) frame = requestAnimationFrame(draw)
     }
-    function visibility() { previous = null }
+    function visibility() {
+      previous = null
+      if (document.hidden) onPause?.()
+    }
     function drag(event) {
       if (event.type === 'pointerdown') {
         element.setPointerCapture(event.pointerId)
@@ -90,7 +97,7 @@ export default function TrainingTrack({ horseName }) {
       element?.removeEventListener('pointermove', drag)
       element?.removeEventListener('wheel', wheel)
     }
-  }, [paused, angle, failed, finished])
+  }, [paused, angle, failed, finished, duration, samples, onProgress, onPause])
 
   function chooseAngle(name) {
     camera.current = { orbit: 0, zoom: 1 }
@@ -99,7 +106,8 @@ export default function TrainingTrack({ horseName }) {
   }
 
   function restart() {
-    elapsed.current = 0
+    elapsed.current = samples[0].elapsedMs
+    current.current = 0
     setIndex(0)
     setPaused(false)
   }
@@ -109,17 +117,21 @@ export default function TrainingTrack({ horseName }) {
       <div className="track-controls">
         <strong>Mô phỏng 3D</strong>
         <span>Dữ liệu mô phỏng</span>
-        <button type="button" onClick={restart}>↻ Làm lại</button>
-        <button type="button" className="track-play" onClick={finished ? restart : () => setPaused(!paused)}>
+        {!recording && !finished && <button type="button" onClick={restart}>↻ Xem từ đầu</button>}
+        {!(finished && recording) && <button type="button" className="track-play" disabled={stopped} onClick={() => {
+          if (finished) return restart()
+          if (!paused) onPause?.()
+          setPaused(!paused)
+        }}>
           {finished ? '▶ Phát lại' : paused ? '▶ Tiếp tục' : 'Ⅱ Tạm dừng'}
-        </button>
+        </button>}
       </div>
       <div className="track-stage">
         {failed ? <p>Không thể hiển thị cảnh 3D. Các thông số mô phỏng vẫn hoạt động.</p> :
           <canvas ref={canvas} aria-label={`Người cưỡi ${horseName} chạy quanh trường đua. Kéo để xoay, cuộn để thu phóng.`}
             onWebGLContextLost={() => setFailed(true)} />}
         <span className="track-phase">{stage}</span>
-        <span className="track-time">{clock(time)} / {clock(duration)}</span>
+        <span className="track-time">{clock(time / 1000)} / {clock(duration / 1000)}</span>
         {!failed && <div className="track-angles" role="group" aria-label="Góc nhìn">
           {['Góc ngang','Phía sau','Trên cao'].map(name =>
             <button type="button" key={name} aria-pressed={angle === name} onClick={() => chooseAngle(name)}>{name}</button>)}
