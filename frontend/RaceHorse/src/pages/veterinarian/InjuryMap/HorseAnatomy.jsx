@@ -21,7 +21,7 @@ export default function HorseAnatomy({ injuries, onMark }) {
   return (
     <div className="vet-anatomy">
       <div className="vet-anatomy-toolbar">
-        <span>Mô hình giải phẫu 3D minh họa</span>
+        <span>Mô hình giải phẫu 3D</span>
         <div className="vet-actions" role="group" aria-label="Lớp giải phẫu">
           <button type="button" className="vet-button" aria-pressed={mode === 'muscle'} onClick={() => setMode('muscle')}>Lớp cơ</button>
           <button type="button" className="vet-button" aria-pressed={mode === 'skeleton'} onClick={() => setMode('skeleton')}>Lớp xương</button>

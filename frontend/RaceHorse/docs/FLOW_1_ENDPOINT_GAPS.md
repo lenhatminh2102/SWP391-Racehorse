@@ -50,7 +50,7 @@ Phần còn phụ thuộc BE: `HorseResponse` chưa trả khóa tập hoặc tê
 
 Luồng cần hoàn thành trên UI: **tạo hồ sơ → tải ảnh/giấy tờ → nộp hồ sơ → quản lý chuyển thú y → bác sĩ ghi lần khám → quản lý duyệt và xếp chuồng**.
 
-Các kết luận dựa trên controller, DTO, service backend và mã frontend. Chưa kiểm thử HTTP hoặc nghiệm thu luồng chạy thực tế. Danh sách endpoint toàn dự án nằm trong [hướng dẫn API](../api/README.md).
+Các kết luận dựa trên controller, DTO, service backend và mã frontend. Chưa kiểm thử HTTP hoặc nghiệm thu luồng chạy thực tế. Danh sách endpoint toàn dự án nằm trong [hướng dẫn API](../../../API.md).
 
 ## 2. Bốn endpoint cần tích hợp trước
 

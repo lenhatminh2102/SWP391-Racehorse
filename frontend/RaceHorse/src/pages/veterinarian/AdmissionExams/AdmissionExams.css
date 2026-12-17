@@ -13,17 +13,16 @@
   background: var(--vet-line);
   border: 1px solid var(--vet-line);
   border-radius: var(--vet-radius);
-  box-shadow: var(--hm-shadow);
   overflow: hidden;
 }
 
 .vet-queue-filter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: .5rem 1rem;
-  min-height: 6.4rem;
-  padding: 1rem 1.2rem;
+  justify-content: space-between;
+  gap: .5rem;
+  min-height: 3rem;
+  padding: .5rem .75rem;
   text-align: left;
   border: 0;
   background: var(--dashboard-card);
@@ -40,18 +39,15 @@
 }
 
 .vet-queue-filter-label {
-  grid-area: 2 / 1;
   font-size: .83rem;
   font-weight: 650;
 }
 
 .vet-queue-filter-count {
-  grid-area: 1 / 1;
-  font: 740 clamp(1.6rem, 3.8vw, 2.6rem)/1 var(--dashboard-title);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.vet-queue-filter-icon,
 .vet-queue-empty-icon {
   display: grid;
   width: 2.5rem;
@@ -62,9 +58,6 @@
   color: var(--hm-copper);
 }
 
-.vet-queue-filter-icon { grid-area: 1 / 2 / span 2; }
-.vet-queue-filter[aria-pressed="true"] .vet-queue-filter-icon { background: rgb(255 255 255 / 12%); color: var(--hm-copper-light); }
-.vet-queue-summary { color: var(--vet-muted); font-size: .8rem; }
 .vet-queue-empty {
   display: grid;
   justify-items: center;
@@ -187,8 +180,7 @@
 }
 @media (max-width: 46rem), (min-width: 59.01rem) and (max-width: 65rem) {
   .vet-admissions-page .dashboard-heading { flex-wrap: wrap; }
-  .vet-queue-filter { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; gap: .4rem; min-height: 5.25rem; padding: .6rem; }
-  .vet-queue-filter-icon,
+  .vet-queue-filter { flex-direction: column; align-items: start; padding: .5rem; }
   .vet-queue-columns { display: none; }
   .vet-admission-queue li { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem .7rem; padding: .9rem; }
   .vet-queue-horse { grid-column: 1 / -1; }

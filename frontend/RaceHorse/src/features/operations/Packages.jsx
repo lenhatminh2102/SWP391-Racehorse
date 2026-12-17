@@ -62,7 +62,8 @@ function usePackageCatalog(token) {
 /** Ngựa vừa được nhận vào CLB: chủ chọn gói rồi thanh toán tháng đầu trước hạn, quá hạn thì ngựa bị hủy khỏi CLB. */
 function AdmissionDue({ token, notify, due, onChanged }) {
   const catalog = usePackageCatalog(token)
-  if (!due.data?.length) return due.error ? <p role="alert">{due.error.message}</p> : null
+  if (due.loading || due.error) return <Notice query={due} />
+  if (!due.data?.length) return null
   if (catalog.loading || catalog.error) return <Notice query={catalog} />
   const packages = catalogPackages(catalog.data)
   return <section className="op-due" aria-label="Ngựa chờ chọn gói">
@@ -143,10 +144,9 @@ function OwnerFees({ token, notify }) {
 
   return <>
     <AdmissionDue token={token} notify={notify} due={due} onChanged={refresh} />
-    <p className="op-muted">Phí gói được tính theo số ngày ngựa ở trung tâm và ghi vào ngày 1 tháng sau.
-      Bấm “Thanh toán QR” để mở trang PayOS và quét mã bằng ứng dụng ngân hàng.</p>
-    {fees.data && <Balance fees={fees.data} />}
-    <Records query={fees} empty="Chưa có khoản phí gói nào.">{fee => {
+    <h2>Phí gói theo tháng</h2>
+    {fees.data?.length > 0 && <Balance fees={fees.data} />}
+    <Records query={fees} empty="Chưa phát sinh phí gói theo tháng. Phí được ghi vào ngày 1 tháng sau, dựa trên số ngày ngựa ở trung tâm.">{fee => {
       const state = feeState(fee)
       return <article key={fee.costEntryId}>
         <div><h3>{fee.horseName} · {fee.description}</h3><FeeStatus fee={fee} /></div>

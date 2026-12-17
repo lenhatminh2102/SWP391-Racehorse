@@ -1,5 +1,14 @@
 import { getOwnerToday } from '../horse-owner/horseDates.js'
 
+export function admissionProgressLabel(dossier) {
+  if (dossier.status !== 'SCHEDULED') return dossier.statusLabel
+  if (dossier.exam?.approvedForAdmission === true) return 'Đủ điều kiện nhập chuồng'
+  if (dossier.exam?.approvedForAdmission === false) return 'Không đủ điều kiện nhập chuồng'
+  if (dossier.exam) return 'Chờ bác sĩ kết luận'
+  if (!dossier.assignedVetId && !dossier.assignedVetName) return 'Chờ phân công bác sĩ'
+  return dossier.papersChecked ? 'Chờ bác sĩ khám' : 'Đã gửi bác sĩ · Chờ đối chiếu giấy tờ'
+}
+
 export function canAdmit(dossier, today = getOwnerToday()) {
   const eligibleStatus = dossier?.status === 'SCHEDULED'
     || (dossier?.status === 'WAITING_STALL' && dossier.queue?.reason === 'NO_STAFF')

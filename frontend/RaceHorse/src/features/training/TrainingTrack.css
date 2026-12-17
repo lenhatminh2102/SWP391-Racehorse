@@ -23,6 +23,10 @@
   cursor: pointer;
 }
 .training-track button:hover { background: #f7e3ca; }
+.track-controls { flex-wrap: wrap; }
+.track-speed { display: flex; gap: 4px; }
+.training-track .track-speed button { min-width: 42px; padding-inline: 8px; }
+.training-track .track-speed button[aria-pressed="true"] { background: #60331f; border-color: #60331f; color: white; }
 .training-track .track-play { min-width: 122px; color: white; background: #60331f; border-color: transparent; }
 .training-track .track-play:hover { background: #824629; }
 .track-stage, .track-stats, .track-history { border: 1px solid #e5d9ca; border-radius: 18px; overflow: hidden; background: #fff; }

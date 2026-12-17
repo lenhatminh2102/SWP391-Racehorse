@@ -6,6 +6,7 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { PageHeading, QueryFeedback } from './ManagerPanels.jsx'
 import StableAdmission from './StableAdmission.jsx'
+import { StableAreaEditor, StableStallEditor } from './StableEditors.jsx'
 import { stallChoices } from './stallRules.js'
 import './StableBoard.css'
 
@@ -118,7 +119,7 @@ function PlacementForm({ token, stall, available, ready, onSaved, onBusy, onConf
 export default function StableBoard({ token }) {
   const board = useApiQuery(listManagedStalls, token, { keepPreviousData: true })
   const admissions = useApiQuery(listCheckedAdmissions, token)
-  const areas = useApiQuery(listStableAreas, token)
+  const areas = useApiQuery(listStableAreas, token, { keepPreviousData: true })
   const [areaId, setAreaId] = useState('')
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
@@ -134,6 +135,7 @@ export default function StableBoard({ token }) {
   const disabled = busy || board.loading || Boolean(board.error)
   const selected = stalls.find((stall) => stall.id === selectedId)
   const visibleAreas = areas.data?.filter((area) => !area.medicineStore) ?? []
+  const selectedArea = visibleAreas.find((area) => String(area.id) === areaId)
   const filters = Object.entries(statuses).filter(([value]) =>
     value !== 'UNAVAILABLE' || status === value || stalls.some((stall) => stall.status === value))
   const areaStalls = stalls.filter((stall) => !areaId || String(stall.area.id) === areaId)
@@ -195,12 +197,35 @@ export default function StableBoard({ token }) {
     board.reload()
   }
 
+  function handleAreaSaved(area) {
+    const key = String(area.id)
+    if (key !== areaId) setSelectedId(null)
+    setAreaId(key)
+    setStatus('')
+    setSearch('')
+    refresh()
+    setNotice(`Đã lưu khu chuồng ${area.name}.`)
+  }
+
+  function handleStallSaved(stall) {
+    setAreaId(String(stall.area.id))
+    setStatus('')
+    setSearch('')
+    setSelectedId(stall.id)
+    refresh()
+    setNotice(`Đã lưu ô chuồng ${stall.code}.`)
+  }
+
   return (
     <div className="stable-board">
       <PageHeading page="stalls" action={
-        <button className="mgr-secondary-button" type="button" disabled={busy || board.loading || admissions.loading} onClick={refresh}>
-          {board.loading || admissions.loading ? 'Đang cập nhật…' : 'Làm mới'}
-        </button>
+        <div className="mgr-list-tools">
+          <StableAreaEditor token={token} disabled={busy} onSaved={handleAreaSaved} />
+          <StableStallEditor token={token} areas={visibleAreas} defaultAreaId={areaId} disabled={busy} onSaved={handleStallSaved} />
+          <button className="mgr-secondary-button" type="button" disabled={busy || board.loading || admissions.loading} onClick={refresh}>
+            {board.loading || admissions.loading ? 'Đang cập nhật…' : 'Làm mới'}
+          </button>
+        </div>
       } />
       <StableAdmission token={token} admissions={admissions} stalls={stalls} disabled={disabled}
         onBusy={setBusy} onSaved={handleSaved} onConflict={handleConflict} />
@@ -219,6 +244,13 @@ export default function StableBoard({ token }) {
         </div>
         <QueryFeedback query={areas} loadingLabel="Đang tải các khu chuồng…" />
         <QueryFeedback query={board} loadingLabel="Đang tải ô chuồng…" />
+        {selectedArea && <div className="stable-area-tools">
+          <div>
+            <strong>{selectedArea.name}{selectedArea.quarantine && ' · Cách ly'}</strong>
+            {selectedArea.description && <p>{selectedArea.description}</p>}
+          </div>
+          <StableAreaEditor key={selectedArea.id} token={token} area={selectedArea} disabled={busy} onSaved={handleAreaSaved} />
+        </div>}
         {board.data && <div className="stable-counts" role="group" aria-label="Lọc theo trạng thái ô">
           {[['', 'Tất cả ô'], ...filters].map(([value, label]) => (
             <button key={value} type="button" data-status={value} aria-pressed={status === value} onClick={() => setStatus(value)}>
@@ -284,6 +316,8 @@ export default function StableBoard({ token }) {
               </dd></div>}
               {selected.horse?.healthStatus && <div><dt>Sức khỏe</dt><dd>{horseHealthStatuses[selected.horse.healthStatus] ?? selected.horse.healthStatus}</dd></div>}
             </dl>
+            <StableStallEditor key={selected.id} token={token} stall={selected} areas={visibleAreas}
+              disabled={disabled} onSaved={handleStallSaved} />
             {(selected.horse || available.includes(selected)) && <PlacementForm key={`${selected.id}-${selected.horse?.id ?? 'empty'}`} token={token}
               stall={selected} available={available} ready={!disabled}
               onBusy={setBusy} onSaved={handleSaved} onConflict={handleConflict} />}
@@ -295,7 +329,8 @@ export default function StableBoard({ token }) {
                     <select name="status" defaultValue="" required>
                       <option value="" disabled>Chọn trạng thái mới</option>
                       {['AVAILABLE', 'MAINTENANCE', 'CLOSED'].filter((value) => value !== selected.status).map((value) =>
-                        <option key={value} value={value}>{value === 'MAINTENANCE' ? 'Hư hỏng · Bảo trì' : statuses[value]}</option>)}
+                        <option key={value} value={value}>{value === 'CLOSED' ? 'Đóng ô chuồng'
+                          : value === 'AVAILABLE' && selected.status === 'CLOSED' ? 'Mở lại ô chuồng' : statuses[value]}</option>)}
                     </select>
                   </label>
                   <button type="submit" className="mgr-secondary-button">Cập nhật trạng thái</button>

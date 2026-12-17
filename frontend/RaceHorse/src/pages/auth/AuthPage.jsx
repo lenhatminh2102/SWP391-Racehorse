@@ -279,7 +279,7 @@ export default function AuthPage({ mode }) {
             </p>
           )}
         </div>
-        <footer className="auth-copyright">© {new Date().getFullYear()} HorseMaster · <a href={isRegister ? 'https://www.pexels.com/photo/1996332/' : 'https://www.pexels.com/photo/1996337/'}>Ảnh Pexels</a></footer>
+        <footer className="auth-copyright">© {new Date().getFullYear()} HorseMaster</footer>
       </section>
     </main>
   )

@@ -101,8 +101,8 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
         </div>
         <div className="op-tools">
           {(!groom || reportable.data?.some(h => h.id === task.horseId)) && <>
-            <button onClick={() => onHistory(String(task.horseId))}>Nhật ký ngựa</button>
-            {groom && task.meal && <button onClick={() => onDiet(String(task.horseId))}>Xem khẩu phần</button>}
+            <button type="button" className={groom ? 'op-link op-task-reference' : undefined} onClick={() => onHistory(String(task.horseId))}>Nhật ký ngựa</button>
+            {groom && task.meal && <button type="button" className="op-link op-task-reference" onClick={() => onDiet(String(task.horseId))}>Xem khẩu phần</button>}
             {groom && <a className="op-link" href={groomIncidentReportPath(task.horseId)}>Báo sự cố</a>}
           </>}
           {task.status === 'PENDING' && groom && <Action primary label={task.taskType === 'MEDICATION' ? 'Xác nhận cho thuốc' : 'Xác nhận đã làm'} title={task.horseName + ' · ' + task.taskTypeName}

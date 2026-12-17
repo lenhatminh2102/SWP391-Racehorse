@@ -46,10 +46,20 @@ export function assignAdmissionVet({ id, token, body }) {
   return apiRequest(`${admissionPath(id)}/assigned-vet`, { token, method: 'PUT', body })
 }
 
-export function getAdmissionExamQueue(page, { stage, ...options }) {
-  const query = new URLSearchParams({ page, size: '20' })
-  if (stage) query.set('stage', stage)
-  return apiRequest(`/api/admissions/exam-queue?${query}`, options)
+export async function listAdmissionExamQueue({ token, signal }) {
+  // The API orders by appointment date. Gather all pages before sorting by last update.
+  const entries = new Map()
+  let page = 0
+  let totalPages
+  do {
+    const batch = await apiRequest(`/api/admissions/exam-queue?page=${page}&size=100`, { token, signal })
+    for (const entry of batch.items) entries.set(entry.id, entry)
+    totalPages = batch.totalPages
+    page++
+  } while (page < totalPages)
+
+  return [...entries.values()].sort((a, b) =>
+    (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '') || b.id - a.id)
 }
 
 export function getAdmission(id, options) {

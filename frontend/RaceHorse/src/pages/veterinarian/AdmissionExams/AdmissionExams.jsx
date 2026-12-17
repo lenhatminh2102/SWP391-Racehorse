@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { admissionShiftLabels, decideAdmissionExam, getAdmission, getAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { admissionShiftLabels, decideAdmissionExam, getAdmission, listAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
 import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabels, listHorseDocuments } from '../../../../api/horseService.js'
+import { paginateVet } from '../../../utils/vetPagination.js'
 import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
 import { HorsePhoto } from '../../../features/medical/MedicalFeedback.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
@@ -323,56 +324,44 @@ const examStages = [
   { id: 'WAITING_CONCLUSION', label: 'Chờ kết luận', icon: 'edit', empty: 'Không có ca chờ kết luận.' },
 ]
 
-function loadExamQueue({ id: stage, page = 0, token, signal }) {
-  return getAdmissionExamQueue(page, { stage, token, signal })
-}
-
 export default function AdmissionExams({ session, admissionId }) {
   const { navigate } = useDashboardNavigation()
   const { token } = session
-  const [page, setPage] = useState(0)
+  const [requestedPage, setPage] = useState(1)
   const [stage, setStage] = useState('')
   const [selection, setSelection] = useState(() => admissionId == null ? null : { id: admissionId })
-  const all = useApiQuery(loadExamQueue, token, { id: '', keepPreviousData: true })
-  const waitingExam = useApiQuery(loadExamQueue, token, { id: 'WAITING_EXAM', keepPreviousData: true })
-  const waitingConclusion = useApiQuery(loadExamQueue, token, { id: 'WAITING_CONCLUSION', keepPreviousData: true })
-  const firstPages = { '': all, WAITING_EXAM: waitingExam, WAITING_CONCLUSION: waitingConclusion }
-  const firstPage = firstPages[stage]
-  const currentPage = Math.min(page, Math.max(0, (firstPage.data?.totalPages ?? 1) - 1))
-  const nextPage = useApiQuery(loadExamQueue, token, { id: stage, page: currentPage, enabled: currentPage > 0 })
-  const queue = currentPage === 0 ? firstPage : nextPage
-  const items = queue.data?.items ?? []
+  const queue = useApiQuery(listAdmissionExamQueue, token, { keepPreviousData: true })
+  const entries = queue.data ?? []
+  const filtered = stage ? entries.filter(entry => entry.examStage === stage) : entries
+  const { items, page, totalPages } = paginateVet(filtered, requestedPage, 20)
   const selectedStage = examStages.find(({ id }) => id === stage)
   const today = getOwnerToday()
 
-  function refreshQueue() {
-    all.reload()
-    waitingExam.reload()
-    waitingConclusion.reload()
-    if (currentPage > 0) {
-      nextPage.reload()
-      setPage(currentPage)
-    }
-  }
+
+  const refreshOnFocus = useEffectEvent(() => {
+    if (!selection && !queue.loading) queue.reload()
+  })
+  useEffect(() => {
+    window.addEventListener('focus', refreshOnFocus)
+    return () => window.removeEventListener('focus', refreshOnFocus)
+  }, [])
 
   return <div className="dashboard-overview vet-admissions-page">
     <DashboardHeading title="Khám nhập chuồng" description="Theo dõi lịch hẹn và xử lý các ca khám được giao."
       controls={<div className="dashboard-date"><VetIcon name="calendar" /><div><span>Hôm nay</span><time dateTime={today}>{formatExamDay(today)}</time></div></div>}>
-      <button className="vet-button" type="button" onClick={refreshQueue} disabled={queue.loading}>Tải lại danh sách</button>
+      <button className="vet-button" type="button" onClick={() => { setPage(1); queue.reload() }} disabled={queue.loading}>Tải lại danh sách</button>
     </DashboardHeading>
     <div className="vet-queue-filters" role="group" aria-label="Lọc ca khám nhập chuồng">
-      {examStages.map(({ id, label, icon }) => (
-        <button className="vet-queue-filter" type="button" key={id} aria-controls="vet-exam-queue" aria-pressed={stage === id} onClick={() => { setStage(id); setPage(0) }}>
+      {examStages.map(({ id, label }) => (
+        <button className="vet-queue-filter" type="button" key={id} aria-controls="vet-exam-queue" aria-pressed={stage === id} onClick={() => { setStage(id); setPage(1) }}>
           <span className="vet-queue-filter-label">{label}</span>
-          <span className="vet-queue-filter-count">{firstPages[id].data?.totalItems ?? '—'}</span>
-          <span className="vet-queue-filter-icon"><VetIcon name={icon} /></span>
+          <span className="vet-queue-filter-count">{queue.data ? (id ? entries.filter(entry => entry.examStage === id).length : entries.length) : '—'}</span>
         </button>
       ))}
     </div>
     <section className="vet-panel" id="vet-exam-queue" aria-labelledby="vet-exam-queue-title" aria-busy={queue.loading}>
       <header className="vet-panel-header">
-        <h2 id="vet-exam-queue-title">Danh sách chờ xử lý</h2>
-        <span className="vet-queue-summary">{selectedStage.label}{queue.data?.totalItems != null && ` (${queue.data.totalItems})`}</span>
+        <h2 id="vet-exam-queue-title">Hồ sơ khám nhập chuồng</h2>
       </header>
       {queue.loading && !queue.data && <p className="vet-empty" role="status">Đang tải danh sách chờ khám…</p>}
       {queue.error && <div className="vet-empty"><p className="vet-message vet-error" role="alert">{queue.error.message || 'Không tải được danh sách chờ khám.'}</p></div>}
@@ -400,14 +389,14 @@ export default function AdmissionExams({ session, admissionId }) {
           })}
         </ul>
       </>}
-      {queue.data?.totalPages > 1 && <VetPagination
+      {totalPages > 1 && <VetPagination
         label="Phân trang danh sách chờ khám"
-        page={queue.data.page + 1}
-        totalPages={queue.data.totalPages}
-        onPage={(selectedPage) => setPage(selectedPage - 1)}
+        page={page}
+        totalPages={totalPages}
+        onPage={setPage}
       />}
     </section>
-    {selection && <AdmissionExamDialog entry={selection} token={token} onSaved={refreshQueue} onClose={() => {
+    {selection && <AdmissionExamDialog entry={selection} token={token} onSaved={queue.reload} onClose={() => {
       if (admissionId != null) navigate(medicalPaths.admissions, { replace: true })
       else setSelection(null)
     }} />}

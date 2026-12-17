@@ -32,7 +32,7 @@
 .home-account { justify-self: end; gap: 1rem; }
 .home-nav a, .home-logout { display: flex; align-items: center; min-height: 44px; font-size: .9rem; font-weight: 500; }
 .home-logout { color: inherit; background: none; border: none; cursor: pointer; }
-.home-nav a:hover, .home-logout:hover, .home-discover:hover, .home-footer-bottom a:hover { text-decoration: underline; text-underline-offset: .4em; }
+.home-nav a:hover, .home-logout:hover, .home-discover:hover { text-decoration: underline; text-underline-offset: .4em; }
 .home .home-header-action, .home .home-action, .home-discover { display: inline-flex; align-items: center; justify-content: center; gap: .8rem; min-height: 46px; transition: transform .2s, background .2s; font-weight: 600; }
 .home .home-header-action, .home .home-action { padding: .75rem 1.4rem; border-radius: 100px; background: var(--home-brown); color: var(--home-cream); justify-self: end; white-space: nowrap; }
 .home svg { width: 1.3rem; height: 1.3rem; }
@@ -146,7 +146,7 @@
   border-inline-end: 1px solid var(--hm-copper-light);
   transform: rotate(45deg);
 }
-.home-footer :is(.home-footer-nav a, .home-footer-bottom a):hover { color: var(--home-paper); }
+.home-footer .home-footer-nav a:hover { color: var(--home-paper); }
 .home-footer-location { min-width: 0; }
 .home-footer-map {
   display: block;
@@ -181,16 +181,10 @@
 .home-footer-info-item strong svg { display: inline-block; vertical-align: middle; width: 1rem; height: 1rem; margin-inline-start: .15rem; color: var(--hm-copper-light); }
 .home-footer-info-item:hover strong { text-decoration: underline; text-underline-offset: .25em; }
 .home-footer-bottom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 1rem;
-  padding-block: .45rem;
+  padding-block: 1.25rem;
   color: var(--home-footer-muted);
   font-size: .8rem;
 }
-.home-footer-bottom a { display: inline-flex; align-items: center; min-height: 44px; }
 
 @media (max-width: 60rem) {
   .home-header-inner { grid-template-columns: auto 1fr auto; }
