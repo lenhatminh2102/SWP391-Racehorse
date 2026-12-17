@@ -4,6 +4,7 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { readSessionVolume, sameTrainingId } from './trainingRules.js'
 import { buildTimeline, clock, savedTimeline, stepMs, validSimulationTarget } from './trainingTimeline.js'
 import { createPointWriter } from './simulationWriter.js'
+import { forgetRun, loadSessionRun, rememberRun } from './simulationRecovery.js'
 import { QueryFeedback } from './SessionFeedback.jsx'
 
 const TrainingTrack = lazy(() => import('./TrainingTrack.jsx'))
@@ -28,6 +29,7 @@ function recordingCheckpoint(session, run, profile, samples) {
       } catch { return false }
     },
     acknowledge(ms) {
+      if (ms != null && ms >= 0) forgetRun(run.writerUserId, session.id, run.runId)
       try {
         const pending = JSON.parse(localStorage.getItem(key))
         if (pending?.signature === signature && samples[pending.index]?.elapsedMs <= ms) localStorage.removeItem(key)
@@ -140,7 +142,8 @@ function Replay({ session, run, onReload }) {
       {last ? <>
         <span>{clock(last.elapsedMs / 1000)} · {Math.round(last.distance)} m</span>
         <button type="button" className="training-button" onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem lại mô phỏng'}</button>
-      </> : <span>{run.points?.length ? 'Dữ liệu chưa hỗ trợ phát lại.' : 'Đang chờ mốc đầu tiên.'}</span>}
+      </> : <span>{run.points?.length ? 'Dữ liệu chưa hỗ trợ phát lại.'
+        : run.status === 'ACTIVE' ? 'Đang chờ mốc đầu tiên.' : 'Lượt này chưa lưu mốc nào.'}</span>}
       {run.status === 'ACTIVE' && <button className="training-button" type="button" onClick={onReload}>Cập nhật</button>}
     </div>
     {open && last && <TrainingTrack horseName={session.horseName} samples={data} />}
@@ -203,7 +206,9 @@ function SimulationRun({ ref, run, session, token, userId, canWrite, blocked, on
 
 export default function SessionSimulation({ ref, token, session, userId, canWrite, autoStart, blocked }) {
   const id = session.id
-  const query = useApiQuery(getTrainingSimulation, token, { id })
+  const load = useCallback(options => loadSessionRun(getTrainingSimulation, options, userId, session.status),
+    [userId, session.status])
+  const query = useApiQuery(load, token, { id })
   const [created, setCreated] = useState(null)
   const [error, setError] = useState(null)
   const [starting, setStarting] = useState(false)
@@ -211,13 +216,15 @@ export default function SessionSimulation({ ref, token, session, userId, canWrit
   const writing = useRef(null)
   const validTarget = validSimulationTarget(session)
   const run = created || query.data
-  const mayStart = canWrite && run?.hasData === false && validTarget
+  // hasData describes saved points. A run can already own the writer lock before its first point.
+  const mayStart = canWrite && !run?.runId && run?.hasData === false && validTarget
   const start = useCallback(async () => {
     setError(null)
     setStarting(true)
     try {
       const result = await startSimulationRun({ id, token })
-      setCreated({ ...result, hasData: true, writerUserId: userId, points: [] })
+      rememberRun(userId, id, result.runId)
+      setCreated({ ...result, writerUserId: result.writerUserId ?? userId, points: [] })
     } catch (failure) {
       setError(failure)
     } finally {
@@ -249,8 +256,8 @@ export default function SessionSimulation({ ref, token, session, userId, canWrit
   }
 
   if (!run) return <QueryFeedback query={query} loadingText="Đang tải dữ liệu mô phỏng…" />
-  if (!run.hasData && session.status === 'PLANNED' && !canWrite) return null
-  if (!run.hasData) return <div className="training-session-actions training-session-feedback">
+  if (!run.runId && session.status === 'PLANNED' && !canWrite) return null
+  if (!run.runId) return <div className="training-session-actions training-session-feedback">
     <span>{error?.message || (canWrite && !validTarget ? 'Thiếu cự ly hoặc cường độ để mô phỏng.' : run.message || 'Chưa có dữ liệu mô phỏng.')}</span>
     {mayStart && !error && <button className="training-button" type="button" disabled={starting} onClick={start}>{starting ? 'Đang mở…' : 'Chạy mô phỏng 3D'}</button>}
     {error && <button className="training-button" type="button" onClick={reload}>Tải lại lượt</button>}
