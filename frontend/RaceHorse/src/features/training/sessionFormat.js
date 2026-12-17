@@ -13,7 +13,7 @@ export const actionLabels = {
   requestCancel: 'Báo vấn đề / xin hủy',
   cancel: 'Hủy buổi tập',
   start: 'Bắt đầu buổi tập',
-  complete: 'Xác nhận đã tập',
+  complete: 'Xác nhận hoàn thành',
   evaluate: 'Ghi đánh giá',
   vitals: 'Nhập sinh hiệu',
 }

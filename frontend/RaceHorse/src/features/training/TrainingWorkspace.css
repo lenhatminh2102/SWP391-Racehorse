@@ -79,5 +79,7 @@
 }
 .training-readings dt, .simulation-summary small { color: var(--training-muted); font-size: .9rem; }
 .training-readings dd { margin: .25rem 0 0; font-weight: 700; font-size: 1.125rem; }
+.training-session-form .training-measurement-note { margin-bottom: 1rem; }
+.training-session-form summary { cursor: pointer; padding-block: .75rem; }
 .training-session-panel .simulation-summary { margin: 1rem; }
 .simulation-summary h3 { margin: 0; font-size: 1rem; }

@@ -189,7 +189,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
             <div><dt>Mặt sân</dt><dd>{session.surfaceName || surfaceLabels[session.surface]}</dd></div>
             <div><dt>Khối lượng dự kiến</dt><dd>{load || '—'}</dd></div>
             {['HEAD_TRAINER', 'CLUB_MANAGER', 'GROOM'].includes(role) && <div><dt>Nhân viên chăm ngựa</dt><dd>{session.groomName || 'Chưa phân công'}</dd></div>}
-            {session.completedAt && <div><dt>Hoàn thành lúc</dt><dd>{dateTime(session.completedAt)}</dd></div>}
+            {session.completedAt && <div><dt>Xác nhận hoàn thành lúc</dt><dd>{dateTime(session.completedAt)}</dd></div>}
             {role !== 'HORSE_OWNER' && session.completedByName && <div><dt>Người xác nhận</dt><dd>{session.completedByName}</dd></div>}
             {role !== 'HORSE_OWNER' && session.completionNote && <div className="training-session-wide"><dt>Ghi chú thể trạng</dt><dd>{session.completionNote}</dd></div>}
             {done && showResults && vitalsLabels[vitalsStatus] && <div><dt>Sinh hiệu</dt><dd>{vitalsLabels[vitalsStatus]}</dd></div>}
@@ -205,7 +205,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
           </dl>
           {done && showResults && (vitals?.heartRateBpm != null || vitals?.temperatureC != null || vitals?.speedKmh != null || vitals?.respiratoryRate != null || vitals?.weightKg != null || vitals?.vitalsRecordedAt) && (
             <section className="training-distance" aria-label="Sinh hiệu sau buổi tập">
-              <h3>Sinh hiệu sau buổi tập</h3>
+              <h3>Sinh hiệu thực đo sau buổi tập</h3>
               {vitalsRecordedAt && <small>Ghi nhận lúc {dateTime(vitalsRecordedAt)}</small>}
               <p>{[
                 vitals.heartRateBpm != null && `Nhịp tim ${dateNumber.format(vitals.heartRateBpm)} bpm`,
