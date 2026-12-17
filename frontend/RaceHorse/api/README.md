@@ -161,7 +161,7 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 | GET | `/api/horses/{id}/review` | `getHorseReview` dùng trong chi tiết hồ sơ của Chủ ngựa và xét duyệt của Manager |
 | GET | `/api/admissions/waiting` | `listWaitingAdmissions` |
 | POST | `/api/admissions/{id}/{submit,return,schedule,reschedule,wait,cancel,stay-in-queue,admit,reject}` | `changeAdmission` |
-| GET | `/api/admissions/exam-queue?page={page}&size=20&stage={stage}` | `getAdmissionExamQueue`, bỏ `stage` để xem tất cả ca được giao |
+| GET | `/api/admissions/exam-queue?page={page}&size=100` | `listAdmissionExamQueue` tải các ca được giao, xếp theo cập nhật mới nhất rồi lọc và phân trang tại FE |
 | GET | `/api/admissions/{id}` | `getAdmission` |
 | GET | `/api/vet-shifts?weekOf={date}` | `listVetShifts`, lọc bác sĩ theo ngày và buổi khi đặt lịch |
 | PUT | `/api/admissions/{id}/assigned-vet` | `assignAdmissionVet` |
