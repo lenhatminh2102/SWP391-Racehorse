@@ -103,6 +103,14 @@ export function dueNotice(item) {
   return { text: 'Còn ' + days + ' ngày', tone: days <= 1 ? 'danger' : 'watch' }
 }
 
+export function firstMonthCheckout(item, code, catalogPrice) {
+  const payment = item.payment
+  const resumesOrder = code === item.servicePackage && payment?.status === 'PENDING' && Boolean(payment.checkoutUrl)
+  return resumesOrder
+    ? { checkoutUrl: payment.checkoutUrl, amount: payment.amount ?? item.amount ?? catalogPrice }
+    : { checkoutUrl: null, amount: catalogPrice }
+}
+
 function whole(fields, name, min, max, label, optional = false) {
   const raw = String(fields.get(name) ?? '').trim()
   if (!raw && optional) return null

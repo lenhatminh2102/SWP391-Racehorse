@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ServicePackageBadge from '../../../components/ui/ServicePackageBadge.jsx'
 import { admissionShiftLabels, changeAdmission, getAdmission } from '../../../../api/admissionService.js'
 import { canDeleteOwnerHorse, canAmendOwnerHorse, isAdmittedOwnerHorse } from '../../../../api/horseForm.js'
 import {
@@ -6,6 +7,8 @@ import {
   horseSexes,
 } from '../../../../api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import { readOperations } from '../../../../api/operationsService.js'
+import { getOwnerToday } from '../horseDates.js'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import HorsePortrait from '../HorsePortrait.jsx'
 import { HealthBadge, RegistrationBadge } from '../OwnerLayout.jsx'
@@ -57,6 +60,10 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
     keepPreviousData: true,
   })
   const horse = detail.data
+  const basicOwnerHorse = user?.role === 'HORSE_OWNER' && horse?.lifeStatus === 'ACTIVE' && horse.servicePackage === 'BASIC'
+  const packageDue = useApiQuery(readOperations, token, { id: 'packages/due', enabled: basicOwnerHorse })
+  const canUpgrade = packageDue.data?.some(item => String(item.horseId) === String(id) &&
+    item.servicePackage === 'BASIC' && item.dueDate >= getOwnerToday())
   useEffect(() => {
     if (horse && documentsOpen && focusSubmission) documentsHeading.current?.focus()
   }, [horse, documentsOpen, focusSubmission])
@@ -144,6 +151,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
             <div>
               {horse?.code && <p className="owner-detail-code">Mã ngựa <strong>{horse.code}</strong></p>}
               <h1 id="owner-detail-heading" ref={sectionRef} tabIndex={-1}>{horse?.name || 'Chi tiết hồ sơ ngựa'}</h1>
+              {horse?.lifeStatus === 'ACTIVE' && <ServicePackageBadge code={horse.servicePackage} />}
               {horse && <div className="owner-detail-badges">
                 <span className="owner-sr-only">Trạng thái hồ sơ</span>
                 <RegistrationBadge status={horse.registrationStatus} admission={dossier} />
@@ -152,6 +160,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
             </div>
           </div>
           <div className="owner-horse-controls owner-detail-tools">
+            {canUpgrade && <a className="owner-primary-button" href={`/owner/package-fees?upgradeHorse=${id}`}>Nâng cấp lên Adv</a>}
             {editable && (
               <button type="button" className="owner-secondary-button" disabled={editPending} onClick={() => onEdit(id)}><VetIcon name="edit" />Chỉnh sửa</button>
             )}
@@ -162,6 +171,9 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
             <button type="button" className="owner-secondary-button" aria-expanded={documentsOpen} onClick={onToggleDocuments}>Giấy tờ hồ sơ<VetIcon name={documentsOpen ? 'close' : 'chevronDown'} /></button>
           </div>
         </div>
+        {basicOwnerHorse && !packageDue.loading && !packageDue.error && !canUpgrade &&
+          <p>Liên hệ quản lý câu lạc bộ nếu bạn muốn nâng cấp ngựa lên Adv.</p>}
+        {basicOwnerHorse && packageDue.error && <p role="status">Chưa kiểm tra được điều kiện nâng cấp gói.</p>}
         {horse && <dl className="owner-detail-snapshot">
           <div><dt>Sức khỏe</dt><dd><HealthBadge tone={healthTones[horse.healthStatus] || 'pending'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</HealthBadge></dd></div>
           <div><dt>Cân nặng hiện tại</dt><dd>{horse.weightKg == null ? 'Chưa cập nhật' : `${numberFormat.format(horse.weightKg)} kg`}</dd></div>
