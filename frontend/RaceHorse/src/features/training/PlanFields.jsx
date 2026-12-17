@@ -1,6 +1,6 @@
 import { createContext, useContext, useId, useState } from 'react'
 import { phases, targetFields } from './planTargets.js'
-import { formatDate } from './sessionFormat.js'
+import { dateNumber, formatDate } from './sessionFormat.js'
 import { shiftLabels } from './trainingRules.js'
 
 const FieldErrors = createContext({})
@@ -10,6 +10,8 @@ export function PlanForm({ error, onSubmit, onDraft, children }) {
   const fields = { ...error?.fields, ...invalid }
   if (error?.code === 'TEMPLATE_NAME_TAKEN') fields.name = error.message
   if (error?.code === 'PLAN_SESSIONS_OUT_OF_RANGE') fields.endDate = error.message
+  // The overlap response is a 409 without a specific error code.
+  if (error?.status === 409 && /trùng thời gian/i.test(error.message)) fields.endDate = error.message
   if (fields.distanceRangeValid) fields.maxDistanceM = fields.distanceRangeValid
   if (fields.percentSumValid) fields.heavyPct = fields.percentSumValid
 
@@ -51,14 +53,18 @@ export function TargetSummary({ data }) {
   return <dl>
     {data.minAgeYears != null && <div><dt>Tuổi tối thiểu</dt><dd>{data.minAgeYears} tuổi</dd></div>}
     {data.sessionsPerWeek != null && <div><dt>Tần suất</dt><dd>{data.sessionsPerWeek} buổi/tuần</dd></div>}
-    {data.minDistanceM != null && <div><dt>Cự ly</dt><dd>{data.minDistanceM}–{data.maxDistanceM} m</dd></div>}
+    {data.minDistanceM != null && <div><dt>Cự ly</dt><dd>{dateNumber.format(data.minDistanceM)}–{dateNumber.format(data.maxDistanceM)} m</dd></div>}
     {data.lightPct != null && <div><dt>Nhẹ / Vừa / Nặng</dt><dd>{data.lightPct}% / {data.mediumPct}% / {data.heavyPct}%</dd></div>}
   </dl>
 }
 
 export function TargetFields({ initial, template = false, editingPlan = false }) {
   const [ratios, setRatios] = useState(initial)
-  const sum = Number(ratios.lightPct || 0) + Number(ratios.mediumPct || 0) + Number(ratios.heavyPct || 0)
+  const percentages = [ratios.lightPct, ratios.mediumPct, ratios.heavyPct].map(Number)
+  const sum = percentages.reduce((total, value) => total + (value || 0), 0)
+  const sessions = Number(ratios.sessionsPerWeek)
+  const counts = percentages.map(value => sessions * value / 100)
+  const exact = sessions > 0 && sum === 100 && counts.every(n => Number.isInteger(n) && n >= 0)
   return <>
     <label className="training-field">{template ? 'Tên mẫu' : 'Tên giáo án'}
       <PlanControl autoFocus name="name" defaultValue={initial.name} required maxLength={100} />
@@ -72,9 +78,13 @@ export function TargetFields({ initial, template = false, editingPlan = false })
     {targetFields.map(([key, label, min, max]) => <label className="training-field" key={key}>{label}
       <PlanControl type="number" name={key} min={min} max={max} required defaultValue={initial[key]}
         disabled={editingPlan && key === 'minAgeYears'}
-        onChange={key.endsWith('Pct') ? (event) => setRatios({ ...ratios, [key]: event.target.value }) : undefined} />
+        onChange={key.endsWith('Pct') || key === 'sessionsPerWeek' ? (event) => setRatios({ ...ratios, [key]: event.target.value }) : undefined} />
     </label>)}
     <output className="training-ratio" data-valid={sum === 100}>Tổng tỷ lệ {sum}% / 100%</output>
+    <p className="training-plans-wide training-ratio-help" aria-live="polite">
+      Tỷ lệ là mục tiêu phân bổ số buổi theo cường độ.
+      {exact && ` Với ${sessions} buổi mỗi tuần, mục tiêu là ${counts[0]} buổi nhẹ, ${counts[1]} buổi vừa và ${counts[2]} buổi nặng.`}
+    </p>
   </>
 }
 
