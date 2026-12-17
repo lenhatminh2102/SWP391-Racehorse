@@ -91,6 +91,18 @@
   margin-top: 8px;
 }
 
+.training-plans .training-field .plan-field-error { color: #962e20; font-weight: 600; }
+.training-plans .training-field [aria-invalid="true"] { border-color: #962e20; }
+.training-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: 16px;
+}
+.training-template-grid article { overflow-wrap: anywhere; align-content: space-between; }
+.training-template-grid small, .training-ratio { color: var(--training-muted); }
+.training-ratio { align-self: end; padding-block: .75rem; font-weight: 650; }
+.training-ratio[data-valid="true"] { color: #285842; }
+
 .training-plans-template,
 .training-plans-confirm,
 .training-plans-summary {
