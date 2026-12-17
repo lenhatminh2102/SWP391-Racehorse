@@ -34,7 +34,7 @@ function BrandMark() {
   )
 }
 
-export default function AuthPage({ mode }) {
+export default function AuthPage({ mode, onVerificationRequired, consumeRegistration }) {
   const isChangePassword = mode === 'change-password'
   const isRegister = mode === 'register'
   const isVerify = mode === 'verify-email'
@@ -76,7 +76,7 @@ export default function AuthPage({ mode }) {
           window.location.replace(getLoginDestination(registration.user.role, requested) || '/')
         } else {
           sessionStorage.setItem('racehorse.pendingEmail', registration.email)
-          window.location.replace('/verify-email')
+          onVerificationRequired({ email: registration.email, password: data.password })
         }
         return
       }
@@ -121,8 +121,18 @@ export default function AuthPage({ mode }) {
       } else if (isVerify) {
         const result = await requestAuthCode('verify-email', { email: address, code: fields.get('code') })
         sessionStorage.removeItem('racehorse.pendingEmail')
-        setMessage(result.message)
         setCodeStep(3)
+        const credentials = consumeRegistration?.()
+        if (credentials?.email === address) {
+          try {
+            const user = await login(credentials)
+            window.location.replace(getLoginDestination(user.role) || '/')
+          } catch {
+            setMessage('Email đã được xác minh. Vui lòng đăng nhập để tiếp tục.')
+          }
+        } else {
+          setMessage(result.message)
+        }
       } else if (codeStep === 0) {
         const result = await requestAuthCode('forgot-password', { email: address })
         setMessage(result.message)
@@ -138,10 +148,15 @@ export default function AuthPage({ mode }) {
         const confirmPassword = fields.get('confirmPassword')
         if (newPassword !== confirmPassword) throw new Error('Mật khẩu xác nhận chưa khớp.')
         if (new TextEncoder().encode(newPassword).length > 72) throw new Error('Mật khẩu tối đa 72 byte UTF-8.')
-        const result = await requestAuthCode('reset-password', { email: address, code: authCode, newPassword, confirmPassword })
+        await requestAuthCode('reset-password', { email: address, code: authCode, newPassword, confirmPassword })
         setAuthCode('')
-        setMessage(result.message)
         setCodeStep(3)
+        try {
+          const user = await login({ email: address, password: newPassword })
+          window.location.replace(user.mustChangePassword ? '/change-password' : getLoginDestination(user.role) || '/')
+        } catch {
+          setMessage('Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới để tiếp tục.')
+        }
       }
     } catch (requestError) {
       setError(requestError.message)

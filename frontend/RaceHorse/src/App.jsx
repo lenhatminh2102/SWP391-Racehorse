@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from 'react'
+import { lazy, useEffect, useRef, useState } from 'react'
 import { restoreSession } from '../api/accountSessionService.js'
 import { getAdmission } from '../api/admissionService.js'
 import { getCurrentSession, SESSION_INVALIDATED_EVENT } from '../api/sessionStore.js'
@@ -115,7 +115,12 @@ export default function App() {
   const { path } = route
   const [session, setSession] = useState(getCurrentSession)
   const [sessionError, setSessionError] = useState(null)
+  const pendingRegistration = useRef(null)
   const { user, token } = session ?? {}
+
+  useEffect(() => {
+    if (path !== '/register' && path !== '/verify-email') pendingRegistration.current = null
+  }, [path])
 
   function syncRoute({ fromHistory = false } = {}) {
     const path = getPathname()
@@ -198,11 +203,18 @@ export default function App() {
   }
 
   if (path === '/register') {
-    return <GuestRoute user={user}><Register /></GuestRoute>
+    return <GuestRoute user={user}><Register onVerificationRequired={(credentials) => {
+      pendingRegistration.current = credentials
+      navigate('/verify-email', { replace: true })
+    }} /></GuestRoute>
   }
 
   if (path === '/verify-email' || path === '/forgot-password') {
-    return <GuestRoute user={user}><AuthPage key={path} mode={path.slice(1)} /></GuestRoute>
+    return <GuestRoute user={user}><AuthPage key={path} mode={path.slice(1)} consumeRegistration={() => {
+      const credentials = pendingRegistration.current
+      pendingRegistration.current = null
+      return credentials
+    }} /></GuestRoute>
   }
 
   if (path === '/') {
