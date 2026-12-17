@@ -51,8 +51,8 @@ const managerPages = {
 }
 
 const groomNavigation = [
+  { key: 'daily', label: 'Công việc hôm nay', href: '/groom/daily', icon: 'clipboard' },
   { key: 'horses', label: 'Ngựa đang chăm', href: groomHorsesPath, icon: 'horse' },
-  { key: 'daily', label: 'Chăm sóc và dinh dưỡng', href: '/groom/daily', icon: 'clipboard' },
   { key: 'inventory', label: 'Vật tư', href: '/groom/inventory', icon: 'farrier' },
   { key: 'training', label: 'Lịch tập được giao', href: groomTrainingPath, icon: 'calendar' },
   { key: 'incidents', label: 'Sự cố chuồng trại', href: '/groom/incidents', icon: 'bell' },

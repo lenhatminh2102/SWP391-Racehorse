@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { cancelTrainingSession, completeTrainingSession, createTrainingSession, startTrainingSession, evaluateTrainingSession, getHorseFitness, recordTrainingVitals, requestTrainingCancellation, updateTrainingSession } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getHorse, getUploadLimits } from '../../../api/horseService.js'
@@ -13,13 +13,15 @@ function optionalNumber(form, name) {
   return value ? Number(value) : null
 }
 
-function SessionFields({ session, plan, basicPackage }) {
+function SessionFields({ session, plan, basicPackage, shiftError, clearShiftError }) {
+  const shiftErrorId = useId()
   const today = getOwnerToday()
   const minDate = firstTrainingDate(plan, today)
   const [date, setDate] = useState(session?.sessionDate || minDate)
   const [shift, setShift] = useState(sessionShift(session))
   function selectDate(event) {
     const sessionDate = event.currentTarget.value
+    clearShiftError()
     setDate(sessionDate)
     if (hasTrainingShiftStarted({ sessionDate, shift })) setShift('')
   }
@@ -41,12 +43,15 @@ function SessionFields({ session, plan, basicPackage }) {
       </label>
       <label className="training-field">
         <span>Ca tập</span>
-        <select name="shift" value={shift} onChange={(event) => setShift(event.currentTarget.value)} required>
+        <select name="shift" value={shift} aria-invalid={Boolean(shiftError)}
+          aria-describedby={shiftError ? shiftErrorId : undefined}
+          onChange={(event) => { setShift(event.currentTarget.value); clearShiftError() }} required>
           <option value="" disabled>Chọn ca tập</option>
           {Object.entries(shiftLabels).map(([key, label]) => (
             <option key={key} value={key} disabled={hasTrainingShiftStarted({ sessionDate: date, shift: key })}>{label}</option>
           ))}
         </select>
+        {shiftError && <small id={shiftErrorId} role="alert" className="training-error">{shiftError}</small>}
       </label>
       <label className="training-field">
         <span>Cự ly (m)</span>
@@ -156,6 +161,9 @@ async function sessionOperation(action, token, session, plan, form) {
 
 const bookingErrors = {
   NO_GROOM_ASSIGNED: 'Ngựa chưa có nhân viên chăm vào ngày tập. Hãy liên hệ Quản lý để phân công.',
+}
+
+const shiftErrors = {
   SHIFT_HELD: 'Ca đã có HLV khác giữ. Hãy chọn ca hoặc ngày khác.',
   SHIFT_FULL: 'Ca đã đủ ngựa. Hãy chọn ca hoặc ngày khác.',
   SHIFT_ALREADY_BOOKED_FOR_HORSE: 'Ngựa đã có lịch trong ca này. Hãy chọn ca khác.',
@@ -170,6 +178,7 @@ const videoErrors = {
 
 export default function SessionActionForm({ action, session, plan, token, onClose, onSaved, onVitalsConflict, onCancelRequestConflict }) {
   const [error, setError] = useState('')
+  const [shiftError, setShiftError] = useState('')
   const [files, setFiles] = useState([])
   const limits = useApiQuery(getUploadLimits, token, { enabled: action === 'evaluate' })
   const booking = action === 'create' || action === 'edit'
@@ -192,6 +201,7 @@ export default function SessionActionForm({ action, session, plan, token, onClos
     submitting.current = true
     setPending(true)
     setError('')
+    setShiftError('')
     try {
       const result = await sessionOperation(action, token, session, plan, form)
       onSaved(result)
@@ -200,6 +210,12 @@ export default function SessionActionForm({ action, session, plan, token, onClos
         onVitalsConflict()
       } else if (action === 'requestCancel' && requestError.code === 'CANCEL_REQUEST_EXISTS') {
         onCancelRequestConflict(requestError.message)
+      } else if (booking && shiftErrors[requestError.code]) {
+        setShiftError(shiftErrors[requestError.code])
+      } else if (booking && /vui lòng nhập giờ bắt đầu/i.test(requestError.message)) {
+        setShiftError('Máy chủ đang yêu cầu giờ bắt đầu dù biểu mẫu dùng ca tập. Liên hệ quản trị để kiểm tra phiên bản máy chủ.')
+      } else if (booking && /^Ca tập này đã bắt đầu/.test(requestError.message)) {
+        setShiftError(requestError.message)
       } else {
         const videoMessage = files.length > 0 && videoErrors[requestError.status]
         setError(videoMessage || bookingErrors[requestError.code] || requestError.message)
@@ -214,7 +230,8 @@ export default function SessionActionForm({ action, session, plan, token, onClos
     <form className="training-session-form" onSubmit={submit}>
       <fieldset disabled={pending}>
         <legend>{action === 'create' ? 'Thông tin buổi tập' : actionLabels[action]}</legend>
-        {booking && <SessionFields key={plan?.id} session={session} plan={plan} basicPackage={basicPackage} />}
+        {booking && <SessionFields key={plan?.id} session={session} plan={plan} basicPackage={basicPackage}
+          shiftError={shiftError} clearShiftError={() => setShiftError('')} />}
         {['cancel', 'requestCancel'].includes(action) && <label className="training-field"><span>Lý do hủy</span><textarea name="reason" rows="3" maxLength="500" required /></label>}
         {action === 'requestCancel' && <p>HLV phụ trách sẽ xem xét yêu cầu. Bác sĩ phụ trách và Quản lý cũng được thông báo.</p>}
         {action === 'start' && <p>Bắt đầu buổi tập của {session.horseName}.</p>}

@@ -361,18 +361,16 @@ export default function AdmissionExams({ session, admissionId }) {
       <button className="vet-button" type="button" onClick={refreshQueue} disabled={queue.loading}>Tải lại danh sách</button>
     </DashboardHeading>
     <div className="vet-queue-filters" role="group" aria-label="Lọc ca khám nhập chuồng">
-      {examStages.map(({ id, label, icon }) => (
+      {examStages.map(({ id, label }) => (
         <button className="vet-queue-filter" type="button" key={id} aria-controls="vet-exam-queue" aria-pressed={stage === id} onClick={() => { setStage(id); setPage(0) }}>
           <span className="vet-queue-filter-label">{label}</span>
           <span className="vet-queue-filter-count">{firstPages[id].data?.totalItems ?? '—'}</span>
-          <span className="vet-queue-filter-icon"><VetIcon name={icon} /></span>
         </button>
       ))}
     </div>
     <section className="vet-panel" id="vet-exam-queue" aria-labelledby="vet-exam-queue-title" aria-busy={queue.loading}>
       <header className="vet-panel-header">
-        <h2 id="vet-exam-queue-title">Danh sách chờ xử lý</h2>
-        <span className="vet-queue-summary">{selectedStage.label}{queue.data?.totalItems != null && ` (${queue.data.totalItems})`}</span>
+        <h2 id="vet-exam-queue-title">Hồ sơ khám nhập chuồng</h2>
       </header>
       {queue.loading && !queue.data && <p className="vet-empty" role="status">Đang tải danh sách chờ khám…</p>}
       {queue.error && <div className="vet-empty"><p className="vet-message vet-error" role="alert">{queue.error.message || 'Không tải được danh sách chờ khám.'}</p></div>}

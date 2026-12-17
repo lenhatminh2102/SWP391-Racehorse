@@ -23,6 +23,12 @@
 }
 .ops .op-tools, .ops .op-line { align-items: end; }
 .ops article > .op-tools { align-items: center; }
+.ops button.op-task-reference {
+  background: transparent;
+  border-color: transparent;
+  color: var(--hm-espresso);
+  font-weight: 500;
+}
 .ops .op-tabs { gap: 0 18px; border-bottom: 1px solid var(--line); }
 .ops button, .ops :is(input:not([type=checkbox]),select,textarea) {
   border-radius: 10px;
