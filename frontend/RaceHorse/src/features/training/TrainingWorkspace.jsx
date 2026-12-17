@@ -307,7 +307,7 @@ function WeeklyReport({ token, horse }) {
     <section className="training-distance" aria-label="Báo cáo tuần">
       <h3>Báo cáo tuần</h3>
       {locked ? <p>Báo cáo tuần dành cho gói Nâng cao. Hãy nâng gói tại mục Phí gói để xem tổng hợp buổi tập, sinh hiệu và cảnh báo mỗi tuần.</p> : <>
-        <p>Chỉ tổng hợp kết quả các buổi HLV đã đánh giá. Cự ly là tổng dự kiến của các buổi này.</p>
+        <p>Chỉ tổng hợp kết quả các buổi HLV đã đánh giá. Nhịp tim và thân nhiệt lấy từ phiếu sinh hiệu của bác sĩ.</p>
         <p className="training-week-nav">
           <button className="training-button" type="button" onClick={() => setWeek(shiftWeek(week, -1))}>Tuần trước</button>
           <strong>{localDate(data?.weekStart ?? week)} – {localDate(data?.weekEnd ?? shiftWeek(week, 0, 6))}</strong>
@@ -366,21 +366,26 @@ function FitnessView({ canViewSimulations, page, setPage, token, horseId, onSess
         {data.currentWeightKg != null && <section className="training-distance" aria-label="Cân nặng">
           <h3>Cân nặng</h3>
           <p><strong>{number.format(data.currentWeightKg)} kg</strong>{data.currentWeightDate && ` · ${localDate(data.currentWeightDate)}`}{data.currentWeightSourceName && ` · ${data.currentWeightSourceName}`}</p>
-          {data.weightChangeKg != null && <p>So với lần cân trước: {data.weightChangeKg > 0 ? '+' : ''}{number.format(data.weightChangeKg)} kg
-            {data.weightChangePct != null && ` (${number.format(data.weightChangePct)}%)`}</p>}
-          {data.weightHistory?.length > 0 && <ul>{data.weightHistory.map((reading, index) => (
+          {data.weightChangeKg != null && <p>{data.weightChangeKg === 0 ? 'Không đổi' : <>
+            {data.weightChangeKg > 0 ? 'Tăng' : 'Giảm'} {number.format(Math.abs(data.weightChangeKg))} kg
+            {data.weightChangePct != null && ` (${number.format(Math.abs(data.weightChangePct))}%)`}
+          </>} so với lần cân trước</p>}
+          {data.weightHistory?.length > 1 && <ul aria-label="Các lần cân trước">{data.weightHistory.slice(1).map((reading, index) => (
             <li key={`${reading.date}-${reading.source}-${index}`}><span>{localDate(reading.date)}</span><span>{reading.sourceName}</span><strong>{number.format(reading.weightKg)} kg</strong></li>
           ))}</ul>}
         </section>}
         {metrics.map(([key, label, unit, limit]) => {
           const values = recent.filter((item) => item[key] != null).toReversed()
           if (!values.length) return null
-          const max = limit ?? Math.max(1, ...values.map((item) => item[key]))
           return (
             <section key={key} className="training-distance" aria-label={label}>
               <h3>{label}</h3>
               <ul>{values.map((item) => (
-                <li key={item.sessionId}><span>{localDate(item.sessionDate)}</span><meter min="0" max={max} value={item[key]} aria-label={`${label} ngày ${localDate(item.sessionDate)}`} /><strong>{number.format(item[key])} {unit}</strong></li>
+                <li key={item.sessionId}>
+                  <span>{localDate(item.sessionDate)}</span>
+                  {limit && <meter min="0" max={limit} value={item[key]} aria-label={label + ' ngày ' + localDate(item.sessionDate)} />}
+                  <strong>{number.format(item[key])} {unit}</strong>
+                </li>
               ))}</ul>
             </section>
           )
