@@ -4,7 +4,7 @@
 
 Tài liệu tra cứu chi tiết:
 - Hướng dẫn chạy và cấu hình frontend: [frontend/RaceHorse/README.md](./frontend/RaceHorse/README.md)
-- Danh sách endpoint API & service: [frontend/RaceHorse/api/README.md](./frontend/RaceHorse/api/README.md)
+- Danh sách endpoint API & service: [API.md](./API.md)
 - Hợp đồng vị trí chấn thương 3D: [BE_INJURY_LOCATIONS_3D.md](./BE_INJURY_LOCATIONS_3D.md)
 - Tài liệu tích hợp & kiểm thử theo flow: [Flow 1 Gaps](./frontend/RaceHorse/docs/FLOW_1_ENDPOINT_GAPS.md), [Flow 2 Video Upload](./frontend/RaceHorse/docs/FLOW_02_TRAINING_VIDEO_UPLOAD.md), [Flow 2 BE Proposals](./frontend/RaceHorse/docs/FLOW_02_BE_PROPOSALS.md), [Flow 4 & 5 QA](./frontend/RaceHorse/docs/FLOW_04_05_QA.md).
 
@@ -143,8 +143,8 @@ frontend/RaceHorse/
 
 ## 8. Quy ước dành cho thành viên và AI khi bảo trì mã nguồn
 
-1. Đọc README này, [frontend/RaceHorse/README.md](./frontend/RaceHorse/README.md) và [frontend/RaceHorse/api/README.md](./frontend/RaceHorse/api/README.md) trước khi sửa mã.
-2. Mọi request HTTP phải đi qua `frontend/RaceHorse/api/*Service.js` và `apiClient.js`; cập nhật `api/README.md` mỗi khi thêm/đổi endpoint.
+1. Đọc README này, [frontend/RaceHorse/README.md](./frontend/RaceHorse/README.md) và [API.md](./API.md) trước khi sửa mã.
+2. Mọi request HTTP phải đi qua `frontend/RaceHorse/api/*Service.js` và `apiClient.js`; cập nhật `API.md` mỗi khi thêm/đổi endpoint.
 3. Không tự tạo backend/mock server mới, không lưu bí mật/mật khẩu thật trong mã nguồn, không sửa ngoài phạm vi yêu cầu.
 4. Giữ đồng nhất kiểm tra quyền ở menu, route và hành động; không bỏ qua kiểm tra khóa huấn luyện hoặc trạng thái `INJURED`/`QUARANTINE` tại điểm thực thi.
 5. Sau khi sửa, chạy thực tế `npm test`, `npm run lint` và `npm run build` tại `frontend/RaceHorse` và báo đúng kết quả đã chạy.

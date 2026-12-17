@@ -6,7 +6,7 @@ Repo này chứa frontend; controller triển khai endpoint nằm ở dự án b
 
 Xem thêm [endpoint còn thiếu hoặc chưa tích hợp](#endpoint-còn-thiếu-hoặc-chưa-tích-hợp) để biết phần cần bổ sung.
 
-Riêng Flow 1, xem [ghi chú endpoint còn thiếu và vị trí cần tích hợp](../docs/FLOW_1_ENDPOINT_GAPS.md).
+Riêng Flow 1, xem [ghi chú endpoint còn thiếu và vị trí cần tích hợp](./frontend/RaceHorse/docs/FLOW_1_ENDPOINT_GAPS.md).
 
 ## Tích hợp với BE `1a557bb`
 
@@ -32,7 +32,7 @@ Khi khám sự cố và tái khám, mỗi dòng `medicines[]` gửi `dosesPerDay
 
 Với cơ sở dữ liệu MySQL tạo từ bản cũ, kiểm tra bốn cột mới của `prescriptions` và giá trị `SHARED_USE` trong ràng buộc của `supply_transactions` trước khi chạy.
 
-Khi sửa hoặc duyệt, lấy riêng `diet-plans/{id}` để có đủ các món. Phiếu kiểm kê cũng cần gọi `stock-counts/{id}` để xem từng vật tư. Xem [kịch bản kiểm thử Flow 4 và 5](../docs/FLOW_04_05_QA.md).
+Khi sửa hoặc duyệt, lấy riêng `diet-plans/{id}` để có đủ các món. Phiếu kiểm kê cũng cần gọi `stock-counts/{id}` để xem từng vật tư. Xem [kịch bản kiểm thử Flow 4 và 5](./frontend/RaceHorse/docs/FLOW_04_05_QA.md).
 
 BE chưa có controller để tra cứu Audit Log hoặc báo cáo doanh thu. API danh sách công việc cung cấp gợi ý người chăm theo ngày, không xác nhận được nhân viên đang phụ trách ô chuồng khi phân công buổi tập.
 
@@ -40,16 +40,16 @@ BE chưa có controller để tra cứu Audit Log hoặc báo cáo doanh thu. AP
 
 | Cần sửa/thêm gì? | File cần mở |
 | --- | --- |
-| Đăng ký chủ ngựa, đăng nhập, đăng xuất | [authService.js](./authService.js) |
-| Đổi mật khẩu, lấy tài khoản hiện tại | [accountSessionService.js](./accountSessionService.js) |
-| Danh sách, tạo/sửa/nộp hồ sơ ngựa, tải ảnh, hồ sơ chủ ngựa | [ownerService.js](./ownerService.js) |
-| Chi tiết ngựa, xóa ảnh, giấy tờ, kết quả xét duyệt, giới hạn upload | [horseService.js](./horseService.js) |
-| Nhân sự, chuồng trống, chuyển thú y, duyệt/từ chối ngựa | [managerService.js](./managerService.js) |
-| Hồ sơ tiếp nhận, đối chiếu giấy tờ, hàng đợi, kết quả khám, tải giấy tờ | [admissionService.js](./admissionService.js) |
-| Thông báo, số chưa đọc, đánh dấu đã đọc | [notificationService.js](./notificationService.js) |
-| Gửi HTTP cho service của nhánh và các thao tác bổ sung | [httpClient.js](./httpClient.js), [apiClient.js](./apiClient.js) |
-| Đổi backend URL hoặc cấu hình proxy | [apiConfig.js](./apiConfig.js) và [vite.config.js](../vite.config.js) |
-| Lưu/xóa token và kiểm tra hạn phiên | [sessionStore.js](./sessionStore.js) |
+| Đăng ký chủ ngựa, đăng nhập, đăng xuất | [authService.js](./frontend/RaceHorse/api/authService.js) |
+| Đổi mật khẩu, lấy tài khoản hiện tại | [accountSessionService.js](./frontend/RaceHorse/api/accountSessionService.js) |
+| Danh sách, tạo/sửa/nộp hồ sơ ngựa, tải ảnh, hồ sơ chủ ngựa | [ownerService.js](./frontend/RaceHorse/api/ownerService.js) |
+| Chi tiết ngựa, xóa ảnh, giấy tờ, kết quả xét duyệt, giới hạn upload | [horseService.js](./frontend/RaceHorse/api/horseService.js) |
+| Nhân sự, chuồng trống, chuyển thú y, duyệt/từ chối ngựa | [managerService.js](./frontend/RaceHorse/api/managerService.js) |
+| Hồ sơ tiếp nhận, đối chiếu giấy tờ, hàng đợi, kết quả khám, tải giấy tờ | [admissionService.js](./frontend/RaceHorse/api/admissionService.js) |
+| Thông báo, số chưa đọc, đánh dấu đã đọc | [notificationService.js](./frontend/RaceHorse/api/notificationService.js) |
+| Gửi HTTP cho service của nhánh và các thao tác bổ sung | [httpClient.js](./frontend/RaceHorse/api/httpClient.js), [apiClient.js](./frontend/RaceHorse/api/apiClient.js) |
+| Đổi backend URL hoặc cấu hình proxy | [apiConfig.js](./frontend/RaceHorse/api/apiConfig.js) và [vite.config.js](./frontend/RaceHorse/vite.config.js) |
+| Lưu/xóa token và kiểm tra hạn phiên | [sessionStore.js](./frontend/RaceHorse/api/sessionStore.js) |
 
 `managerService.js` nhóm các tác vụ quản lý ở `/api/staff-accounts`, `/api/stalls` và `/api/horses`. Danh sách ngựa ở các vai trò dùng `listOwnerHorses()`. Backend xác định phạm vi dữ liệu từ phiên đăng nhập.
 
@@ -86,7 +86,7 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 
 `{id}` và `{documentId}` là tham số đường dẫn.
 
-### Xác thực — [authService.js](./authService.js)
+### Xác thực — [authService.js](./frontend/RaceHorse/api/authService.js)
 
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 | GET | `/api/auth/me` | `restoreSession` trong `accountSessionService.js` |
 | POST | `/api/auth/logout` | `logout` |
 
-### API của nhánh cho hồ sơ ngựa/chủ ngựa — [ownerService.js](./ownerService.js)
+### API của nhánh cho hồ sơ ngựa/chủ ngựa — [ownerService.js](./frontend/RaceHorse/api/ownerService.js)
 
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 | GET | `/api/owner/profile` | `getOwnerProfile` |
 | PUT | `/api/owner/profile` | `updateOwnerProfile` |
 
-### API hồ sơ ngựa bổ sung — [horseService.js](./horseService.js)
+### API hồ sơ ngựa bổ sung — [horseService.js](./frontend/RaceHorse/api/horseService.js)
 
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ Các URL như `/owner/horses`, `/manager/staff`, `/medical` là route giao diệ
 
 Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 
-### Công việc quản lý — [managerService.js](./managerService.js)
+### Công việc quản lý — [managerService.js](./frontend/RaceHorse/api/managerService.js)
 
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 
 `listStaff()` chuyển tham số `search` thành query `q` của backend. Có thể gửi thêm `role`, `active`, `page`, `size`. `reviewHorse()` nhận ID ngựa.
 
-### Tiếp nhận/khám nhập trại — [admissionService.js](./admissionService.js)
+### Tiếp nhận/khám nhập trại — [admissionService.js](./frontend/RaceHorse/api/admissionService.js)
 
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 
 ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()` trả về `Blob` để màn hình tạo link tải file.
 
-### Thông báo — [notificationService.js](./notificationService.js)
+### Thông báo — [notificationService.js](./frontend/RaceHorse/api/notificationService.js)
 
 | Method | Endpoint | Hàm |
 | --- | --- | --- |
@@ -180,7 +180,7 @@ ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()`
 | GET | `/api/notifications?page={page}&size={size}` | `listNotifications` |
 | POST | `/api/notifications/{id}/read` | `markNotificationRead` |
 
-### Flow 2 — [Swagger đang chạy](http://localhost:8080/swagger-ui/index.html) và [trainingService.js](./trainingService.js)
+### Flow 2 — [Swagger đang chạy](http://localhost:8080/swagger-ui/index.html) và [trainingService.js](./frontend/RaceHorse/api/trainingService.js)
 
 | Nhóm | Endpoint Swagger | Điểm vào giao diện |
 | --- | --- | --- |
@@ -204,7 +204,7 @@ Mỗi lô mô phỏng gửi `runId` và tối đa 500 điểm. Mỗi điểm g�
 
 FE dùng `vitalsStatus` và `vitalsDeadline` do BE xác định theo gói lúc hoàn thành. Vet được ghi khi `PENDING` hoặc tự nguyện với `NOT_REQUIRED`. Khi đã `RECORDED` hoặc `OVERDUE`, form không mở lại. Ghi chú nội bộ và người xác nhận được ẩn với Owner.
 
-Đánh giá dùng JSON nếu không có file và multipart nếu có video. Xem [hợp đồng video](../docs/FLOW_02_TRAINING_VIDEO_UPLOAD.md). Sinh hiệu chỉ ghi một lần. FE đọc `recordedAt` từ phản hồi lưu và `vitalsRecordedAt` từ chi tiết buổi tập. Khi nhận `409 VITALS_ALREADY_RECORDED`, FE tải lại kết quả. Vận tốc và cân nặng có thể để trống. Nếu nhập, cả hai phải dương và lần lượt không quá 90 km/h, 1.500 kg.
+Đánh giá dùng JSON nếu không có file và multipart nếu có video. Xem [hợp đồng video](./frontend/RaceHorse/docs/FLOW_02_TRAINING_VIDEO_UPLOAD.md). Sinh hiệu chỉ ghi một lần. FE đọc `recordedAt` từ phản hồi lưu và `vitalsRecordedAt` từ chi tiết buổi tập. Khi nhận `409 VITALS_ALREADY_RECORDED`, FE tải lại kết quả. Vận tốc và cân nặng có thể để trống. Nếu nhập, cả hai phải dương và lần lượt không quá 90 km/h, 1.500 kg.
 
 Chủ ngựa xem lịch mới nhất qua `GET /api/owner/horses/{horseId}/training-sessions?page=0&size=20`. Chỉ hiện kết quả sau khi HLV đánh giá. Thông báo cho chủ ngựa dùng `/owner/training-sessions/{id}`, thông báo bác sĩ dùng `/vet/training-sessions/{id}`.
 
@@ -226,11 +226,11 @@ FE gửi thuốc cùng phiếu khám. API phụ trách trừ kho, ghi chi phí, 
 
 ## Endpoint còn thiếu hoặc chưa tích hợp
 
-Cập nhật Flow 1 theo BE `main` (`de9ca47`). Khi hẹn hoặc đổi lịch khám, gửi `arrivalDate` và `shiftType`. Bỏ trống `vetId` để BE tự chọn bác sĩ đang trực. Xem [đối chiếu Flow 1](../docs/FLOW_1_ENDPOINT_GAPS.md). Sau khi bác sĩ xác nhận đủ điều kiện, manager chọn ô trống còn hoạt động hoặc ô trống giữ riêng cho hồ sơ. Gửi `stallId` đã chọn qua `POST /api/admissions/{id}/admit`.
+Cập nhật Flow 1 theo BE `main` (`de9ca47`). Khi hẹn hoặc đổi lịch khám, gửi `arrivalDate` và `shiftType`. Bỏ trống `vetId` để BE tự chọn bác sĩ đang trực. Xem [đối chiếu Flow 1](./frontend/RaceHorse/docs/FLOW_1_ENDPOINT_GAPS.md). Sau khi bác sĩ xác nhận đủ điều kiện, manager chọn ô trống còn hoạt động hoặc ô trống giữ riêng cho hồ sơ. Gửi `stallId` đã chọn qua `POST /api/admissions/{id}/admit`.
 
 ### Đối chiếu lịch sử với BE `637d253`
 
-Đối chiếu [Flow 1–3 trong README gốc](../../../README.md). Các dòng dưới mô tả thao tác còn thiếu; method/URL mới cần thống nhất với backend trước khi viết service. Tên service là vị trí đề xuất khi triển khai, chưa phải file có sẵn.
+Đối chiếu [Flow 1–3 trong README gốc](./README.md). Các dòng dưới mô tả thao tác còn thiếu; method/URL mới cần thống nhất với backend trước khi viết service. Tên service là vị trí đề xuất khi triển khai, chưa phải file có sẵn.
 
 | Nhóm chức năng | Phần còn thiếu trong hợp đồng/tích hợp | Vị trí frontend dự kiến |
 | --- | --- | --- |
@@ -245,7 +245,7 @@ Cập nhật Flow 1 theo BE `main` (`de9ca47`). Khi hẹn hoặc đổi lịch k
 
 Bằng chứng: backend có entity `MedicalRecord` phục vụ khám nhập chuồng, nhưng chưa có controller cho giáo án, buổi tập, hồ sơ y tế tổng quát, đơn thuốc, chấn thương hoặc khóa tập. `Horse` có trường `trainingLocked` nhưng `HorseResponse` hiện chưa trả trường đó; đây còn là thiếu dữ liệu response cần chốt cùng API khóa tập.
 
-Ở frontend, [TrainingProgress.jsx](../src/pages/horse-owner/TrainingProgress/TrainingProgress.jsx), [HealthRecords.jsx](../src/pages/veterinarian/MedicalRecords/HealthRecords.jsx), [Prescriptions.jsx](../src/pages/veterinarian/Treatments/Prescriptions.jsx), [TrainingLocks.jsx](../src/pages/veterinarian/TrainingLocks/TrainingLocks.jsx) và [CareSchedule.jsx](../src/pages/veterinarian/PreventiveCare/CareSchedule.jsx) còn dùng dữ liệu/xử lý demo. Các trang này chưa được nối vào điều hướng hiện tại; khu thú y hiện hiển thị khám nhập chuồng. Vì vậy cần bổ sung cả API, service và UI để hoàn thành các luồng trên.
+Ở frontend, [TrainingProgress.jsx](./frontend/RaceHorse/src/pages/horse-owner/TrainingProgress/TrainingProgress.jsx), [HealthRecords.jsx](./frontend/RaceHorse/src/pages/veterinarian/MedicalRecords/HealthRecords.jsx), [Prescriptions.jsx](./frontend/RaceHorse/src/pages/veterinarian/Treatments/Prescriptions.jsx), [TrainingLocks.jsx](./frontend/RaceHorse/src/pages/veterinarian/TrainingLocks/TrainingLocks.jsx) và [CareSchedule.jsx](./frontend/RaceHorse/src/pages/veterinarian/PreventiveCare/CareSchedule.jsx) còn dùng dữ liệu/xử lý demo. Các trang này chưa được nối vào điều hướng hiện tại; khu thú y hiện hiển thị khám nhập chuồng. Vì vậy cần bổ sung cả API, service và UI để hoàn thành các luồng trên.
 
 ### Các lưu ý khác khi ghi nhận phần thiếu
 
@@ -284,4 +284,4 @@ rg -n 'getHorse' src api
 
 `VITE_API_BASE_URL` là địa chỉ backend dùng chung. Nếu để trống, Vite gửi `/api` và `/uploads` qua proxy tới `http://localhost:8080` trong dev và preview. Proxy dành riêng đường dẫn module `.js` dưới `/api/` cho Vite.
 
-Khi build để gọi backend ở origin khác, đặt `VITE_API_BASE_URL` trước lúc build và cấu hình CORS phía backend. Xem [README frontend](../README.md) và [Swagger UI của backend local](http://localhost:8080/swagger-ui/index.html).
+Khi build để gọi backend ở origin khác, đặt `VITE_API_BASE_URL` trước lúc build và cấu hình CORS phía backend. Xem [README frontend](./frontend/RaceHorse/README.md) và [Swagger UI của backend local](http://localhost:8080/swagger-ui/index.html).
