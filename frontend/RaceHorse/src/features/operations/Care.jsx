@@ -56,7 +56,9 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
   const horseChoices = new Map((tasks.data ?? []).map(t => [t.horseId, t.horseName + ' · ' + t.horseCode]))
   const people = new Map((tasks.data ?? []).filter(t => t.groomId).map(t => [t.groomId, t.groomName]))
   const assigned = filterTasks(tasks.data ?? [], '', horse, employee)
+  const requestedTask = groom && new URLSearchParams(window.location.search).get('taskId')
   const visible = filterTasks(assigned, filter, '', '')
+  if (requestedTask) visible.sort((a, b) => Number(String(b.id) === requestedTask) - Number(String(a.id) === requestedTask))
   function clearFilters() {
     setFilter('')
     setHorse('')
@@ -91,6 +93,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
     {tasks.data && <TaskProgress tasks={assigned} value={filter} onFilter={setFilter} />}
     <Records query={tasks} rows={tasks.data && visible} empty={tasks.data?.length ? 'Không có việc phù hợp với bộ lọc.' : 'Chưa có việc chăm sóc trong ngày này.'}>{task =>
       <article key={task.id} data-overdue={task.overdue}>
+        {requestedTask === String(task.id) && <strong>Đã chọn từ thời khóa biểu</strong>}
         <div><h3>{task.dueTime?.slice(0, 5) || 'Trong ngày'} · {task.taskTypeName} {task.mealName} · {task.horseName}</h3>
           <small>{[task.stallCode, task.groomName || 'Chưa giao', task.statusName, task.overdue && 'Quá giờ'].filter(Boolean).join(' · ')}</small>
           {task.taskType === 'MEDICATION' && task.status === 'PENDING' && <strong className="op-dose">Liều theo đơn</strong>}

@@ -1,0 +1,14 @@
+.mc-panel { scroll-margin-top: 6rem; overflow-wrap: anywhere; }
+.mc-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
+.mc-days > div, .mc-item, .mc-history {
+  border: 1px solid var(--vet-line);
+  background: var(--vet-subtle);
+  border-radius: .75rem;
+  padding: .8rem;
+}
+.mc-days > div[data-today="true"] { border-color: var(--vet-brand); background: var(--vet-tint); }
+.mc-panel summary { cursor: pointer; color: var(--vet-brand); font-weight: 600; }
+.mc-days details { margin-top: .45rem; font-size: .86rem; }
+.mc-history ul { padding-left: 1.2rem; }
+.mc-item { display: grid; gap: .6rem; min-width: 0; }
+.mc-item input[readonly] { background: var(--vet-tint); }

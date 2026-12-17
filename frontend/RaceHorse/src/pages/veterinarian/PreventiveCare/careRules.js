@@ -1,3 +1,14 @@
+export function assignedCare(vetId, roster = [], schedules = [], areas = []) {
+  const horses = roster.filter(horse => vetId != null && horse.vetId != null && horse.id != null && String(horse.vetId) === String(vetId))
+  const ids = new Set(horses.map(horse => String(horse.id)))
+  const assigned = row => ids.has(String(row.horseId))
+  const scopedAreas = areas.flatMap(area => {
+    const rows = area.horses.filter(assigned)
+    return rows.length ? [{ ...area, horses: rows, horseCount: rows.length }] : []
+  })
+  return { horses, schedules: schedules.filter(assigned), areas: scopedAreas }
+}
+
 // Build the board from the full calendar so filtering one horse never changes other horses' totals.
 export function careAreas(horses, schedules, today) {
   const areas = new Map()

@@ -73,7 +73,9 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   const [stallId, setStallId] = useState('')
   const admitting = action === 'admit'
   const stalls = useApiQuery(listManagedStalls, token, { enabled: admitting })
-  const workload = useApiQuery(listStaffWorkload, token, { enabled: action === 'admit' && !registrationOnly })
+  const workload = useApiQuery(listStaffWorkload, token, { enabled: admitting })
+  const trainersFull = workload.data?.trainers.length > 0 && workload.data.trainers.every(person => person.full)
+  const staffReady = workload.data && !workload.loading && !workload.error && !trainersFull
   const availableStalls = stallChoices(stalls.data ?? [], dossier)
   const target = availableStalls.find((stall) => String(stall.id) === stallId)
   const today = getOwnerToday()
@@ -81,7 +83,8 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   const selectsArrivalDate = arrivalActions.includes(action)
   const changesVet = action === 'assigned-vet'
   const usesVetShifts = selectsArrivalDate || changesVet
-  const shifts = useApiQuery(listVetShifts, token, { id: arrivalDate, enabled: usesVetShifts && Boolean(arrivalDate && shiftType) })
+  const emergencyOnly = new Date(arrivalDate).getUTCDay() === 0
+  const shifts = useApiQuery(listVetShifts, token, { id: arrivalDate, enabled: usesVetShifts && !emergencyOnly && Boolean(arrivalDate && shiftType) })
   const onDuty = shifts.data?.filter((shift) => shift.shiftDate === arrivalDate && shift.shiftType === shiftType) ?? []
   const shiftUnavailable = usesVetShifts && (!onDuty.length || shifts.loading || Boolean(shifts.error))
   const examApproved = canAdmit(dossier, today)
@@ -131,7 +134,10 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
     setArrivalDate(value === 'assigned-vet' || dossier?.arrivalDate >= today ? dossier?.arrivalDate ?? '' : today)
     setShiftType(dossier?.shiftType ?? '')
     setStallId('')
-    if (value === 'admit') stalls.reload()
+    if (value === 'admit') {
+      stalls.reload()
+      workload.reload()
+    }
     setAction(value)
   }
 
@@ -145,6 +151,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
     } else if (action === 'papers-check') {
       body = { papersMatch: true, scannedMicrochipId: fields.get('scannedMicrochipId') || null }
     } else if (admitting) {
+      if (!staffReady) return
       if (!examApproved || !target) {
         setError('Vui lòng chọn ô chuồng còn trống.')
         return
@@ -192,6 +199,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
       if (admitting && [400, 404, 409].includes(requestError.status)) {
         setStallId('')
         stalls.reload()
+        workload.reload()
         setAction('')
         review.reload()
       }
@@ -266,7 +274,8 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
                 )}
                 {stalls.data && <StallSelect stalls={availableStalls} value={target ? stallId : ''} onChange={setStallId}
                   disabled={pending} />}
-                {!registrationOnly && <ResponsibleStaffFields query={workload} />}
+                <ResponsibleStaffFields query={workload} pending={pending} />
+                {trainersFull && <p role="alert">Tất cả HLV đã đạt giới hạn. Hãy đưa hồ sơ vào hàng chờ thiếu nhân sự.</p>}
               </>
             )}
             {selectsArrivalDate && <>
@@ -277,7 +286,8 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
               </select></label>
               {sendingForExam && <label>Lý do bỏ qua hàng chờ (nếu còn hồ sơ đứng trước)<textarea name="skipReason" maxLength={500} /></label>}
             </>}
-            {usesVetShifts && shiftType && <>
+            {usesVetShifts && emergencyOnly && <p role="alert">Chủ nhật chỉ trực cấp cứu. Vui lòng chọn ngày khác để khám nhập chuồng.</p>}
+            {usesVetShifts && shiftType && !emergencyOnly && <>
               <QueryFeedback query={shifts} loadingLabel="Đang tải lịch trực thú y…" />
               {changesVet && <label>Bác sĩ khám<select name="vetId" defaultValue="" required disabled={shiftUnavailable}>
                 <option value="" disabled>Chọn bác sĩ trực</option>
@@ -295,7 +305,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
             {['reject', 'return'].includes(action) && <label className="mgr-field-full">Lý do<textarea name="reason" maxLength={500} required /></label>}
             {error && <p className="mgr-form-error" role="alert">{error}</p>}
             <div className="mgr-list-tools mgr-field-actions">
-              <button className={action === 'reject' ? 'mgr-primary-button mgr-danger' : 'mgr-primary-button'} type="submit" disabled={pending || (admitting && (!examApproved || !target)) || shiftUnavailable}>
+              <button className={action === 'reject' ? 'mgr-primary-button mgr-danger' : 'mgr-primary-button'} type="submit" disabled={pending || (admitting && (!examApproved || !target || !staffReady)) || shiftUnavailable}>
                 {pending ? 'Đang lưu…' : admitting ? 'Xác nhận nhập chuồng' : sendingForExam ? 'Gửi lịch khám cho bác sĩ' : reviewActions[action][0]}
               </button>
               <button className="mgr-secondary-button" type="button" disabled={pending} onClick={() => { setAction(''); setError('') }}>Hủy</button>

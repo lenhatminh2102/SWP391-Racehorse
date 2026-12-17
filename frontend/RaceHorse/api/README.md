@@ -204,6 +204,8 @@ Phiên đăng nhập lưu token và thời điểm hết hạn trong localStorag
 | --- | --- | --- |
 | Sự cố | `GET/POST /api/incidents`, `GET /api/incidents/reportable-horses`, `GET /api/incidents/{id}`, `POST /api/incidents/{id}/{acknowledge,exam,close}` | `incidentService.js` |
 | Khám và điều trị | `GET /api/treatment/{queue,injury-locations,health-map}`, `GET /api/routine-exams/schedule`, `POST /api/horses/{id}/{routine-exams,treatment-exams}` | `medicalRecordsService.js` |
+| Kế hoạch theo bệnh án | `GET /api/horses/{id}/monitoring-plan`, `monitoring` kèm phiếu sự cố hoặc điều trị, `followUpDate` ngoài kế hoạch khi hẹn tái khám | `getMonitoringPlan`, `recordTreatmentExam`, `updateIncident` |
+| Phiếu theo ca | `GET /api/horses/{id}/injury-checks?weekOf=YYYY-MM-DD`, `POST /api/horses/{id}/injury-checks?planId=...`, `POST /api/horses/{id}/injury-checks/plans` | `getCheckWeek`, `saveInjuryCheck`, `saveCheckTemplate` |
 | Lịch sử bệnh án | `GET /api/horses/{id}/medical-history`, `PATCH /api/medical-records/{id}`, `POST /api/medical-records/{id}/notes` | `horseService.js`, `medicalRecordsService.js` |
 | Thuốc và chi phí | `GET /api/supplies?category=MEDICINE`, `GET /api/supplies/stocks`, `GET /api/horses/{id}/costs?month=YYYY-MM` | `medicalInventoryService.js` |
 | Khóa tập | `GET/POST /api/horses/{id}/training-lock`, `POST /api/horses/{id}/training-lock/lift` | `trainingLockService.js` |

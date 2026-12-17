@@ -38,7 +38,8 @@ export default function VetDashboard({ token }) {
     <div className="dashboard-overview">
       <DashboardHeading title="Tổng quan thú y" description="Kiểm tra lịch khám nhập chuồng và các cảnh báo sau buổi tập." image={stablePortrait} featured
         controls={<div className="dashboard-date"><VetIcon name="calendar" /><div><span>Hôm nay</span><time dateTime={today}>{formatExamDay(today)}</time></div></div>}>
-        <a className="vet-button vet-primary" href={medicalPaths.admissions}><VetIcon name="clipboard" />Mở hàng chờ khám</a>
+        <a className="vet-button vet-primary" href="/medical/schedule"><VetIcon name="calendar" />Xem thời khóa biểu</a>
+        <a className="vet-button" href={medicalPaths.admissions}><VetIcon name="clipboard" />Mở hàng chờ khám</a>
         <a className="vet-button" href={medicalPaths.health}><VetIcon name="cross" />Khám và điều trị</a>
         <a className="vet-button" href={medicalPaths.incidents}><VetIcon name="bell" />Sự cố chuồng trại</a>
       </DashboardHeading>
