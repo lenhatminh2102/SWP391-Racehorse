@@ -92,7 +92,15 @@ export function canScheduleTrainingSession(plan, role, userId, today = getOwnerT
 }
 
 export function canRequestTrainingCancellation(session, now = Date.now()) {
-  return ['PLANNED', 'BLOCKED'].includes(session?.status) && !hasTrainingShiftStarted(session, now)
+  return Boolean(session?.sessionDate) && ['PLANNED', 'BLOCKED'].includes(session.status) && !hasTrainingShiftStarted(session, now)
+}
+
+export const trainingConflictMessages = {
+  CANCEL_REQUEST_EXISTS: 'Buổi tập này đã có yêu cầu hủy đang chờ HLV xử lý.',
+  CANCEL_REQUEST_CLOSED: 'Yêu cầu đã được xử lý hoặc hết hiệu lực.',
+  SESSION_STARTED: 'Ca tập đã bắt đầu, không thể hủy theo yêu cầu.',
+  SESSION_NOT_CANCELABLE: 'Buổi tập không còn ở trạng thái cho phép yêu cầu hủy.',
+  TRAINING_DAY_LOCKED: 'Ca tập đã bắt đầu. Không thể sửa, dời hoặc hủy buổi tập này.',
 }
 
 export function trainingRestriction(health, intensity, action) {
@@ -148,6 +156,7 @@ export function trainingNotificationPath(path, role) {
   }
   if (path === '/training/schedule') {
     if (role === 'HEAD_TRAINER') return '/training?view=schedule'
+    if (role === 'CLUB_MANAGER') return '/manager/training?view=schedule'
     if (role === 'GROOM') return groomTrainingPath
     if (role === 'VETERINARIAN') return '/medical/training?view=schedule'
   }
