@@ -38,7 +38,8 @@ const featuredHorses = [
   {
     name: 'Gió Bấc', breed: 'THOROUGHBRED', sex: 'MALE',
     photo: 'https://upload.wikimedia.org/wikipedia/commons/d/de/Nokota_Horses_cropped.jpg',
-    source: 'https://commons.wikimedia.org/wiki/File:Nokota_Horses_cropped.jpg', credit: 'François Marchal, cắt ảnh bởi Dana boomer',
+    source: 'https://commons.wikimedia.org/wiki/File:Nokota_Horses_cropped.jpg',
+    credit: 'François Marchal, cắt ảnh bởi Dana boomer',
     license: 'https://creativecommons.org/licenses/by-sa/3.0/',
   },
 ]
@@ -93,8 +94,12 @@ export default function HomeClubSections({ workspacePath, token }) {
       <div className="wrap home-shell">
         <div className="home-club-heading"><h2 id="home-horses-title">Ngựa trong CLB</h2></div>
         <ul className="home-horse-grid">
-          {featuredHorses.map(({ name, breed, sex, photo, source }) => <li key={name}>
-            <HorsePortrait photo={photo} name={source ? undefined : name} className="home-horse-photo" />
+          {featuredHorses.map(({ name, breed, sex, photo, source, credit }) => <li key={name}>
+            {source ? (
+              <a href={source} title={credit} aria-label={`Nguồn ảnh ${name} · ${credit}`} target="_blank" rel="noreferrer">
+                <HorsePortrait photo={photo} className="home-horse-photo" />
+              </a>
+            ) : <HorsePortrait photo={photo} name={name} className="home-horse-photo" />}
             <div className="home-horse-info">
               <h3>{name}</h3>
               <p>{horseBreeds[breed]} · {horseSexes[sex]}</p>
