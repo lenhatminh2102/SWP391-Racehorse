@@ -106,3 +106,12 @@
   .ops .op-tabs { gap: 4px 12px; }
   .ops label, .ops .op-tools { max-width: 100%; }
 }
+
+.ops .op-due { display: grid; gap: 12px; margin-bottom: 24px; }
+.ops .op-due h2 { margin: 0; }
+.ops .op-package-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+.ops .op-package-option { display: grid; gap: 8px; align-content: start; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.ops .op-package-option[data-chosen] { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
+.ops .op-package-option h4 { margin: 0; }
+.ops .op-package-option ul, .ops .op-list ul { margin: 0; padding-left: 18px; }
+.ops [data-tone="danger"] { color: #b42318; }

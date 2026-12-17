@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" viewBox="0 0 320 176">
+  <style>
+    .stride { transform-origin: 158px 90px }
+    .head { transform-origin: 188px 84px }
+    .tail { transform-origin: 111px 81px }
+    .mane { transform-origin: 210px 56px }
+    .far { --delay: -85ms; color: #6a301e }
+    .near { color: #a44d26 }
+    .front { transform: rotate(-57deg) }
+    .knee { transform-origin: 0 32px; transform: rotate(12deg) }
+    .hind { transform: rotate(61deg) }
+    .hock { transform-origin: 0 32px; transform: rotate(-15deg) }
+    .shadow { transform-origin: 160px 152px }
+    /* External SVG backgrounds may not inherit the page's motion preference. */
+    :target * { animation: none !important }
+    .far .front { transform: rotate(-32deg) }
+    .far .hind { transform: rotate(38deg) }
+    @media (prefers-reduced-motion: no-preference) {
+      .stride, .head, .mane, .tail, .front, .knee, .hind, .hock, .shadow, .dust {
+        animation: 680ms linear var(--delay, 0s) infinite;
+      }
+      .stride { animation-name: stride }
+      .head { animation-name: nod }
+      .mane { animation-name: stream }
+      .tail { animation-name: swish }
+      .front { animation-name: reach }
+      .knee { animation-name: fold }
+      .hind { animation-name: push }
+      .hock { animation-name: tuck }
+      .shadow { animation-name: shade }
+      .dust { animation-name: scatter }
+      .fence { animation: pass 850ms linear infinite }
+      .track { animation: pass 340ms linear infinite }
+    }
+    @keyframes stride {
+      0%,100% { transform: translateY(1px) rotate(-2deg) }
+      22% { transform: translateY(1px) rotate(5deg) }
+      48% { transform: translateY(-6px) rotate(1deg) }
+      72% { transform: translateY(1px) rotate(-5deg) }
+      88% { transform: translateY(3px) rotate(-4deg) }
+    }
+    @keyframes nod { 0%,100% { transform: rotate(2deg) } 30% { transform: rotate(-2deg) } 68% { transform: rotate(-6deg) } }
+    @keyframes stream { 0%,100% { transform: rotate(3deg) } 50% { transform: rotate(-6deg) } }
+    @keyframes swish { 0%,100% { transform: rotate(-6deg) } 45% { transform: rotate(12deg) } }
+    @keyframes reach {
+      0%,100% { transform: rotate(-57deg) } 12% { transform: rotate(-39deg) }
+      28% { transform: rotate(-4deg) } 46% { transform: rotate(37deg) }
+      56% { transform: rotate(21deg) } 74% { transform: rotate(-57deg) }
+      86% { transform: rotate(-73deg) }
+    }
+    @keyframes fold {
+      0%,100% { transform: rotate(12deg) } 15%,44% { transform: rotate(0deg) }
+      56% { transform: rotate(56deg) } 71% { transform: rotate(134deg) }
+      83% { transform: rotate(107deg) } 92% { transform: rotate(50deg) }
+    }
+    @keyframes push {
+      0%,100% { transform: rotate(61deg) } 14% { transform: rotate(51deg) }
+      30% { transform: rotate(16deg) } 50% { transform: rotate(-14deg) }
+      61% { transform: rotate(-17deg) } 78% { transform: rotate(4deg) }
+      90% { transform: rotate(39deg) }
+    }
+    @keyframes tuck {
+      0%,100% { transform: rotate(-15deg) } 16% { transform: rotate(6deg) }
+      30% { transform: rotate(-10deg) } 49% { transform: rotate(-50deg) }
+      60% { transform: rotate(-32deg) } 78% { transform: rotate(-7deg) }
+      91% { transform: rotate(-13deg) }
+    }
+    @keyframes shade { 0%,100% { transform: scaleX(1.08) } 50% { transform: scaleX(.7); opacity: .55 } }
+    @keyframes pass { to { transform: translateX(-52px) } }
+    @keyframes scatter {
+      0%,65%,100% { opacity: 0 }
+      66% { transform: translate(0,0); opacity: .9 }
+      100% { transform: translate(-50px,-12px) }
+    }
+  </style>
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffcf88"/><stop offset="1" stop-color="#fff0d3"/>
+    </linearGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2=".28" y2="1">
+      <stop stop-color="#d07b3c"/><stop offset=".52" stop-color="#ad5227"/><stop offset="1" stop-color="#843a20"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".2" stop-color="white"/>
+      <stop offset=".8" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="edges"><path fill="url(#fade)" d="M0 0h320v176H0z"/></mask>
+    <g id="post"><path d="M0 100h4v44H0z"/><path d="M0 100l2-2 2 2z"/></g>
+    <g id="ground"><path d="M0 156h17m6-10h7m5 14h14" stroke="#d38d51" stroke-width="2" stroke-linecap="round"/></g>
+    <path id="foreleg" fill="currentColor" d="M-10-4Q-9 6-6 15L-3 31Q-4 37 2 35L3 31Q4 16 9 9L11-4Z"/>
+    <path id="backleg" fill="currentColor" d="M-14-6Q-15 7-8 17L-4 31Q-6 36 0 36L4 30Q6 23 13 15L13-3Z"/>
+    <g id="shin">
+      <path d="M-3 31Q0 27 3 31L2 49L4 57L0 56Q-4 53-2 49Z" fill="#532617"/>
+      <path d="M-2 47L2 46Q1 51 4 55L0 57Q-4 53-2 47" fill="#ffdfaf"/>
+      <path d="M-1 55L4 54L9 59Q6 61 0 60Z" fill="#341d19"/>
+    </g>
+  </defs>
+  <!-- The rails and track scroll at different speeds behind the gallop. -->
+  <g mask="url(#edges)">
+    <circle cx="161" cy="88" r="73" fill="url(#sun)"/>
+    <path d="M60 49h69m-21-12h40m47 17h75" stroke="#fff6e9" stroke-width="4" stroke-linecap="round"/>
+    <path d="M0 116Q50 66 105 89T203 91T320 95V143H0" fill="#f6d6a4"/>
+    <path d="M0 126Q61 97 128 112T244 110T320 118V146H0" fill="#e9b87e"/>
+    <g class="fence" fill="#fff4dd">
+      <use href="#post"/><use href="#post" x="52"/><use href="#post" x="104"/><use href="#post" x="156"/>
+      <use href="#post" x="208"/><use href="#post" x="260"/><use href="#post" x="312"/><use href="#post" x="364"/>
+      <path d="M0 106h380v4H0zm0 17h380v3H0z"/>
+    </g>
+    <path d="M0 140H320V152Q160 177 0 152Z" fill="#f6d6aa"/>
+    <g class="track" opacity=".6">
+      <use href="#ground"/><use href="#ground" x="52"/><use href="#ground" x="104"/><use href="#ground" x="156"/>
+      <use href="#ground" x="208"/><use href="#ground" x="260"/><use href="#ground" x="312"/><use href="#ground" x="364"/>
+    </g>
+    <ellipse class="shadow" cx="160" cy="152" rx="78" ry="4" fill="#a45329" opacity=".38"/>
+    <g class="dust" fill="#cb8b50"><circle cx="103" cy="150" r="3"/><circle cx="90" cy="145" r="2"/><circle cx="112" cy="146" r="1.6"/></g>
+  </g>
+  <g class="stride">
+    <g class="far">
+      <g transform="translate(187 90)"><g class="front"><use href="#foreleg"/><use class="knee" href="#shin"/></g></g>
+      <g transform="translate(127 90)"><g class="hind"><use href="#backleg"/><use class="hock" href="#shin"/></g></g>
+    </g>
+    <g class="tail">
+      <path fill="#421f17" d="M117 79C97 62 90 78 74 74Q57 68 39 85Q50 80 61 81Q44 85 34 98C59 84 75 101 95 85L84 94Q99 91 108 83L119 85Z"/>
+      <path fill="#79371d" d="M109 78C88 76 88 88 60 85C86 93 95 80 109 78"/>
+    </g>
+    <g class="near">
+      <g transform="translate(122 90)"><g class="hind"><use href="#backleg"/><use class="hock" href="#shin"/></g></g>
+      <g transform="translate(191 90)"><g class="front"><use href="#foreleg"/><use class="knee" href="#shin"/></g></g>
+    </g>
+    <path fill="url(#coat)" d="M107 88C108 75 120 67 138 72Q159 78 177 71C191 64 207 72 205 88Q204 99 195 103Q185 103 175 107Q157 115 135 104C122 111 104 104 107 88Z"/>
+    <path fill="#df8c4a" d="M112 84Q124 66 145 78Q126 74 112 84"/>
+    <path fill="#81321b" d="M136 103Q152 95 141 83Q147 93 132 101L119 104Q129 107 136 103M176 81Q169 98 187 102Q176 96 176 81"/>
+    <g class="head">
+      <g class="mane" fill="#3e201a">
+        <path d="M221 44Q209 37 192 48Q181 53 166 49L173 55Q159 54 147 63L158 62Q149 68 136 66Q154 75 169 66L160 73Q179 73 192 65L205 64Z"/>
+        <path d="M203 47Q182 63 167 58Q182 67 203 47" fill="#874526"/>
+      </g>
+      <path fill="#713117" d="M215 50L210 35Q220 40 221 47Z"/>
+      <path fill="url(#coat)" d="M166 76C185 68 196 47 215 45L225 44L234 35L232 49Q237 52 237 58L251 75Q254 79 249 83L245 86Q241 88 238 81L226 75Q215 75 214 63Q207 74 205 89L187 95Z"/>
+      <path fill="#74341e" d="M179 83Q191 82 208 61Q195 86 187 87Z"/>
+      <path fill="#f2a35d" d="M187 69Q206 47 219 48Q207 48 187 69"/>
+      <path fill="#44221b" d="M212 46Q225 40 239 51L231 49L237 55Q225 51 212 46"/>
+      <path fill="#ffe7bf" d="M233 53L237 57L239 64L249 76L244 77Q242 68 235 63Z"/>
+      <path fill="#4a241b" d="M239 82L245 73Q254 76 251 81L246 86Q240 89 239 82"/>
+      <circle cx="230" cy="60" r="2.1" fill="#301913"/>
+      <circle cx="230.6" cy="59.4" r=".7" fill="white"/>
+      <ellipse cx="248" cy="78" rx="1.2" ry="1.7" fill="#1e1411"/>
+    </g>
+  </g>
+</svg>

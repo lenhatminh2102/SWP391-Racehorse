@@ -5,13 +5,24 @@ import liquidType from '../../assets/liquidType.mjs'
 import { useEffect, useState } from 'react'
 import { logout as logoutUser } from '../../../api/authService.js'
 import { getWorkspacePath } from '../../routes/workspaceRoutes.js'
+import HomeClubSections from './HomeClubSections.jsx'
 import './Home.css'
 
 const sections = [
   { id: 'gioi-thieu', label: 'Trang chủ' },
-  { id: 'tinh-nang', label: 'Tính năng' },
+  { id: 'dich-vu-cham-soc', label: 'Dịch vụ chăm sóc' },
+  { id: 'bang-gia', label: 'Bảng giá' },
+  { id: 'ngua-trong-clb', label: 'Ngựa trong CLB' },
   { id: 'loi-ich', label: 'Vai trò' },
 ]
+
+const demoLocationAddress = 'Đường liên thôn 8 và thôn 4, xã Cư Êbur, TP. Buôn Ma Thuột, Đắk Lắk'
+const demoLocation = 'Đoàn Thành Horse Farm, Buôn Ma Thuột, Đắk Lắk'
+const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_EMBED_KEY?.trim()
+const mapsLink = 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: demoLocation })
+const mapFrame = mapsKey
+  ? 'https://www.google.com/maps/embed/v1/place?' + new URLSearchParams({ key: mapsKey, q: demoLocation, language: 'vi' })
+  : 'https://www.google.com/maps?' + new URLSearchParams({ q: demoLocation, output: 'embed', hl: 'vi' })
 
 const previewViews = [
   {
@@ -110,7 +121,7 @@ function ProductPreview({ viewId, setViewId }) {
   )
 }
 
-export default function Home({ user = null }) {
+export default function Home({ user = null, token }) {
   const [viewId, setViewId] = useState(previewViews[0].id)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const workspacePath = getWorkspacePath(user?.role)
@@ -184,7 +195,7 @@ export default function Home({ user = null }) {
                 <a className="home-action" href={workspacePath || '/register'}>
                   {workspacePath ? 'Mở khu vực của tôi' : 'Đăng ký chủ ngựa'} <HomeArrow diagonal />
                 </a>
-                <a className="home-discover" href="#tinh-nang">Khám phá <HomeArrow /></a>
+                <a className="home-discover" href="#dich-vu-cham-soc">Xem dịch vụ <HomeArrow /></a>
               </div>
             </div>
             <nav className="home-shortcuts tw:grid tw:grid-cols-3" aria-label="Xem trước tính năng">
@@ -201,6 +212,8 @@ export default function Home({ user = null }) {
             </nav>
           </div>
         </section>
+
+        <HomeClubSections workspacePath={workspacePath} token={token} />
 
         <section id="tinh-nang" className="home-product" aria-labelledby="home-product-title">
           <div id="nghiep-vu" className="wrap home-shell home-product-inner">
@@ -228,14 +241,52 @@ export default function Home({ user = null }) {
         </section>
       </main>
 
-      <footer className="home-footer closing">
+      <footer className="home-footer">
         <div className="wrap home-shell home-footer-inner">
-          <a className="home-wordmark" href="#trang-chu" aria-label="HorseMaster, về đầu trang">
-            <img src={horseMasterLogo} alt="" width="34" height="34" />
-            <span>HorseMaster</span>
-          </a>
-          <HomeNavigation label="Điều hướng cuối trang" className="home-nav home-footer-nav" />
-          <p>© {new Date().getFullYear()} HorseMaster · <a href="https://www.pexels.com/photo/1996333/">Ảnh Pexels</a></p>
+          <div className="home-footer-brand">
+            <a className="home-wordmark" href="#trang-chu" aria-label="HorseMaster, về đầu trang">
+              <img src={horseMasterLogo} alt="" width="40" height="40" />
+              <span>HorseMaster</span>
+            </a>
+            <p>Quản lý hồ sơ, huấn luyện và chăm sóc ngựa đua tại câu lạc bộ.</p>
+          </div>
+          <div className="home-footer-links">
+            <h2>Khám phá</h2>
+            <HomeNavigation label="Điều hướng cuối trang" className="home-nav home-footer-nav" />
+          </div>
+          <section className="home-footer-location" aria-labelledby="home-location-heading">
+            <h2 id="home-location-heading">Bản đồ HorseMaster</h2>
+            <iframe
+              className="home-footer-map"
+              title="Bản đồ vị trí HorseMaster"
+              src={mapFrame}
+              width="600"
+              height="240"
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+            />
+          </section>
+        </div>
+        <div className="home-footer-info">
+          <div className="wrap home-shell home-footer-info-inner">
+            <div className="home-footer-info-item">
+              <span>Địa chỉ HorseMaster</span>
+              <p>{demoLocationAddress}</p>
+            </div>
+            <a className="home-footer-info-item" href={mapsLink} target="_blank" rel="noreferrer">
+              <span>Chỉ đường</span>
+              <strong>Mở Google Maps <HomeArrow diagonal /></strong>
+            </a>
+            <a className="home-footer-info-item" href={workspacePath || '/login'}>
+              <span>Tài khoản</span>
+              <strong>{workspacePath ? 'Khu vực của tôi' : 'Đăng nhập HorseMaster'} <HomeArrow /></strong>
+            </a>
+          </div>
+        </div>
+        <div className="wrap home-shell home-footer-bottom">
+          <small>© {new Date().getFullYear()} HorseMaster</small>
+          <a href="https://www.pexels.com/photo/1996333/">Ảnh từ Pexels</a>
         </div>
       </footer>
     </div>

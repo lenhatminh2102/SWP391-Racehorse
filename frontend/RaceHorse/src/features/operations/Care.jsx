@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { careConfirmation, dietRequest } from '../../../api/operationFields.js'
 import { saveOperation } from '../../../api/operationsService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import { groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
 import { Action, DateRange, Field, HorseSelect, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
 import { linkedId, dateLabel, useApprovedHorses, useHorses, useResource } from './resources.js'
 import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath } from './workflowRules.js'
@@ -55,7 +56,9 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
   const horseChoices = new Map((tasks.data ?? []).map(t => [t.horseId, t.horseName + ' · ' + t.horseCode]))
   const people = new Map((tasks.data ?? []).filter(t => t.groomId).map(t => [t.groomId, t.groomName]))
   const assigned = filterTasks(tasks.data ?? [], '', horse, employee)
+  const requestedTask = groom && new URLSearchParams(window.location.search).get('taskId')
   const visible = filterTasks(assigned, filter, '', '')
+  if (requestedTask) visible.sort((a, b) => Number(String(b.id) === requestedTask) - Number(String(a.id) === requestedTask))
   function clearFilters() {
     setFilter('')
     setHorse('')
@@ -90,6 +93,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
     {tasks.data && <TaskProgress tasks={assigned} value={filter} onFilter={setFilter} />}
     <Records query={tasks} rows={tasks.data && visible} empty={tasks.data?.length ? 'Không có việc phù hợp với bộ lọc.' : 'Chưa có việc chăm sóc trong ngày này.'}>{task =>
       <article key={task.id} data-overdue={task.overdue}>
+        {requestedTask === String(task.id) && <strong>Đã chọn từ thời khóa biểu</strong>}
         <div><h3>{task.dueTime?.slice(0, 5) || 'Trong ngày'} · {task.taskTypeName} {task.mealName} · {task.horseName}</h3>
           <small>{[task.stallCode, task.groomName || 'Chưa giao', task.statusName, task.overdue && 'Quá giờ'].filter(Boolean).join(' · ')}</small>
           {task.taskType === 'MEDICATION' && task.status === 'PENDING' && <strong className="op-dose">Liều theo đơn</strong>}
@@ -102,7 +106,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
           {(!groom || reportable.data?.some(h => h.id === task.horseId)) && <>
             <button onClick={() => onHistory(String(task.horseId))}>Nhật ký ngựa</button>
             {groom && task.meal && <button onClick={() => onDiet(String(task.horseId))}>Xem khẩu phần</button>}
-            {groom && <a className="op-link" href={'/groom/incidents?reportHorse=' + task.horseId}>Báo sự cố</a>}
+            {groom && <a className="op-link" href={groomIncidentReportPath(task.horseId)}>Báo sự cố</a>}
           </>}
           {task.status === 'PENDING' && groom && <Action primary label={task.taskType === 'MEDICATION' ? 'Xác nhận cho thuốc' : 'Xác nhận đã làm'} title={task.horseName + ' · ' + task.taskTypeName}
             onSaved={saved} submit={fields => saveOperation(token, 'care-tasks/' + task.id + '/confirm', 'POST', careConfirmation(task, fields))}>
@@ -198,7 +202,7 @@ function ActiveDiet({ token, horse, setHorse }) {
       {allowed && <button onClick={diet.reload}>Làm mới</button>}
     </div>
     {!horse && <p className="op-muted">Chọn ngựa để xem khẩu phần đang áp dụng.</p>}
-    {horse && horses.data && !allowed && <p role="alert">Ngựa này không thuộc ô chuồng bạn phụ trách.</p>}
+    {horse && horses.data && !allowed && <p role="alert">Hôm nay bạn không phụ trách ngựa này.</p>}
     {allowed && (diet.error?.status === 404
       ? <p className="op-muted">Ngựa này chưa có khẩu phần đang áp dụng.</p>
       : <Notice query={diet} />)}

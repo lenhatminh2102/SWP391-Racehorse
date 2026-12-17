@@ -14,9 +14,17 @@ export function readMedicalId(value) {
   return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? value : null
 }
 
+export const groomHorsesPath = '/groom/horses'
+
+export function groomIncidentReportPath(horseId) {
+  return '/groom/incidents?' + new URLSearchParams({ reportHorse: horseId })
+}
+
 export function getMedicalNotificationPath(link, role, unreadId) {
   if (typeof link !== 'string') return null
   const prefix = rolePrefixes[role]
+  const groomHorse = readMedicalId(/^\/groom\/horses\/(\d+)$/.exec(link)?.[1])
+  if (groomHorse && role === 'GROOM') return groomHorsesPath + '?horseId=' + groomHorse
   if (link === '/groom/care-tasks' && role === 'GROOM') return prefix + '/daily'
   if (role === 'CLUB_MANAGER' && /^\/manager\/care-tasks(\?(overdue=true|status=MISSED))?$/.test(link)) {
     return link.replace('care-tasks', 'daily')
@@ -43,6 +51,9 @@ export function getMedicalNotificationPath(link, role, unreadId) {
   if (ownerHorse && role === 'HORSE_OWNER') return '/owner/health?horseId=' + ownerHorse
   const raceEntry = readMedicalId(/^\/race-entries\/(\d+)$/.exec(link)?.[1])
   if (raceEntry && ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(role)) return '/race-entries/' + raceEntry
+  if (/^\/(owner|manager)\/package-fees$/.test(link) && operationRole(link) === role) return link
+  if (link === '/manager/groom-leaves' && role === 'CLUB_MANAGER') return link
+  if (link === '/groom/leaves' && role === 'GROOM') return '/groom/groom-leaves'
   if (role !== 'VETERINARIAN') return null
   const careId = readMedicalId(/^\/vet\/preventive-care\/([1-9]\d*)$/.exec(link)?.[1])
   if (careId) return medicalPaths.care + '?careId=' + careId
@@ -70,7 +81,9 @@ const operationRoles = {
   races: ['HEAD_TRAINER', 'CLUB_MANAGER', 'HORSE_OWNER', 'VETERINARIAN'],
   inventory: ['CLUB_MANAGER', 'GROOM', 'VETERINARIAN'],
   finance: ['CLUB_MANAGER', 'HORSE_OWNER'],
+  'package-fees': ['CLUB_MANAGER', 'HORSE_OWNER'],
   routine: ['CLUB_MANAGER'],
+  'groom-leaves': ['CLUB_MANAGER', 'GROOM'],
 }
 
 export function operationRole(path) {
@@ -159,6 +172,7 @@ export function getLoginDestination(role, requested) {
     if (role && getMedicalSupportRole(path) === role) return requested
     if (getRaceEntryId(path) && ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(role)) return requested
     if (role && getStaffProfileRole(path) === role) return requested
+    if (role === 'GROOM' && path === groomHorsesPath) return requested
     if (role === 'VETERINARIAN' && (getMedicalPage(path) || getMedicalHorseId(path))) return requested
     if (role === 'HORSE_OWNER' && (path === ownerClubHorsesPath || /^\/owner(?:\/(dashboard|horses|health|profile))?$/.test(path))) return requested
     if (role === 'CLUB_MANAGER' && /^\/manager(?:\/(dashboard|horses|stalls|staff|vet-shifts|inventory|training|finance|audit|access))?$/.test(path)) return requested
@@ -168,6 +182,9 @@ export function getLoginDestination(role, requested) {
 }
 
 const medicalSupportRoles = {
+  '/medical/schedule': 'VETERINARIAN',
+  '/vet/schedule': 'VETERINARIAN',
+  '/groom/schedule': 'GROOM',
   '/groom/incidents': 'GROOM',
   '/training/incidents': 'HEAD_TRAINER',
   '/training/health': 'HEAD_TRAINER',

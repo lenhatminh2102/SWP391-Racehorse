@@ -9,9 +9,12 @@ export async function listManagerHorses({ token, signal }) {
     .sort((first, second) => second.apiId - first.apiId)
 }
 
-export function listStaff({ token, signal, search, page, size, role, active }) {
+export const staffGroups = { staff: 'Nhân viên', managers: 'Quản lý', owners: 'Chủ ngựa' }
+
+export function listStaff({ token, signal, search, page, size, role, active, group }) {
   const query = new URLSearchParams()
   if (search) query.set('q', search)
+  if (group) query.set('group', group)
   if (role) query.set('role', role)
   if (active !== undefined) query.set('active', active)
   if (page !== undefined) query.set('page', page)

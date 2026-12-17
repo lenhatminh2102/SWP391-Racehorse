@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { videoError } from './trainingRules.js'
+import { videoError, videoLimits } from './trainingRules.js'
 
 function VideoPreview({ file, onRemove }) {
   const player = useRef(null)
@@ -19,7 +19,13 @@ function VideoPreview({ file, onRemove }) {
 }
 
 export default function EvaluationFields({ files, onFiles, limits }) {
+  const { count, types, fileBytes, requestBytes } = videoLimits(limits)
+  const picker = useRef(null)
   const [warning, setWarning] = useState('')
+  function reportSelection(message) {
+    picker.current.setCustomValidity(message)
+    setWarning(message)
+  }
   function chooseFiles(event) {
     const next = [...files]
     for (const file of event.target.files) {
@@ -27,7 +33,7 @@ export default function EvaluationFields({ files, onFiles, limits }) {
     }
     event.target.value = ''
     const message = videoError(next, limits)
-    setWarning(message)
+    reportSelection(message)
     if (!message) onFiles(next)
   }
   return (
@@ -46,17 +52,20 @@ export default function EvaluationFields({ files, onFiles, limits }) {
       <div className="training-field training-session-wide">
         <span>Video buổi tập (không bắt buộc)</span>
         <label className="training-video-picker">
-          <input type="file" accept=".mp4,.webm,.mov" multiple onChange={chooseFiles}
+          <input ref={picker} type="file" accept={types.join(',')} disabled={!limits} multiple onChange={chooseFiles}
             aria-label="Chọn video buổi tập" aria-describedby="training-video-hint" />
           <span>{files.length ? 'Thêm video' : 'Chọn video từ máy'}</span>
-          <small id="training-video-hint">MP4, WebM, MOV · Tối đa 10 video
-            {limits?.maxFileBytes > 0 && ` · ${limits.maxFileBytes / 1048576} MB mỗi tệp`}
+          <small id="training-video-hint">MP4, WebM, MOV · Tối đa {count} video
+            {Number.isFinite(fileBytes) && ` · ${fileBytes / 1048576} MB mỗi tệp`}
+            {requestBytes > 0 && ` · ${requestBytes / 1048576} MB cho cả yêu cầu`}
           </small>
         </label>
-        {warning && <p className="training-error" role="alert">{warning} Chưa thêm tệp mới.</p>}
+        {warning && <p className="training-error" role="alert">{warning} Chưa thêm tệp mới.{' '}
+          <button type="button" className="training-button" onClick={() => reportSelection('')}>Bỏ qua lần chọn này</button>
+        </p>}
         {files.length > 0 && <ul className="training-video-files">
           {files.map(file => <VideoPreview key={JSON.stringify([file.name, file.size, file.lastModified])} file={file}
-            onRemove={() => { setWarning(''); onFiles(files.filter(item => item !== file)) }} />)}
+            onRemove={() => { reportSelection(''); onFiles(files.filter(item => item !== file)) }} />)}
         </ul>}
       </div>
     </div>

@@ -11,38 +11,50 @@ test('a training plan covers at least seven calendar days including both dates',
   assert.equal(rules.getEarliestTrainingPlanEndDate('2026-02-30'), '')
 })
 
-test('session forms require both times and preserve plain or encoded volume', () => {
+test('session form uses shifts and allows a future shift on the same Sunday without sending Groom', () => {
+  const now = Date.parse('2026-12-20T10:00:00+07:00')
   const form = new FormData()
-  for (const [name, value] of Object.entries({ sessionDate: '2026-12-10', startTime: '', distanceM: '600', volume: ' Hai lượt ', surface: 'TURF', intensity: 'LIGHT' })) form.set(name, value)
-  assert.throws(() => rules.buildTrainingSessionRequest(form), /giờ bắt đầu/)
-  form.set('startTime', '08:00')
-  form.set('endTime', '08:45')
-  assert.deepEqual(rules.buildTrainingSessionRequest(form), {
-    sessionDate: '2026-12-10', startTime: '08:00', endTime: '08:45', distanceM: 600, volume: 'Hai lượt', surface: 'TURF', intensity: 'LIGHT', groomId: null,
+  for (const [name, value] of Object.entries({ sessionDate: '2026-12-20', distanceM: '600', volume: ' Hai lượt ', surface: 'TURF', intensity: 'LIGHT', groomId: '99' })) form.set(name, value)
+  assert.throws(() => rules.buildTrainingSessionRequest(form, null, now), /chọn ca/)
+  form.set('shift', 'MORNING')
+  assert.throws(() => rules.buildTrainingSessionRequest(form, null, now), /đã bắt đầu/)
+  form.set('shift', 'AFTERNOON')
+  assert.deepEqual(rules.buildTrainingSessionRequest(form, null, now), {
+    sessionDate: '2026-12-20', shift: 'AFTERNOON', distanceM: 600, volume: 'Hai lượt', surface: 'TURF', intensity: 'LIGHT',
   })
-  assert.equal(rules.buildTrainingSessionRequest(form, { volume: '[TRIAL 08:45] Hai lượt', groomId: 4 }).volume, '[TRIAL 08:45] Hai lượt')
+  assert.equal(rules.buildTrainingSessionRequest(form, { volume: '[TRIAL 08:45] Hai lượt' }, now).volume, '[TRIAL] Hai lượt')
   assert.deepEqual(rules.readSessionVolume('Hai lượt'), { exercise: '', load: 'Hai lượt' })
 })
 
-test('schedule intervals require an end after the start', () => {
-  assert.throws(() => rules.checkSchedule([], { startTime: '08:00', endTime: '07:30' }), /sau giờ bắt đầu/)
+test('earliest bookable date includes today until the afternoon shift starts at 13:00 Vietnam time', () => {
+  const today = '2026-12-20'
+  const beforeShift = Date.parse(today + 'T12:59:59+07:00')
+  const plan = { status: 'ACTIVE', startDate: '2026-12-13', endDate: today, trainerId: 4 }
+  assert.equal(rules.firstTrainingDate(plan, today, beforeShift), today)
+  assert.equal(rules.firstTrainingDate(plan, today, beforeShift + 1000), '2026-12-21')
+  assert.equal(rules.canScheduleTrainingSession(plan, 'HEAD_TRAINER', 4, today, beforeShift), true)
+  assert.equal(rules.canScheduleTrainingSession(plan, 'HEAD_TRAINER', 4, today, beforeShift + 1000), false)
+  assert.equal(rules.canScheduleTrainingSession(plan, 'HEAD_TRAINER', 5, today, beforeShift), false)
 })
 
-test('schedule checks horse overlaps, including old rows with start time only', () => {
-  const existing = { id: 1, horseId: 11, startTime: '08:00:00', status: 'PLANNED' }
-  const candidate = { horseId: 11, startTime: '07:30', endTime: '08:30' }
-  assert.throws(() => rules.checkSchedule([existing], candidate), /Ngựa/)
-  assert.doesNotThrow(() => rules.checkSchedule([existing], { ...candidate, horseId: 12 }))
-  assert.doesNotThrow(() => rules.checkSchedule([existing], { ...candidate, id: 1 }))
-  assert.doesNotThrow(() => rules.checkSchedule([existing], { ...candidate, endTime: '08:00' }))
-  assert.doesNotThrow(() => rules.checkSchedule([{ ...existing, status: 'CANCELED' }], candidate))
-  assert.doesNotThrow(() => rules.checkSchedule([{ ...existing, startTime: null }], candidate))
+test('older sessions lock at their stored start time, with an 08:00 fallback', () => {
+  const session = { sessionDate: '2026-12-20', startTime: '11:50:00', shift: null }
+  const now = Date.parse('2026-12-20T10:00:00+07:00')
+  assert.equal(rules.hasTrainingShiftStarted(session, now), false)
+  assert.equal(rules.hasTrainingShiftStarted({ ...session, startTime: null }, now), true)
+  assert.equal(rules.hasTrainingShiftStarted(session, Date.parse('2026-12-20T11:50:00+07:00')), true)
 })
 
-test('prevent double assignment of the same groom across horses', () => {
-  const item = { id: 1, horseId: 3, groomId: 4, startTime: '08:00:00', endTime: '09:00:00', status: 'PLANNED' }
-  assert.throws(() => rules.checkSchedule([item], { ...item, id: 2, horseId: 5 }), /Nhân viên/)
-  assert.doesNotThrow(() => rules.checkSchedule([item], { ...item, id: 2, startTime: '09:00', endTime: '10:00' }))
+test('Groom can request cancellation only for a planned or blocked session before the shift', () => {
+  const session = { sessionDate: '2026-12-20', shift: 'AFTERNOON' }
+  const now = Date.parse('2026-12-20T12:00:00+07:00')
+  for (const status of ['PLANNED', 'BLOCKED']) {
+    assert.equal(rules.canRequestTrainingCancellation({ ...session, status }, now), true)
+    assert.equal(rules.canRequestTrainingCancellation({ ...session, status }, now + 3600000), false)
+  }
+  for (const status of ['IN_PROGRESS', 'CANCELED', 'DONE', 'MISSED']) {
+    assert.equal(rules.canRequestTrainingCancellation({ ...session, status }, now), false)
+  }
 })
 
 test('health locks and injury or quarantine block training independently', () => {
@@ -89,6 +101,10 @@ test('training notification destinations open the correct role workspace', () =>
   assert.equal(rules.trainingNotificationPath('/horses/42?edit=1', 'HEAD_TRAINER'), null)
   assert.equal(rules.trainingNotificationPath('/horses/42', 'GROOM'), null)
   assert.equal(rules.trainingNotificationPath('/training/schedule', 'GROOM'), '/groom/training')
+  assert.equal(rules.trainingNotificationPath('/training/schedule', 'VETERINARIAN'), '/medical/training?view=schedule')
+  assert.equal(rules.trainingNotificationPath('/training/cancel-requests', 'HEAD_TRAINER'), '/training?view=cancel-requests')
+  assert.equal(rules.trainingNotificationPath('/training/cancel-requests', 'CLUB_MANAGER'), '/manager/training?view=cancel-requests')
+  assert.equal(rules.trainingNotificationPath('/training/cancel-requests', 'HORSE_OWNER'), null)
   const resultLink = '/owner/training?view=fitness&horse=42'
   assert.equal(rules.trainingNotificationPath(resultLink, 'HORSE_OWNER'), resultLink)
   assert.equal(rules.trainingNotificationPath(resultLink, 'HEAD_TRAINER'), null)

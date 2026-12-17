@@ -42,12 +42,9 @@ function formatDate(date, withYear = false) {
   return withYear ? `${day}/${month}/${year}` : `${day}/${month}`
 }
 
-function isClosed(date, holidays) {
-  return new Date(`${date}T00:00:00Z`).getUTCDay() === 0 || holidays.has(date)
-}
-
 function ShiftDay({ date, weekday, today, holiday, shifts, ready, onOpen }) {
-  const closed = Boolean(holiday) || weekday === 'Chủ nhật'
+  const closed = Boolean(holiday)
+  const emergency = weekday === 'Chủ nhật'
   return (
     <article className={`vet-roster-day${date === today ? ' is-today' : ''}${closed ? ' is-closed' : ''}`}>
       <header className="vet-roster-day-heading">
@@ -55,19 +52,18 @@ function ShiftDay({ date, weekday, today, holiday, shifts, ready, onOpen }) {
           <h3>{weekday}{date === today && <span>Hôm nay</span>}</h3>
           <time dateTime={date} aria-current={date === today ? 'date' : undefined}>{formatDate(date)}</time>
         </div>
-        {(weekday !== 'Chủ nhật' || holiday) && (
-          <button type="button" className="vet-roster-day-menu" title="Quản lý ngày nghỉ"
-            aria-label={`Quản lý ngày nghỉ ${formatDate(date)}`} disabled={!ready}
-            onClick={() => onOpen({ type: 'holiday', date, holiday })}>⋯</button>
-        )}
+        <button type="button" className="vet-roster-day-menu" title="Quản lý ngày nghỉ"
+          aria-label={`Quản lý ngày nghỉ ${formatDate(date)}`} disabled={!ready}
+          onClick={() => onOpen({ type: 'holiday', date, holiday })}>⋯</button>
       </header>
       {closed ? (
-        <p className="vet-roster-closed"><ManagerIcon name="calendar" />{holiday?.name || 'Nghỉ Chủ nhật'}</p>
+        <p className="vet-roster-closed"><ManagerIcon name="calendar" />{holiday.name}</p>
       ) : shiftTypes.map((type) => {
         const assigned = shifts.filter((shift) => shift.shiftType === type.value)
         return (
           <section key={type.value} className="vet-roster-slot" data-shift={type.value} aria-label={`${type.label} ${formatDate(date)}`}>
             <header><h4>{type.label}</h4><span>{type.hours}</span></header>
+            {emergency && <strong className="vet-roster-help">Trực cấp cứu</strong>}
             {assigned.length > 0 && (
               <ul className="vet-roster-assigned">
                 {assigned.map((shift) => (
@@ -80,11 +76,11 @@ function ShiftDay({ date, weekday, today, holiday, shifts, ready, onOpen }) {
                 ))}
               </ul>
             )}
-            <button type="button" className="vet-roster-add-slot" disabled={!ready}
+            {(!emergency || !assigned.length) && <button type="button" className="vet-roster-add-slot" disabled={!ready}
               aria-label={`Thêm bác sĩ, ${type.label.toLowerCase()} ${formatDate(date)}`}
               onClick={() => onOpen({ type: 'shift', date, shiftType: type.value })}>
               <VetIcon name="plus" /> Thêm bác sĩ
-            </button>
+            </button>}
           </section>
         )
       })}
@@ -104,7 +100,14 @@ function ScheduleDialog({ dialog, token, weekOf, holidays, onOpen, onClose, onSa
   const isDeleteShift = dialog.type === 'delete-shift'
   const { shift, holiday } = dialog
   const vets = useApiQuery(listScheduledVetOptions, token, { enabled: isShift })
-  const dateClosed = isShift && date && isClosed(date, holidays)
+  const dateClosed = isShift && holidays.has(date)
+  const sunday = isShift && !dateClosed && new Date(date).getUTCDay() === 0
+  const roster = useApiQuery(listVetShifts, token, { id: date, enabled: sunday })
+  const other = roster.data?.filter(row => row.shiftDate === date && row.id !== shift?.id) ?? []
+  const requiredVet = other[0]
+  const [shiftType, setShiftType] = useState(dialog.shiftType)
+  const occupied = other.some(row => row.shiftType === shiftType)
+  const options = vets.data?.filter(vet => !requiredVet || vet.id === requiredVet.vetId)
 
   useEffect(() => {
     const element = ref.current
@@ -114,7 +117,7 @@ function ScheduleDialog({ dialog, token, weekOf, holidays, onOpen, onClose, onSa
 
   async function submit(event) {
     event.preventDefault()
-    if (pending) return
+    if (pending || formFeedback) return
     const fields = new FormData(event.currentTarget)
     setPending(true)
     setError('')
@@ -155,7 +158,7 @@ function ScheduleDialog({ dialog, token, weekOf, holidays, onOpen, onClose, onSa
     'delete-holiday': 'Bỏ ngày nghỉ',
   }[dialog.type]
   const saveLabel = isShift || isHoliday ? 'Lưu' : title
-  const formFeedback = isShift && (vets.loading || vets.error || !vets.data?.length || dateClosed)
+  const formFeedback = isShift && (vets.loading || vets.error || !options?.length || dateClosed || roster.loading || roster.error || occupied)
 
   return (
     <dialog ref={ref} aria-labelledby={titleId} className="vet-roster-dialog"
@@ -169,25 +172,29 @@ function ScheduleDialog({ dialog, token, weekOf, holidays, onOpen, onClose, onSa
           <div className="vet-roster-dialog-fields">
             <label>Ngày trực<input type="date" name="shiftDate" value={date} min={firstWeek} max={lastDate}
               onChange={(event) => setDate(event.target.value)} required /></label>
-            <label>Ca trực<select name="shiftType" defaultValue={dialog.shiftType} required>
+            <label>Ca trực<select name="shiftType" value={shiftType} onChange={event => setShiftType(event.target.value)} required>
               {shiftTypes.map((type) => <option key={type.value} value={type.value}>{type.label} ({type.hours})</option>)}
             </select></label>
-            <label>Bác sĩ thú y<select name="vetId" defaultValue={shift && vets.data?.some((vet) => vet.id === shift.vetId) ? shift.vetId : ''}
-              key={vets.data ? 'loaded' : 'loading'} required disabled={!vets.data?.length}>
+            <label>Bác sĩ thú y<select name="vetId" defaultValue={requiredVet?.vetId ?? (options?.some(vet => vet.id === shift?.vetId) ? shift.vetId : '')}
+              key={requiredVet?.vetId ?? (vets.data ? 'loaded' : 'loading')} required disabled={!options?.length || roster.loading}>
               <option value="" disabled>Chọn bác sĩ</option>
-              {vets.data?.map((vet) => <option value={vet.id} key={vet.id}>{vet.fullName}</option>)}
+              {options?.map((vet) => <option value={vet.id} key={vet.id}>{vet.fullName}</option>)}
             </select></label>
           </div>
           <QueryFeedback query={vets} loadingLabel="Đang tải danh sách bác sĩ…" />
           {vets.data?.length === 0 && <p className="vet-roster-help">Chưa có bác sĩ thú y đang hoạt động.</p>}
           {dateClosed && <p className="vet-roster-help">Ngày nghỉ không có ca trực. Chọn ngày khác.</p>}
+          {sunday && <QueryFeedback query={roster} loadingLabel="Đang kiểm tra ca cấp cứu…" />}
+          {sunday && <p className="vet-roster-help">Chủ nhật chỉ trực cấp cứu. Cùng một bác sĩ phụ trách ca sáng và chiều.</p>}
+          {occupied && <p role="alert">Ca này đã có bác sĩ. Hãy chọn ca khác hoặc sửa ca đã xếp.</p>}
+          {requiredVet && !occupied && <p className="vet-roster-help">Ca còn lại do {requiredVet.vetName} phụ trách. Để đổi bác sĩ cả ngày, xóa một ca, sửa ca còn lại rồi thêm lại ca đã xóa.</p>}
         </>}
         {isHoliday && <div className="vet-roster-dialog-fields">
           <p>Ngày {formatDate(dialog.date, true)}</p>
           <label>Tên ngày nghỉ<input name="name" defaultValue={holiday?.name} maxLength={120} required /></label>
         </div>}
         {isGenerate && <p className="vet-roster-dialog-note">
-          Điền các ca còn trống từ {formatDate(weekOf)} đến {formatDate(addDays(weekOf, 6), true)}. Hệ thống giữ các ca đã xếp và bỏ qua Chủ nhật, ngày nghỉ.
+          Điền các ca còn trống từ {formatDate(weekOf)} đến {formatDate(addDays(weekOf, 6), true)}. Hệ thống giữ các ca đã xếp, bỏ qua ngày lễ và xếp cùng một bác sĩ trực cấp cứu cả hai ca Chủ nhật.
         </p>}
         {isDeleteShift && <p className="vet-roster-dialog-note">
           Xóa ca trực của {shift.vetName} ngày {formatDate(shift.shiftDate, true)}?
@@ -228,7 +235,7 @@ export default function VetShiftSchedule({ token }) {
     dayShifts.push(shift)
     grouped.set(shift.shiftDate, dayShifts)
   }
-  const openDays = days.filter((day) => !isClosed(day.date, holidayMap))
+  const openDays = days.filter((day) => !holidayMap.has(day.date))
   const totalSlots = openDays.length * shiftTypes.length
   const emptySlots = openDays.reduce((count, day) => count + shiftTypes.filter((type) => (
     !grouped.get(day.date)?.some((shift) => shift.shiftType === type.value)

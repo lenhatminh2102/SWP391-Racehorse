@@ -41,6 +41,8 @@
 }
 .stable-filters h2 { font-size: 1.35rem; letter-spacing: -.025em; }
 .stable-filters p { color: var(--manager-muted); margin-top: .25rem; font-size: .83rem; }
+.stable-area-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem; margin-top: .9rem; padding-top: .9rem; border-top: 1px solid var(--stall-line); }
+.stable-area-tools p { margin-top: .25rem; color: var(--manager-muted); }
 
 .stable-board :is(.stable-filters, .stable-placement, .stable-admission) label {
   display: grid;

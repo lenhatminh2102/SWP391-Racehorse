@@ -37,3 +37,10 @@
 .owner-training .training-distance li { padding: .45rem 0; font-variant-numeric: tabular-nums; }
 .owner-training .training-distance meter { accent-color: var(--training-green); }
 .owner-training-link { display: inline-flex; align-items: center; min-height: 44px; justify-self: start; color: var(--training-brand); text-underline-offset: 3px; }
+
+.training-week-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}

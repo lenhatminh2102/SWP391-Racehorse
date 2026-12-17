@@ -3,7 +3,6 @@ import { logout } from '../../../../api/authService.js'
 import { getOwnerProfile, updateOwnerProfile } from '../../../../api/ownerService.js'
 import AccountProfile from '../../account/AccountProfile.jsx'
 import PasswordForm from '../../account/PasswordForm.jsx'
-import OwnerLayout from '../OwnerLayout.jsx'
 
 const profileFieldClassName = 'tw:grid tw:min-w-0 tw:gap-1.5'
 const profileInputClassName = 'tw:min-h-12 tw:w-full tw:min-w-0 tw:rounded-lg tw:border tw:border-[#cdbbaa] tw:bg-(--hm-surface) tw:px-3 tw:py-2 tw:text-(--hm-ink) tw:focus:border-(--hm-copper) tw:disabled:bg-(--hm-paper)'
@@ -128,10 +127,8 @@ export default function OwnerProfile({ user, onChanged }) {
   }
 
   return (
-    <OwnerLayout user={user} page="profile">
-      <AccountProfile user={user} name={name} role="Chủ ngựa" signingOut={loggingOut} onSignOut={handleLogout}>
-        <div className="tw:grid tw:min-w-0 tw:gap-5"><OwnerContactForm /><PasswordForm onChanged={onChanged} /></div>
-      </AccountProfile>
-    </OwnerLayout>
+    <AccountProfile user={user} name={name} role="Chủ ngựa" signingOut={loggingOut} onSignOut={handleLogout}>
+      <div className="tw:grid tw:min-w-0 tw:gap-5"><OwnerContactForm /><PasswordForm onChanged={onChanged} /></div>
+    </AccountProfile>
   )
 }

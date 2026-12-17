@@ -29,18 +29,23 @@ export const shiftLabels = {
   AFTERNOON: 'Ca chiều · 13:00 – 17:00',
 }
 
+const shiftStarts = { MORNING: '08:00', AFTERNOON: '13:00' }
+
+export function hasTrainingShiftStarted(session, now = Date.now()) {
+  const start = formatTime(session?.startTime) || shiftStarts[session?.shift] || shiftStarts.MORNING
+  return now >= Date.parse(`${session?.sessionDate}T${start}:00+07:00`)
+}
+
 export function sessionShift(session) {
   if (session?.shift) return session.shift
   const start = formatTime(session?.startTime)
   return start ? (start < '13:00' ? 'MORNING' : 'AFTERNOON') : ''
 }
 
-export function firstTrainingDate(plan, today) {
-  const date = new Date(today + 'T00:00:00Z')
-  date.setUTCDate(date.getUTCDate() + 1)
-  if (plan?.startDate > date.toISOString().slice(0, 10)) date.setTime(Date.parse(plan.startDate))
-  if (date.getUTCDay() === 0) date.setUTCDate(date.getUTCDate() + 1)
-  return date.toISOString().slice(0, 10)
+export function firstTrainingDate(plan, today, now = Date.now()) {
+  if (plan?.startDate > today) return plan.startDate
+  if (!hasTrainingShiftStarted({ sessionDate: today, shift: 'AFTERNOON' }, now)) return today
+  return new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10)
 }
 
 export function sessionTimeRange(session) {
@@ -50,23 +55,16 @@ export function sessionTimeRange(session) {
   return start && end ? start + ' – ' + end : start
 }
 
-export function buildTrainingSessionRequest(form, session, today = getOwnerToday()) {
+export function buildTrainingSessionRequest(form, session, now = Date.now()) {
   const sessionDate = form.get('sessionDate')
   const shift = form.get('shift')
-  if (!sessionDate || sessionDate <= today) throw new Error('Chỉ được đặt lịch từ ngày mai.')
-  if (new Date(sessionDate).getUTCDay() === 0) throw new Error('CLB nghỉ Chủ nhật. Vui lòng chọn ngày khác.')
+  if (!sessionDate) throw new Error('Vui lòng chọn ngày tập.')
   if (!Object.hasOwn(shiftLabels, shift)) throw new Error('Vui lòng chọn ca tập.')
-  const load = form.get('volume').trim()
+  if (hasTrainingShiftStarted({ sessionDate, shift }, now)) throw new Error('Ca tập này đã bắt đầu hoặc đã qua. Hãy chọn ca khác.')
+  const load = (form.get('volume') ?? '').trim()
   const exercise = form.get('exercise') ?? readSessionVolume(session?.volume).exercise
   const volume = exercise ? ('[' + exercise + '] ' + load).trim() : load
   if (volume.length > 100) throw new Error('Vui lòng rút ngắn mô tả khối lượng.')
-  // Manager edits and failed roster requests omit the selector. Keep the existing assignment.
-  const selection = form.get('groomId')
-  const groomId = selection == null ? session?.groomId ?? null
-    : selection === '' || selection === 'none' ? null : Number(selection)
-  if (groomId != null && (!Number.isSafeInteger(groomId) || groomId < 1)) {
-    throw new Error('Vui lòng chọn nhân viên chăm ngựa hợp lệ.')
-  }
   return {
     sessionDate,
     shift,
@@ -74,19 +72,6 @@ export function buildTrainingSessionRequest(form, session, today = getOwnerToday
     volume: volume || null,
     surface: form.get('surface'),
     intensity: form.get('intensity'),
-    groomId,
-  }
-}
-
-export function checkSchedule(board, candidate) {
-  const shift = sessionShift(candidate)
-  if (!shift) return
-  for (const row of board) {
-    if (sameTrainingId(row.id, candidate.id) || ['CANCELED', 'MISSED'].includes(row.status)) continue
-    if (row.sessionDate && candidate.sessionDate && row.sessionDate !== candidate.sessionDate) continue
-    if (sessionShift(row) !== shift) continue
-    if (sameTrainingId(row.horseId, candidate.horseId)) throw new Error('Ngựa đã có buổi tập trong ca này.')
-    if (sameTrainingId(row.groomId, candidate.groomId)) throw new Error('Nhân viên chăm ngựa đã được phân công trong ca này.')
   }
 }
 
@@ -101,18 +86,22 @@ export function sameTrainingId(first, second) {
   return first != null && second != null && String(first) === String(second)
 }
 
-export function canScheduleTrainingSession(plan, role, userId, today) {
-  if (plan?.status !== 'ACTIVE' || !plan.endDate || plan.endDate < firstTrainingDate(plan, today)) return false
+export function canScheduleTrainingSession(plan, role, userId, today = getOwnerToday(), now = Date.now()) {
+  if (plan?.status !== 'ACTIVE' || !plan.endDate || plan.endDate < firstTrainingDate(plan, today, now)) return false
   return role === 'CLUB_MANAGER' || (role === 'HEAD_TRAINER' && sameTrainingId(plan.trainerId, userId))
 }
 
-export function trainingRestriction(health, intensity) {
+export function canRequestTrainingCancellation(session, now = Date.now()) {
+  return ['PLANNED', 'BLOCKED'].includes(session?.status) && !hasTrainingShiftStarted(session, now)
+}
+
+export function trainingRestriction(health, intensity, action) {
   if (health.healthStatus === 'INJURED') return 'Ngựa đang chấn thương.'
   if (health.healthStatus === 'QUARANTINE') return 'Ngựa đang cách ly.'
   if (health.trainingLocked && intensity !== 'LIGHT') {
     return intensity ? 'Ngựa đang bị khóa huấn luyện, chỉ được xếp buổi Nhẹ.' : 'Ngựa đang bị khóa huấn luyện.'
   }
-  if (health.healthStatus === 'MONITORING' && intensity && intensity !== 'LIGHT') {
+  if (action !== 'complete' && health.healthStatus === 'MONITORING' && intensity && intensity !== 'LIGHT') {
     return 'Ngựa đang được theo dõi, chỉ được tập Nhẹ.'
   }
   return ''
@@ -153,23 +142,43 @@ export function trainingNotificationPath(path, role) {
     if (role === 'HEAD_TRAINER') return '/training?view=alerts'
     if (role === 'VETERINARIAN') return '/medical/training?view=alerts'
   }
+  if (path === '/training/cancel-requests') {
+    if (role === 'HEAD_TRAINER') return '/training?view=cancel-requests'
+    if (role === 'CLUB_MANAGER') return '/manager/training?view=cancel-requests'
+  }
   if (path === '/training/schedule') {
     if (role === 'HEAD_TRAINER') return '/training?view=schedule'
     if (role === 'GROOM') return groomTrainingPath
+    if (role === 'VETERINARIAN') return '/medical/training?view=schedule'
   }
   return null
 }
 
+const videoTypes = ['video/mp4', 'video/webm', 'video/quicktime']
+
+export function videoLimits(limits = {}) {
+  const fileLimits = [limits.maxVideoFileBytes ?? 100 * 1048576, limits.maxFileBytes].filter(bytes => bytes > 0)
+  return {
+    count: limits.maxVideoFiles > 0 ? Math.min(10, limits.maxVideoFiles) : 10,
+    types: videoTypes.filter(type => !limits.videoTypes || limits.videoTypes.includes(type)),
+    fileBytes: Math.min(...fileLimits),
+    requestBytes: limits.maxRequestBytes,
+  }
+}
+
 export function videoError(files, limits) {
-  if (files.length > 10) return 'Chỉ đính kèm tối đa 10 video.'
+  if (!files.length) return ''
+  const { count, types, fileBytes, requestBytes } = videoLimits(limits)
+  if (files.length > count) return `Chỉ đính kèm tối đa ${count} video.`
   for (const file of files) {
     if (!file.size) return `Tệp ${file.name} trống.`
-    if (!/\.(mp4|webm|mov)$/i.test(file.name) || (file.type && !file.type.startsWith('video/'))) {
-      return `${file.name} không phải video MP4, WebM hoặc MOV.`
+    const validExtension = file.type === 'video/webm' ? /\.webm$/i : /\.(mp4|mov)$/i
+    if (!types.includes(file.type) || !validExtension.test(file.name)) {
+      return `Không nhận diện được ${file.name}. Hãy chọn video MP4, WebM hoặc MOV đúng định dạng.`
     }
-    if (limits?.maxFileBytes > 0 && file.size > limits.maxFileBytes) return `${file.name} vượt giới hạn dung lượng mỗi tệp.`
+    if (file.size > fileBytes) return `${file.name} vượt giới hạn dung lượng mỗi tệp.`
   }
-  if (limits?.maxRequestBytes > 0 && files.reduce((sum, f) => sum + f.size, 0) >= limits.maxRequestBytes) {
+  if (requestBytes > 0 && files.reduce((sum, f) => sum + f.size, 0) >= requestBytes) {
     return 'Tổng dung lượng video quá lớn. Vui lòng gỡ bớt tệp.'
   }
   return ''

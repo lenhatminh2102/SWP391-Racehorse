@@ -190,6 +190,13 @@
   border-radius: .6rem;
 }
 .training-video-picker:hover span { background: #834829; }
+.training-upload-status {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  color: var(--training-muted);
+}
+.training-upload-status progress { accent-color: var(--training-ink); width: 7rem; }
 .training-video-files { margin: 0; padding: 0; list-style: none; }
 .training-video-files li {
   display: grid;

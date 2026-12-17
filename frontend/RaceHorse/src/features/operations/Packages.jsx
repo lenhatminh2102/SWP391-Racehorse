@@ -1,0 +1,271 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { saveOperation } from '../../../api/operationsService.js'
+import {
+  catalogPackages, changePackageRequest, chargeMonthPath, dueNotice, feeState, feeSummary, firstMonthSummary, packageCode,
+  paymentReturn, settingsRequest,
+} from '../../../api/packageFields.js'
+import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import { Action, Field, Notice, Records, Select, Tabs } from './Controls.jsx'
+import { dateLabel, money, useApprovedHorses, useResource } from './resources.js'
+
+const stateLabels = { PAID: 'Đã thanh toán', PENDING: 'Đang chờ thanh toán', UNPAID: 'Chưa thanh toán' }
+
+function syncOrder(token, orderCode) {
+  return saveOperation(token, 'package-payments/' + orderCode + '/sync', 'POST')
+}
+
+function SyncButton({ token, orderCode, onDone }) {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  async function run() {
+    setPending(true)
+    setError('')
+    try {
+      onDone(await syncOrder(token, orderCode))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setPending(false)
+    }
+  }
+  return <>
+    <button type="button" disabled={pending} onClick={run}>{pending ? 'Đang kiểm tra…' : 'Kiểm tra lại'}</button>
+    {error && <p role="alert">{error}</p>}
+  </>
+}
+
+function Balance({ fees, showNewHorses }) {
+  const sum = feeSummary(fees)
+  const first = firstMonthSummary(fees)
+  return <div className="op-tools">
+    {showNewHorses && <div className="op-balance"><span>Thu từ ngựa mới mua gói ({first.paidCount}/{first.count} ngựa đã trả)</span><strong>{money.format(first.paid)}</strong></div>}
+    <div className="op-balance"><span>Đã thanh toán ({sum.paidCount})</span><strong>{money.format(sum.paid)}</strong></div>
+    <div className="op-balance"><span>Chưa thanh toán ({sum.unpaidCount})</span><strong>{money.format(sum.unpaid)}</strong></div>
+  </div>
+}
+
+function FeeStatus({ fee }) {
+  const state = feeState(fee)
+  return <small>{dateLabel(fee.costDate)} · {stateLabels[state]}
+    {fee.paid && fee.paidAt && ' lúc ' + dateLabel(fee.paidAt)}{fee.paid && fee.reference && ' · Mã GD ' + fee.reference}</small>
+}
+
+function usePackageCatalog(token) {
+  const catalog = useResource(token, 'packages')
+  if (catalog.loading || catalog.error) return catalog
+  const options = catalog.data?.packages
+  const complete = Array.isArray(options) && ['BASIC', 'ADVANCED'].every(code =>
+    options.some(p => p.code === code && Number.isFinite(Number(p.monthlyFee)) && Number(p.monthlyFee) > 0))
+  return complete ? catalog : { ...catalog, error: new Error('Bảng giá gói dịch vụ chưa đầy đủ. Vui lòng tải lại.') }
+}
+
+/** Ngựa vừa được nhận vào CLB: chủ chọn gói rồi thanh toán tháng đầu trước hạn, quá hạn thì ngựa bị hủy khỏi CLB. */
+function AdmissionDue({ token, notify, due, onChanged }) {
+  const catalog = usePackageCatalog(token)
+  if (!due.data?.length) return due.error ? <p role="alert">{due.error.message}</p> : null
+  if (catalog.loading || catalog.error) return <Notice query={catalog} />
+  const packages = catalogPackages(catalog.data)
+  return <section className="op-due" aria-label="Ngựa chờ chọn gói">
+    <h2>Chọn gói và thanh toán cho ngựa vừa được nhận</h2>
+    <p className="op-muted">Ngựa đã được duyệt vào CLB. Hãy chọn gói và thanh toán phí tháng đầu trước hạn
+      {catalog.data?.paymentDueDays ? ' (' + catalog.data.paymentDueDays + ' ngày kể từ ngày nhận)' : ''}.
+      Quá hạn chưa thanh toán, ngựa sẽ bị hủy khỏi CLB.</p>
+    <div className="op-list">{due.data.map(item => {
+      const notice = dueNotice(item)
+      const pending = item.payment?.status === 'PENDING' && item.payment.checkoutUrl
+      return <article key={item.horseId}>
+        <div>
+          <h3>{item.horseName} · {item.horseCode}</h3>
+          <small>Nhận ngày {dateLabel(item.admittedAt)} · Hạn thanh toán {dateLabel(item.dueDate)} · <strong data-tone={notice.tone}>{notice.text}</strong></small>
+          {item.feeId && <p>Đã chọn {item.servicePackageLabel}: <strong>{money.format(item.amount)}</strong> cho tháng đầu.</p>}
+        </div>
+        <div className="op-package-options">{Object.entries(packages).map(([code, pkg]) => {
+          const chosen = item.feeId && item.servicePackage === code
+          return <div key={code} className="op-package-option" data-chosen={chosen || undefined}>
+            <h4>{pkg.label} · {money.format(pkg.price)}/tháng</h4>
+            <ul>{pkg.features.map(text => <li key={text}>{text}</li>)}</ul>
+            {chosen && pending
+              ? <div className="op-tools">
+                <button type="button" className="op-primary" onClick={() => window.location.assign(item.payment.checkoutUrl)}>Tiếp tục thanh toán</button>
+                <SyncButton token={token} orderCode={item.payment.orderCode} onDone={order => {
+                  onChanged()
+                  notify(order.status === 'PAID' ? 'Đã thanh toán. ' + item.horseName + ' chính thức ở lại CLB.' : 'PayOS chưa ghi nhận thanh toán cho mã này.')
+                }} />
+              </div>
+              : <Action primary={!item.feeId || chosen} label={chosen ? 'Thanh toán QR' : item.feeId ? 'Đổi sang gói này' : 'Chọn gói và thanh toán'}
+                title={pkg.label + ' · ' + item.horseName} confirm="Mở trang PayOS"
+                submit={() => saveOperation(token, 'packages/due/' + item.horseId, 'POST', { servicePackage: code })}
+                onSaved={order => order?.checkoutUrl ? window.location.assign(order.checkoutUrl) : onChanged()}>
+                <p>Phí tháng đầu: <strong>{money.format(pkg.price)}</strong>. Hạn thanh toán {dateLabel(item.dueDate)}.</p>
+                <p>Bạn sẽ được chuyển sang trang PayOS để quét mã QR. Chọn lại gói khác thì lệnh cũ bị hủy và tạo lệnh mới theo giá gói mới.</p>
+              </Action>}
+          </div>
+        })}</div>
+      </article>
+    })}</div>
+  </section>
+}
+
+function OwnerFees({ token, notify }) {
+  const fees = useResource(token, 'package-payments/my')
+  const due = useResource(token, 'packages/due')
+  const { reload: reloadFees } = fees
+  const { reload: reloadDue } = due
+  const refresh = useCallback(() => {
+    reloadFees()
+    reloadDue()
+  }, [reloadFees, reloadDue])
+  const handled = useRef(false)
+
+  useEffect(() => {
+    if (handled.current) return
+    handled.current = true
+    const back = paymentReturn(window.location.search)
+    if (!back) return
+    window.history.replaceState(null, '', window.location.pathname)
+    if (!back.orderCode) {
+      notify(back.result === 'cancel' ? 'Bạn đã hủy thanh toán.' : 'Thiếu mã giao dịch. Vui lòng kiểm tra lại khoản phí.')
+      return
+    }
+    syncOrder(token, back.orderCode)
+      .then(order => notify(order.status === 'PAID'
+        ? 'Thanh toán thành công. Trung tâm đã nhận ' + money.format(order.amount) + '.'
+        : order.status === 'CANCELLED' || order.status === 'CANCELED' ? 'Bạn đã hủy thanh toán. Khoản phí vẫn chưa được trả.'
+        : 'PayOS chưa xác nhận giao dịch. Bấm "Kiểm tra lại" sau ít phút.'))
+      .catch(err => notify(err.message))
+      .finally(refresh)
+  }, [token, notify, refresh])
+
+  function refreshed(order) {
+    refresh()
+    notify(order.status === 'PAID' ? 'Khoản phí đã được thanh toán.' : 'PayOS chưa ghi nhận thanh toán cho mã này.')
+  }
+
+  return <>
+    <AdmissionDue token={token} notify={notify} due={due} onChanged={refresh} />
+    <p className="op-muted">Phí gói được tính theo số ngày ngựa ở trung tâm và ghi vào ngày 1 tháng sau.
+      Bấm “Thanh toán QR” để mở trang PayOS và quét mã bằng ứng dụng ngân hàng.</p>
+    {fees.data && <Balance fees={fees.data} />}
+    <Records query={fees} empty="Chưa có khoản phí gói nào.">{fee => {
+      const state = feeState(fee)
+      return <article key={fee.costEntryId}>
+        <div><h3>{fee.horseName} · {fee.description}</h3><FeeStatus fee={fee} /></div>
+        <strong>{money.format(fee.amount)}</strong>
+        {state !== 'PAID' && <div className="op-tools">
+          {state === 'PENDING' && <>
+            <button type="button" className="op-primary" onClick={() => window.location.assign(fee.pendingCheckoutUrl)}>Tiếp tục thanh toán</button>
+            <SyncButton token={token} orderCode={fee.pendingOrderCode} onDone={refreshed} />
+          </>}
+          {state === 'UNPAID' && <Action primary label="Thanh toán QR" title={'Thanh toán phí gói · ' + fee.horseName}
+            confirm="Mở trang PayOS" onSaved={order => window.location.assign(order.checkoutUrl)}
+            submit={() => saveOperation(token, 'package-payments/fees/' + fee.costEntryId, 'POST')}>
+            <p>{fee.description}: <strong>{money.format(fee.amount)}</strong>.</p>
+            <p>Bạn sẽ được chuyển sang trang PayOS để quét mã QR. Mã có hiệu lực 30 phút.</p>
+          </Action>}
+        </div>}
+      </article>
+    }}</Records>
+  </>
+}
+
+function ManagerFees({ token, notify }) {
+  const today = getOwnerToday()
+  const [month, setMonth] = useState(() => today.slice(0, 7))
+  const valid = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= today.slice(0, 7)
+  const fees = useResource(token, valid && 'package-payments?month=' + month)
+  function refreshed(order) {
+    fees.reload()
+    notify(order.status === 'PAID' ? 'Khoản phí đã được thanh toán.' : 'PayOS chưa ghi nhận thanh toán cho mã này.')
+  }
+  return <>
+    <div className="op-tools">
+      <Field label="Tháng" type="month" value={month} max={today.slice(0, 7)} onChange={e => setMonth(e.target.value)} />
+      <Action label={'Ghi phí gói tháng ' + month} title={'Ghi phí gói tháng ' + month} confirm="Ghi phí"
+        submit={() => saveOperation(token, chargeMonthPath(month, today), 'POST')}
+        onSaved={result => {
+          fees.reload()
+          notify(result.horses ? 'Đã ghi phí cho ' + result.horses + ' ngựa, tổng ' + money.format(result.total) + '.'
+            : 'Không có khoản phí mới: các ngựa đã được ghi phí tháng này.')
+        }}>
+        <p>Ghi phí gói cho mọi ngựa ở trung tâm trong tháng {month}, tính theo số ngày ngựa ở trung tâm.
+          Hệ thống tự chạy lúc 05:45 ngày 1 hằng tháng; ghi lại không bị trùng.</p>
+        {month === today.slice(0, 7) && <p>Tháng hiện tại sẽ được tính tới hết tháng.</p>}
+      </Action>
+    </div>
+    {!valid && <p role="alert">Chọn một tháng từ tháng hiện tại trở về trước.</p>}
+    {fees.data && <Balance fees={fees.data} showNewHorses />}
+    <Records query={fees} empty="Tháng này chưa ghi phí gói.">{fee => <article key={fee.costEntryId}>
+      <div><h3>{fee.horseName} · {fee.ownerName || 'Chưa có chủ'}</h3><FeeStatus fee={fee} /><p>{fee.description}</p></div>
+      <strong>{money.format(fee.amount)}</strong>
+      {feeState(fee) === 'PENDING' && <div className="op-tools">
+        <SyncButton token={token} orderCode={fee.pendingOrderCode} onDone={refreshed} />
+      </div>}
+    </article>}</Records>
+  </>
+}
+
+function PackageSettings({ token, catalog, notify }) {
+  const basic = catalog.data?.packages?.find(p => p.code === 'BASIC')
+  const advanced = catalog.data?.packages?.find(p => p.code === 'ADVANCED')
+  if (!basic || !advanced) return null
+  return <div className="op-tools">
+    <Action label="Sửa giá và quy định gói" title="Giá và quy định gói dịch vụ" confirm="Lưu"
+      submit={fields => saveOperation(token, 'packages/settings', 'PUT', settingsRequest(fields))}
+      onSaved={() => { catalog.reload(); notify('Đã lưu giá và quy định gói.') }}>
+      <Field label="Giá Gói cơ bản (đ/tháng)" name="basicMonthlyFee" type="number" min="2000" step="1000" defaultValue={basic.monthlyFee} />
+      <Field label="Giá Gói nâng cao (đ/tháng)" name="advancedMonthlyFee" type="number" min="2000" step="1000" defaultValue={advanced.monthlyFee} />
+      <Field label="Gói cơ bản: số buổi tập tối đa mỗi tuần" name="basicMaxSessionsPerWeek" type="number" min="1" max="14" defaultValue={basic.maxSessionsPerWeek} />
+      <Field label="Gói cơ bản: số giải đua tối đa mỗi tháng" name="basicMaxRacesPerMonth" type="number" min="1" max="31" defaultValue={basic.maxRacesPerMonth} />
+      <Field label="Gói cơ bản: số ngày giữa hai lần khám định kỳ" name="basicRoutineExamGapDays" type="number" min="7" max="90" defaultValue={basic.routineExamGapDays} />
+      <Field label="Số ngày chủ ngựa được chọn gói và thanh toán sau khi được nhận" name="paymentDueDays" type="number" min="1" max="30" defaultValue={catalog.data.paymentDueDays} />
+      <p>Giá mới áp dụng cho các khoản phí ghi từ bây giờ; khoản đã ghi giữ nguyên. Giá tối thiểu 2.000đ (giới hạn của PayOS).</p>
+    </Action>
+  </div>
+}
+
+function HorsePackages({ token, manager, notify }) {
+  const horses = useApprovedHorses(token)
+  const catalog = usePackageCatalog(token)
+  if (catalog.loading || catalog.error) return <Notice query={catalog} />
+  const servicePackages = catalogPackages(catalog.data)
+  return <>
+    {manager && <PackageSettings token={token} catalog={catalog} notify={notify} />}
+    <div className="op-list">{Object.entries(servicePackages).map(([code, item]) => <article key={code}>
+      <div><h3>{item.label}</h3><ul>{item.features.map(text => <li key={text}>{text}</li>)}</ul></div>
+      <strong>{money.format(item.price)} / tháng</strong>
+    </article>)}</div>
+    {catalog.data?.paymentDueDays && <p className="op-muted">Ngựa mới được nhận: chủ ngựa chọn gói và thanh toán tháng đầu trong {catalog.data.paymentDueDays} ngày, quá hạn ngựa bị hủy khỏi CLB.</p>}
+    <h2>{manager ? 'Gói của từng ngựa' : 'Gói của ngựa tôi'}</h2>
+    {!manager && <p className="op-muted">Muốn đổi gói, vui lòng liên hệ quản lý câu lạc bộ.</p>}
+    <Records query={horses} empty="Chưa có ngựa nào.">{horse => {
+      const current = packageCode(horse.servicePackage)
+      return <article key={horse.id}>
+        <div><h3>{horse.name} · {horse.code}</h3>
+          <small>{horse.lifeStatus === 'ACTIVE' ? 'Đang ở trung tâm' : 'Không còn ở trung tâm'}{horse.ownerName && ' · ' + horse.ownerName}</small></div>
+        <strong>{horse.servicePackageLabel || servicePackages[current].label}</strong>
+        {manager && horse.lifeStatus === 'ACTIVE' && <div className="op-tools">
+          <Action label="Đổi gói" title={'Đổi gói · ' + horse.name} confirm="Lưu"
+            submit={fields => saveOperation(token, 'horses/' + horse.id + '/service-package', 'PUT', changePackageRequest(fields, current))}
+            onSaved={result => {
+              horses.reload()
+              notify(['Đã đổi ' + horse.name + ' sang ' + (result?.label || 'gói mới') + '.', ...(result?.warnings ?? [])].join(' '))
+            }}>
+            <Select name="servicePackage" label="Gói mới" defaultValue={current}
+              options={Object.entries(servicePackages).map(([code, item]) => [code, item.label + ' · ' + money.format(item.price) + '/tháng'])} />
+            <p>{servicePackages.BASIC.label}: {servicePackages.BASIC.features.slice(-4).join('; ')}. Phí tháng tính theo gói ở thời điểm ghi phí.</p>
+          </Action>
+        </div>}
+      </article>
+    }}</Records>
+  </>
+}
+
+export default function PackageFees({ token, user, notify }) {
+  const manager = user.role === 'CLUB_MANAGER'
+  const [tab, setTab] = useState('fees')
+  return <>
+    <Tabs items={{ fees: manager ? 'Phí gói theo tháng' : 'Phí gói của tôi', packages: 'Gói dịch vụ' }} value={tab} onChange={setTab} />
+    {tab === 'packages' ? <HorsePackages token={token} manager={manager} notify={notify} />
+      : manager ? <ManagerFees token={token} notify={notify} /> : <OwnerFees token={token} notify={notify} />}
+  </>
+}

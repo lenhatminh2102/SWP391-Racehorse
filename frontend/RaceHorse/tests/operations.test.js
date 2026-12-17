@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { canAmendOwnerHorse } from '../api/horseForm.js'
 import { getLoginDestination, getMedicalNotificationPath, operationRole } from '../src/routes/workspaceRoutes.js'
 import { injuryFields, readInjuries } from '../src/features/medical/injuryLocations.js'
+import { admissionProgressLabel, canAdmit } from '../src/pages/club-manager/stallRules.js'
 
 test('operation links take only the appropriate role to an actionable page', () => {
   assert.equal(getMedicalNotificationPath('/diet-plans/11', 'VETERINARIAN'), '/medical/daily?diet=11')
@@ -44,6 +45,30 @@ test('trainer diet proposals have a dedicated page and cannot be opened as daily
 test('cancelled admissions allow a fresh submission only by the owner', () => {
   const horse = { ownerId: 4, registrationStatus: 'REJECTED' }
   for (const id of [4, 5]) assert.equal(canAmendOwnerHorse(horse, { id, role: 'HORSE_OWNER' }, { status: 'CANCELLED' }), id === 4)
+})
+
+test('scheduled admissions display examination progress and only admit after approval', () => {
+  const dossier = {
+    status: 'SCHEDULED', statusLabel: 'Đã hẹn ngày đến', assignedVetId: 6,
+    arrivalDate: '2026-12-16', papersChecked: false, horse: { lifeStatus: 'PENDING_ADMISSION' },
+  }
+  const today = '2026-12-16'
+  assert.equal(admissionProgressLabel(dossier), 'Đã gửi bác sĩ · Chờ đối chiếu giấy tờ')
+  assert.equal(canAdmit(dossier, today), false)
+  const checked = { ...dossier, papersChecked: true }
+  assert.equal(admissionProgressLabel(checked), 'Chờ bác sĩ khám')
+  const examining = { ...checked, exam: { approvedForAdmission: null } }
+  assert.equal(admissionProgressLabel(examining), 'Chờ bác sĩ kết luận')
+  assert.equal(canAdmit(examining, today), false)
+  const approved = { ...checked, exam: { approvedForAdmission: true } }
+  assert.equal(admissionProgressLabel(approved), 'Đủ điều kiện nhập chuồng')
+  assert.equal(canAdmit(approved, today), true)
+  const rejected = { ...checked, status: 'REJECTED', statusLabel: 'Bị từ chối', exam: { approvedForAdmission: false } }
+  assert.equal(admissionProgressLabel(rejected), 'Bị từ chối')
+  assert.equal(canAdmit(rejected, today), false)
+  const waiting = { ...dossier, status: 'WAITING_STALL', statusLabel: 'Chờ ô chuồng' }
+  assert.equal(admissionProgressLabel(waiting), 'Chờ ô chuồng')
+  assert.equal(canAdmit(waiting, today), false)
 })
 
 test('structured injury arrays survive a round trip without changing the symptoms', () => {

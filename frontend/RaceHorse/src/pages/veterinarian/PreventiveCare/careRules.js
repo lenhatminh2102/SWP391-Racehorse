@@ -1,3 +1,43 @@
+export function assignedCare(vetId, roster = [], schedules = [], areas = []) {
+  const horses = roster.filter(horse => vetId != null && horse.vetId != null && horse.id != null && String(horse.vetId) === String(vetId))
+  const ids = new Set(horses.map(horse => String(horse.id)))
+  const assigned = row => ids.has(String(row.horseId))
+  const scopedAreas = areas.flatMap(area => {
+    const rows = area.horses.filter(assigned)
+    return rows.length ? [{ ...area, horses: rows, horseCount: rows.length }] : []
+  })
+  return { horses, schedules: schedules.filter(assigned), areas: scopedAreas }
+}
+
+// Build the board from the full calendar so filtering one horse never changes other horses' totals.
+export function careAreas(horses, schedules, today) {
+  const areas = new Map()
+  const byHorse = new Map()
+  for (const horse of horses) {
+    if (!horse.stallCode && horse.stallId == null) continue
+    const areaName = horse.stableAreaName || 'Chưa rõ khu chuồng'
+    if (!areas.has(areaName)) areas.set(areaName, { areaId: areaName, areaName, horses: [] })
+    const row = {
+      horseId: horse.id, horseCode: horse.code, horseName: horse.name, healthStatus: horse.healthStatus,
+      stallCode: horse.stallCode || 'Chưa rõ ô chuồng', admittedAt: horse.admittedAt,
+      scheduledCount: 0, overdueCount: 0, nextDueDate: null, daysRemaining: null,
+    }
+    areas.get(areaName).horses.push(row)
+    byHorse.set(String(horse.id), row)
+  }
+  for (const { horseId, status, dueDate } of schedules) {
+    const row = byHorse.get(String(horseId))
+    if (!row || status !== 'SCHEDULED' || !dueDate) continue
+    row.scheduledCount++
+    if (dueDate < today) row.overdueCount++
+    if (!row.nextDueDate || dueDate < row.nextDueDate) {
+      row.nextDueDate = dueDate
+      row.daysRemaining = (Date.parse(dueDate) - Date.parse(today)) / 86400000
+    }
+  }
+  return Array.from(areas.values(), area => ({ ...area, horseCount: area.horses.length }))
+}
+
 export function daysLabel(days) {
   if (days == null) return 'Chưa có lịch chờ'
   if (days === 0) return 'Hôm nay'

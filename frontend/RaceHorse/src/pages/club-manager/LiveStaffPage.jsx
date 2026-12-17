@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { getStaffAccount, getStaffHandover, listStaff, resetStaffPassword, saveStaff, updateStaffStatus } from '../../../api/managerService.js'
+import { getStaffAccount, getStaffHandover, listStaff, resetStaffPassword, saveStaff, updateStaffStatus, staffGroups } from '../../../api/managerService.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { Initials, ListSearch, PageControls, PageHeading, Panel, QueryFeedback, Status } from './ManagerPanels.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
@@ -133,11 +133,20 @@ export default function LiveStaffPage({ token, roles }) {
   const [temporaryPassword, setTemporaryPassword] = useState('')
   const [role, setRole] = useState(() => new URLSearchParams(window.location.search).get('role') === 'GROOM' ? 'GROOM' : '')
   const [status, setStatus] = useState('')
+  const [group, setGroup] = useState('staff')
   const requestStaff = useCallback((options) => listStaff({
     ...options,
-    role,
+    group,
+    role: group === 'staff' ? role : undefined,
     active: status === '' ? undefined : status === 'active',
-  }), [role, status])
+  }), [group, role, status])
+  const staffRoles = roles.data?.filter((item) => item.code !== 'CLUB_MANAGER' && item.code !== 'HORSE_OWNER')
+
+  function changeGroup(next) {
+    setGroup(next)
+    setRole('')
+    setPage(0)
+  }
   const staff = useApiQuery(requestStaff, token, { search, page })
   const staffDetail = useApiQuery(getStaffAccount, token, { id: editor, enabled: editor != null && editor !== 'create' })
 
@@ -177,14 +186,19 @@ export default function LiveStaffPage({ token, roles }) {
             <button className="mgr-secondary-button" type="button" onClick={() => setEditor(null)}>Quay lại</button>
           </Panel>
       ) : (
-        <Panel className="mgr-records" title="Danh sách nhân sự" subtitle={staff.data ? `${staff.data.totalItems} tài khoản` : undefined} action={<ListSearch label="Tìm tên, email hoặc số điện thoại" value={search} onSearch={changeSearch} />}>
+        <>
+        <div className="mgr-switcher" role="group" aria-label="Nhóm tài khoản">
+          {Object.entries(staffGroups).map(([key, label]) =>
+            <button type="button" key={key} aria-pressed={group === key} onClick={() => changeGroup(key)}>{label}</button>)}
+        </div>
+        <Panel className="mgr-records" title={'Danh sách ' + staffGroups[group].toLowerCase()} subtitle={staff.data ? `${staff.data.totalItems} tài khoản` : undefined} action={<ListSearch label="Tìm tên, email hoặc số điện thoại" value={search} onSearch={changeSearch} />}>
           <div className="mgr-filters">
-            <label>Vai trò
+            {group === 'staff' && <label>Vai trò
               <select aria-label="Lọc theo vai trò" value={role} onChange={(event) => { setRole(event.target.value); setPage(0) }}>
                 <option value="">Tất cả vai trò</option>
-                {roles.data?.map((role) => <option key={role.code} value={role.code}>{role.name}</option>)}
+                {staffRoles?.map((role) => <option key={role.code} value={role.code}>{role.name}</option>)}
               </select>
-            </label>
+            </label>}
             <label>Trạng thái
               <select aria-label="Lọc theo trạng thái tài khoản" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
                 <option value="">Tất cả trạng thái</option>
@@ -196,7 +210,7 @@ export default function LiveStaffPage({ token, roles }) {
           </div>
           <QueryFeedback query={roles} loadingLabel="Đang tải vai trò…" />
           <QueryFeedback query={staff} loadingLabel="Đang tải danh sách nhân sự…" />
-          {staff.data?.items.length === 0 && <p className="mgr-empty">Không tìm thấy nhân sự.</p>}
+          {staff.data?.items.length === 0 && <p className="mgr-empty">Không tìm thấy tài khoản.</p>}
           {staff.data?.items.length > 0 && (
             <div className="mgr-table-wrap">
               <table className="mgr-table">
@@ -215,6 +229,7 @@ export default function LiveStaffPage({ token, roles }) {
           )}
           {staff.data && <PageControls data={staff.data} page={page} onPage={setPage} />}
         </Panel>
+        </>
       )}
     </>
   )

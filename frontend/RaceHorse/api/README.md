@@ -193,9 +193,11 @@ Nút yêu cầu đổi ngày dành cho chủ ngựa có hồ sơ `SCHEDULED` đ�
 | Giáo án | `GET/POST /api/training-plans`, `GET /api/training-plans/{id}`, `PUT /api/training-plans/{id}/close`, `GET /api/training-templates`, `GET /api/training-plans/uncovered-horses` | Trainer lập và đóng giáo án của ngựa phụ trách. Owner xem theo ngựa sở hữu. |
 | Lịch tập | `GET /api/training-sessions`, `GET/PUT /api/training-sessions/{id}`, `POST /api/training-plans/{planId}/sessions`, `POST /api/training-sessions/{id}/{start,cancel,complete,evaluate}` | HLV phụ trách bắt đầu buổi vào ngày tập, xác nhận hoàn thành và đánh giá. Lịch hiển thị cả buổi đang thực hiện và buổi tạm chặn. |
 | Sinh hiệu và cảnh báo | `GET /api/training-sessions/pending-vitals`, `POST /api/training-sessions/{sessionId}/vital-signs`, `GET /api/threshold-alerts`, `PUT /api/threshold-alerts/{id}/handle` | Thú y nhập sinh hiệu trong khu y tế. HLV phụ trách và thú y xử lý cảnh báo theo quyền. |
-| Groom | `GET /api/training-sessions/grooms`, `PUT /api/training-sessions/{id}/groom` | HLV phụ trách có thể đổi Groom trong ngày khi buổi vẫn ở trạng thái PLANNED. |
+| Groom | `GET /api/training-sessions/grooms`, `PUT /api/training-sessions/{id}/groom` | HLV phụ trách đổi Groom cho buổi `PLANNED` từ hôm nay trở đi. Khi tạo, sửa hoặc đổi Groom, lỗi `409 GROOM_ALREADY_BOOKED` yêu cầu chọn nhân viên khác cùng ca. |
 
-Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. Manager và HLV phụ trách có thể tạo hoặc sửa buổi tập. Gửi `shift` (MORNING hoặc AFTERNOON) thay cho giờ tự do. Chỉ xếp buổi từ ngày mai theo giờ Việt Nam, nghỉ Chủ nhật. BE quyết định HLV giữ ca và số ngựa tối đa mỗi ca. Khóa sửa và hủy từ ngày tập, ngoại trừ hủy vì ngựa bị khóa tập, chấn thương hoặc cách ly.
+Manager dùng `GET /api/staff-accounts/workload` và `PUT /api/horses/{id}/responsible-staff` để phân công HLV. Manager và HLV phụ trách có thể tạo hoặc sửa buổi tập. Gửi `shift` (MORNING hoặc AFTERNOON) thay cho giờ tự do. Chỉ xếp buổi từ ngày mai theo giờ Việt Nam, nghỉ Chủ nhật. BE quyết định HLV giữ ca và số ngựa tối đa mỗi ca. Ngày bắt đầu giáo án sớm nhất là hôm nay. Từ ngày tập, HLV chỉ có thể hủy với lý do khi ngựa bị khóa tập, chấn thương, cách ly hoặc đang theo dõi với buổi Vừa/Nặng. Khi đang theo dõi, có thể xác nhận buổi đã tập nhưng không bắt đầu buổi Vừa/Nặng mới. Khóa tập chặn hoàn thành buổi Vừa/Nặng. Chấn thương và cách ly chặn hoàn thành ở mọi cường độ.
+
+Đánh giá dùng JSON nếu không có file và multipart nếu có video. Xem [hợp đồng video](../docs/FLOW_02_TRAINING_VIDEO_UPLOAD.md). Sinh hiệu chỉ ghi một lần. FE đọc `recordedAt` từ phản hồi lưu và `vitalsRecordedAt` từ chi tiết buổi tập. Khi nhận `409 VITALS_ALREADY_RECORDED`, FE tải lại kết quả. Vận tốc và cân nặng có thể để trống. Nếu nhập, cả hai phải dương và lần lượt không quá 90 km/h, 1.500 kg.
 
 Chủ ngựa xem lịch mới nhất qua `GET /api/owner/horses/{horseId}/training-sessions?page=0&size=20`. Chỉ hiện kết quả sau khi HLV đánh giá. Thông báo cho chủ ngựa dùng `/owner/training-sessions/{id}`, thông báo bác sĩ dùng `/vet/training-sessions/{id}`.
 
@@ -207,6 +209,8 @@ Phiên đăng nhập lưu token và thời điểm hết hạn trong localStorag
 | --- | --- | --- |
 | Sự cố | `GET/POST /api/incidents`, `GET /api/incidents/reportable-horses`, `GET /api/incidents/{id}`, `POST /api/incidents/{id}/{acknowledge,exam,close}` | `incidentService.js` |
 | Khám và điều trị | `GET /api/treatment/{queue,injury-locations,health-map}`, `GET /api/routine-exams/schedule`, `POST /api/horses/{id}/{routine-exams,treatment-exams}` | `medicalRecordsService.js` |
+| Kế hoạch theo bệnh án | `GET /api/horses/{id}/monitoring-plan`, `monitoring` kèm phiếu sự cố hoặc điều trị, `followUpDate` ngoài kế hoạch khi hẹn tái khám | `getMonitoringPlan`, `recordTreatmentExam`, `updateIncident` |
+| Phiếu theo ca | `GET /api/horses/{id}/injury-checks?weekOf=YYYY-MM-DD`, `POST /api/horses/{id}/injury-checks?planId=...`, `POST /api/horses/{id}/injury-checks/plans` | `getCheckWeek`, `saveInjuryCheck`, `saveCheckTemplate` |
 | Lịch sử bệnh án | `GET /api/horses/{id}/medical-history`, `PATCH /api/medical-records/{id}`, `POST /api/medical-records/{id}/notes` | `horseService.js`, `medicalRecordsService.js` |
 | Thuốc và chi phí | `GET /api/supplies?category=MEDICINE`, `GET /api/supplies/stocks`, `GET /api/horses/{id}/costs?month=YYYY-MM` | `medicalInventoryService.js` |
 | Khóa tập | `GET/POST /api/horses/{id}/training-lock`, `POST /api/horses/{id}/training-lock/lift` | `trainingLockService.js` |
