@@ -1,5 +1,6 @@
 import { apiRequest } from './apiClient.js'
 
+const templatesPath = '/api/training-templates'
 const plansPath = '/api/training-plans'
 const sessionsPath = '/api/training-sessions'
 const cancelRequestsPath = '/api/training-session-cancel-requests'
@@ -25,12 +26,24 @@ export function createTrainingPlan({ token, signal, body }) {
   return apiRequest(plansPath, { method: 'POST', token, signal, body })
 }
 
+export function updateTrainingPlan({ id, token, signal, body }) {
+  return apiRequest(`${plansPath}/${encodeURIComponent(id)}`, { method: 'PUT', token, signal, body })
+}
+
 export function closeTrainingPlan({ id, token, signal }) {
   return apiRequest(`${plansPath}/${encodeURIComponent(id)}/close`, { method: 'PUT', token, signal })
 }
 
 export function listTrainingTemplates({ token, signal }) {
-  return apiRequest('/api/training-templates', { token, signal })
+  return apiRequest(templatesPath, { token, signal })
+}
+
+export function createTrainingTemplate({ token, signal, body }) {
+  return apiRequest(templatesPath, { method: 'POST', token, signal, body })
+}
+
+export function updateTrainingTemplate({ id, token, signal, body }) {
+  return apiRequest(`${templatesPath}/${encodeURIComponent(id)}`, { method: 'PUT', token, signal, body })
 }
 
 export function listUncoveredHorses({ token, signal }) {
@@ -96,8 +109,24 @@ export function startTrainingSession({ id, token, signal }) {
   return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/start`, { method: 'POST', token, signal })
 }
 
-export function completeTrainingSession({ id, token, signal }) {
-  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/complete`, { method: 'POST', token, signal })
+export function completeTrainingSession({ id, token, signal, body }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/complete`, { method: 'POST', token, signal, body })
+}
+
+export function startSimulationRun({ id, token, signal }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/simulation/runs`, { method: 'POST', token, signal })
+}
+
+export function saveSimulationBatch({ id, token, signal, body }) {
+  return apiRequest(`${sessionsPath}/${encodeURIComponent(id)}/simulation`, { method: 'PUT', token, signal, body })
+}
+
+export function getTrainingSimulation({ id, token, signal, runId }) {
+  return readList(`${sessionsPath}/${encodeURIComponent(id)}/simulation`, { runId }, { token, signal })
+}
+
+export function listHorseSimulations({ id, token, signal, from, to, page, size }) {
+  return readList(`/api/horses/${encodeURIComponent(id)}/training-simulations`, { from, to, page, size }, { token, signal })
 }
 
 export function evaluateTrainingSession({ id, token, signal, body }) {
