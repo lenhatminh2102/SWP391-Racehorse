@@ -57,6 +57,30 @@ test('Groom can request cancellation only for a planned or blocked session befor
   }
 })
 
+test('shows backend times and handles legacy sessions', () => {
+  assert.equal(rules.sessionShift({ startTime: '12:59' }), 'MORNING')
+  assert.equal(rules.sessionShift({ startTime: '13:00' }), 'AFTERNOON')
+  assert.equal(rules.sessionTimeRange({ startTime: '08:00:00', endTime: '09:15:00' }), '08:00 – 09:15')
+  assert.equal(rules.sessionTimeRange({ startTime: '08:00', endTime: null, volume: '[TRIAL 08:45]' }), '08:00')
+  assert.equal(rules.sessionTimeRange({}), '')
+})
+
+test('owner evaluation links survive login and reject invalid ids and roles', () => {
+  const link = '/owner/training-sessions/23'
+  assert.equal(getLoginDestination('HORSE_OWNER', link), link)
+  assert.equal(rules.trainingNotificationPath(link, 'HORSE_OWNER'), link)
+  assert.equal(rules.trainingNotificationPath(link, 'CLUB_MANAGER'), null)
+  assert.equal(getTrainingRole(link + '/edit'), null)
+  assert.equal(getTrainingRole('/owner/training-sessions/0'), null)
+})
+
+test('vet notifications resolve only for veterinarians and valid session IDs', () => {
+  const path = '/vet/training-sessions/23'
+  assert.equal(rules.trainingNotificationPath(path, 'VETERINARIAN'), '/medical/training?sessionId=23')
+  assert.equal(rules.trainingNotificationPath(path, 'HORSE_OWNER'), null)
+  assert.equal(rules.trainingNotificationPath(path + '/edit', 'VETERINARIAN'), null)
+})
+
 test('health locks and injury or quarantine block training independently', () => {
   for (const health of [{ healthStatus: 'INJURED' }, { healthStatus: 'QUARANTINE' }]) {
     assert.ok(rules.trainingRestriction(health, 'LIGHT'))
@@ -66,6 +90,39 @@ test('health locks and injury or quarantine block training independently', () =>
   assert.equal(rules.trainingRestriction({ trainingLocked: true }, 'LIGHT'), '')
   assert.ok(rules.trainingRestriction({ healthStatus: 'MONITORING' }, 'MEDIUM'))
   assert.equal(rules.trainingRestriction({ healthStatus: 'MONITORING' }, 'LIGHT'), '')
+})
+
+test('monitoring permits completion but never overrides a lock or injury', () => {
+  const monitoring = { healthStatus: 'MONITORING' }
+  for (const intensity of ['MEDIUM', 'HEAVY']) {
+    assert.ok(rules.trainingRestriction(monitoring, intensity))
+    assert.equal(rules.trainingRestriction(monitoring, intensity, 'complete'), '')
+    assert.ok(rules.trainingRestriction({ ...monitoring, trainingLocked: true }, intensity, 'complete'))
+  }
+  assert.equal(rules.trainingRestriction({ trainingLocked: true }, 'LIGHT', 'complete'), '')
+  for (const healthStatus of ['INJURED', 'QUARANTINE']) {
+    assert.ok(rules.trainingRestriction({ healthStatus }, 'LIGHT', 'complete'))
+  }
+})
+
+test('video validation follows MIME type, suffix and server limits', () => {
+  const mp4 = { name: 'race.MP4', type: 'video/mp4', size: 50 }
+  const mov = { name: 'gait.mov', type: 'video/quicktime', size: 40 }
+  const webm = { name: 'view.webm', type: 'video/webm', size: 45 }
+  const limits = { maxFileBytes: -1, maxVideoFileBytes: 50, maxVideoFiles: 2, maxRequestBytes: 95 }
+  assert.equal(rules.videoError([mp4, mov], limits), '')
+  assert.equal(rules.videoError([webm, mov], limits), '')
+  assert.ok(rules.videoError([mp4, webm], limits))
+  assert.ok(rules.videoError([mp4, mov, webm], limits))
+  assert.ok(rules.videoError(Array(11).fill(mp4)))
+  assert.ok(rules.videoError([mp4], { videoTypes: ['video/webm'] }))
+  assert.ok(rules.videoError([mp4], { maxVideoFileBytes: 49 }))
+  assert.ok(rules.videoError([mp4], { maxVideoFileBytes: -1, maxFileBytes: 49 }))
+  assert.equal(rules.videoError([{ ...mp4, size: 200_000_000 }], { maxVideoFileBytes: -1 }), '')
+  for (const type of ['', 'application/octet-stream', 'video/avi', 'video/webm']) {
+    assert.ok(rules.videoError([{ ...mp4, type }], limits))
+  }
+  assert.ok(rules.videoError([{ ...mp4, size: 0 }], limits))
 })
 
 test('only completed, unevaluated sessions in the 48-hour window appear as actionable', () => {
@@ -89,6 +146,8 @@ test('the responsible trainer or assigned groom can complete a session on or aft
   assert.equal(rules.canCompleteTrainingSession(session, 'CLUB_MANAGER', 3, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession(session, 'HEAD_TRAINER', 8, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession(session, 'HEAD_TRAINER', 3, 3, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'IN_PROGRESS' }, 'HEAD_TRAINER', 3, 3, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'BLOCKED' }, 'HEAD_TRAINER', 3, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'DONE' }, 'HEAD_TRAINER', 3, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession({ ...session, sessionDate: '2026-12-09' }, 'HEAD_TRAINER', 3, 3, today), true)
   assert.equal(rules.canCompleteTrainingSession({ ...session, sessionDate: '2026-12-11' }, 'HEAD_TRAINER', 3, 3, today), false)
