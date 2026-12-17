@@ -1,4 +1,6 @@
 import { getTrainingLockHistory } from '../../../api/trainingLockService.js'
+import { getHorse } from '../../../api/horseService.js'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { clinicalDateTime } from '../medical/medicalRules.js'
 import { useCallback, useRef, useState } from 'react'
 import {
@@ -190,7 +192,7 @@ function PlanSessions({ title, sessions, empty, onSession }) {
   )
 }
 
-function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, onClosed, onUpdated, onHorse }) {
+function PlanDetail({ id, token, role, userId, ownerHorse, onBack, onSession, onAddSession, onClosed, onUpdated, onHorse }) {
   const [editing, setEditing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [pending, setPending] = useState(false)
@@ -198,6 +200,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const posting = useRef(false)
   const detail = useApiQuery(getTrainingPlan, token, { id })
   const plan = detail.data
+  const horseProfile = useApiQuery(getHorse, token, { id: plan?.horseId, enabled: Boolean(plan?.horseId && !ownerHorse) })
   const responsible = role === 'HEAD_TRAINER' && sameTrainingId(plan?.trainerId, userId)
   const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
   const today = getOwnerToday()
@@ -243,6 +246,9 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
       <header className="training-plans-heading">
         <div>
           <h2 id="plan-detail-title">{plan?.horseName || 'Chi tiết giáo án'}</h2>
+          {plan && <ServicePackageBadge code={(ownerHorse ?? horseProfile.data)?.servicePackage} fallback={<small>
+            {horseProfile.loading ? 'Đang tải gói dịch vụ…' : horseProfile.error ? 'Không tải được gói dịch vụ' : 'Chưa có thông tin gói'}
+          </small>} />}
           {plan && <p>{plan.name || plan.templateName} · {plan.phaseName || phases[plan.phase]}</p>}
         </div>
         <button type="button" className="training-button" onClick={onBack} disabled={pending}>Quay lại danh sách</button>
@@ -342,6 +348,7 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
           token={token}
           role={role}
           userId={userId}
+          ownerHorse={ownerHorse}
           onBack={back}
           onSession={onSession}
           onAddSession={onAddSession}
@@ -354,7 +361,9 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
       ) : (
         <section className="training-panel training-plans-surface" aria-labelledby="training-plans-title">
           <header className="training-plans-heading">
-            <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Danh sách giáo án'}</h2>{!owner && <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}</div>
+            <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Danh sách giáo án'}</h2>
+              {owner ? <ServicePackageBadge code={ownerHorse.servicePackage} /> : <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}
+            </div>
             {trainer && <button type="button" className="training-button training-button-primary" onClick={() => { setInitialTemplateId(''); setCreating(true) }}>Tạo giáo án</button>}
           </header>
           <div className="training-plans-filters">

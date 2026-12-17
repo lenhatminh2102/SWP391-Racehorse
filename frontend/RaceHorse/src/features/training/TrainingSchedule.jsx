@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import HorseServicePackage from '../../components/ui/HorseServicePackage.jsx'
 import { useTrainingRefresh } from './useTrainingRefresh.js'
 import { getHorseFitness, getTrainingPlan, getTrainingSession, listTrainingSessions, listTrainingCancelRequests } from '../../../api/trainingService.js'
 import { getHorse } from '../../../api/horseService.js'
@@ -165,6 +166,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
         <div>
           <h2 id="training-session-title">{session?.horseName || 'Chi tiết buổi tập'}</h2>
           {session && <p>{session.horseCode} · {formatDate(session.sessionDate)} · {sessionTimeRange(session) || 'Chưa có giờ'}</p>}
+          {session && <HorseServicePackage token={token} horseId={session.horseId} />}
         </div>
         <button className="training-button" type="button" onClick={onBack}>Quay lại</button>
       </header>
@@ -270,6 +272,7 @@ function CreateSession({ token, plan, onBack, onDone }) {
       <header className="training-session-heading">
         <div>
           <h2 id="training-new-session-title">Lên lịch cho {plan.horseName}</h2>
+          <HorseServicePackage token={token} horseId={plan.horseId} />
           <p>{plan.name || plan.templateName} · {formatDate(plan.startDate)} đến {formatDate(plan.endDate)}</p>
         </div>
       </header>

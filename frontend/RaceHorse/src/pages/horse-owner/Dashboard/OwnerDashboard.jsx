@@ -3,6 +3,7 @@ import { listOwnerAdmissions } from '../../../../api/admissionService.js'
 import { isAdmittedOwnerHorse, latestOwnerAdmissions } from '../../../../api/horseForm.js'
 import pasture from '../../../assets/images/pexels-1996338.jpg'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
+import ServicePackageBadge from '../../../components/ui/ServicePackageBadge.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import { DashboardHeading, DashboardMetrics } from '../../../layouts/DashboardShell.jsx'
@@ -35,13 +36,18 @@ function AdmittedHorses({ rows, admissions, overview }) {
           <button className="owner-secondary-button" type="button" onClick={admissions.reload}>Thử lại</button>
         </div>
           : rows.length ? <table className="owner-admitted-table" aria-labelledby="owner-admitted-horses">
-            <thead><tr><th scope="col">Ngựa</th><th scope="col">Ngày vào CLB</th><th scope="col">Ô chuồng</th><th scope="col">Theo dõi</th></tr></thead>
+            <thead><tr><th scope="col">Ngựa</th><th scope="col">Gói dịch vụ</th><th scope="col">Ngày vào CLB</th><th scope="col">Ô chuồng</th><th scope="col">Theo dõi</th></tr></thead>
             <tbody>{displayedRows.map(({ horse, date }) => (
               <tr key={horse.apiId}>
                 <th scope="row"><a className="dashboard-row owner-admitted-horse" href={`/owner/horses?horseId=${horse.apiId}`}>
                   <HorsePortrait photo={horse.photo} className="dashboard-row-photo" />
-                  <span className="dashboard-row-body"><strong>{horse.name}</strong><small>{horse.id}</small></span>
+                  <span className="dashboard-row-body">
+                    <strong>{horse.name}</strong><small>{horse.id}</small>
+                  </span>
                 </a></th>
+                <td className="owner-admitted-package"><span className="owner-cell-label">Gói dịch vụ</span>
+                  <ServicePackageBadge code={horse.servicePackage} fallback={<small>Chưa có thông tin gói</small>} />
+                </td>
                 <td><span className="owner-cell-label">Ngày vào CLB</span>{date ? <time dateTime={date}>{admissionDateFormat.format(new Date(`${date}T00:00:00Z`))}</time> : 'Chưa cập nhật'}</td>
                 <td><span className="owner-cell-label">Ô chuồng</span>{horse.stallCode || 'Chưa xếp chuồng'}{horse.stableAreaName && <small>{horse.stableAreaName}</small>}</td>
                 <td><div className="owner-club-links">
@@ -85,7 +91,7 @@ export default function OwnerDashboard({ session, page = 'overview' }) {
             { title: 'Bản nháp', value: loaded ? drafts.length : null, icon: 'edit' },
             { title: 'Đang xử lý', value: loaded ? submitted.length : null, icon: 'clipboard', tone: 'attention' },
           ]} />
-        </> : <DashboardHeading title="Ngựa trong CLB" description="Xem ngày tiếp nhận và vị trí chuồng của từng ngựa."
+        </> : <DashboardHeading title="Ngựa trong CLB" description="Xem gói dịch vụ, ngày tiếp nhận và vị trí chuồng của từng ngựa."
           controls={<a href="/owner/horses" className="owner-secondary-button">Ngựa của tôi <VetIcon name="arrowRight" /></a>} />}
         {loading && <p className="dashboard-panel dashboard-panel-note" role="status">Đang tải thông tin đàn ngựa…</p>}
         {error && <div className="dashboard-panel-note dashboard-panel">

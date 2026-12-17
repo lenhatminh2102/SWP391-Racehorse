@@ -1,0 +1,31 @@
+.service-package-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: .25rem .5rem;
+  border: 1px solid #86b397;
+  border-radius: .5rem;
+  background: #e1f3e7;
+  color: #185434;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  vertical-align: middle;
+}
+
+.service-package-badge[data-tier="advanced"] {
+  border-color: #c49731;
+  background: #ffedaf;
+  color: #624400;
+}
+
+.service-package-badge-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+

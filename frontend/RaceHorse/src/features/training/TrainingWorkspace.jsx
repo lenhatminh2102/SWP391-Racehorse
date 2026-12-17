@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
+import { getHorse } from '../../../api/horseService.js'
 import StaffProfile from '../../pages/account/StaffProfile.jsx'
 import stablePhoto from '../../assets/images/pexels-1996333.jpg'
 import { listOwnerClubHorses } from '../../../api/ownerService.js'
@@ -94,7 +96,7 @@ function ClubHorseProgress({ token, onHorse, assignedHorses }) {
       {items?.length === 0 && <p className="training-placeholder">{assignedHorses && !term ? 'Bạn chưa có ngựa được phân công.' : 'Không tìm thấy ngựa phù hợp.'}</p>}
       <ul className="training-list">{items?.map((horse) => (
         <li key={horse.id}>
-          <div><strong>{horse.name}</strong><small>{horse.code} · {horse.trainingLocked ? 'Đang khóa huấn luyện' : healthLabels[horse.healthStatus] || 'Chưa cập nhật sức khỏe'}</small></div>
+          <div><strong>{horse.name}</strong><small>{horse.code} · {horse.trainingLocked ? 'Đang khóa huấn luyện' : healthLabels[horse.healthStatus] || 'Chưa cập nhật sức khỏe'}</small><ServicePackageBadge code={horse.servicePackage} /></div>
           <button type="button" className="training-button" onClick={() => onHorse(horse.id)} aria-label={`Xem tiến độ của ${horse.name}`}>Xem tiến độ</button>
         </li>
       ))}</ul>
@@ -324,6 +326,7 @@ function FitnessView({ canViewSimulations, page, setPage, token, horseId, onSess
   const owner = Boolean(ownerHorse)
   const history = useApiQuery(listOwnerTrainingSessions, token, { enabled: owner && Boolean(horseId), id: horseId, page, size: 20 })
   const fitness = useApiQuery(getHorseFitness, token, { id: horseId, enabled: Boolean(horseId) })
+  const horseProfile = useApiQuery(getHorse, token, { id: horseId, enabled: Boolean(horseId && !owner) })
   const { reload: reloadFitness } = fitness
   const { reload: reloadHistory } = history
   useEffect(() => {
@@ -350,6 +353,7 @@ function FitnessView({ canViewSimulations, page, setPage, token, horseId, onSess
     <section className="training-panel">
       <div className="training-panel-heading">
         <h2>{data ? `Thể trạng · ${data.horseName}` : 'Thể trạng và tiến độ'}</h2>
+        <ServicePackageBadge code={(ownerHorse ?? horseProfile.data)?.servicePackage} />
         {onBack && <button className="training-button" type="button" onClick={onBack}>Quay lại</button>}
       </div>
       <QueryNotice query={fitness} text="Đang tải thể trạng…" />

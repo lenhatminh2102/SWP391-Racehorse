@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { admissionShiftLabels, assignAdmissionVet, changeAdmission, checkAdmissionPapers, getAdmission, listVetShifts, listWaitingAdmissions } from '../../../api/admissionService.js'
 import { apiAssetUrl } from '../../../api/apiClient.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import {
   getHorse, getHorseReview, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseLifeStatuses,
   horseRegistrationStatuses, horseSexes, listHorseDocuments,
@@ -348,6 +349,7 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
   }
   const fields = horse && [
     ['Mã ngựa', horse.code], ['Giống', horseBreeds[horse.breed]], ['Giới tính', horseSexes[horse.sex]],
+    ['Gói dịch vụ', horse.lifeStatus === 'ACTIVE' && horse.servicePackage && <ServicePackageBadge code={horse.servicePackage} />],
     ['Ngày sinh', dateLabel(horse.birthDate)], ['Màu lông', horse.color],
     ['Cân nặng', horse.weightKg != null && `${horse.weightKg} kg`], ['Mã microchip', horse.microchipId],
     ['Số đăng ký', horse.registrationNo], ['Chủ ngựa', horse.ownerName ?? (horse.ownerId != null ? `Chủ #${horse.ownerId}` : null)],
@@ -537,7 +539,7 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
                       <td><div className="mgr-horse-summary">
                         {horse.photo ? <img className="mgr-horse-thumb" src={apiAssetUrl(horse.photo)} alt={`Ảnh của ${horse.name}`} loading="lazy" />
                           : <span className="mgr-horse-thumb"><VetIcon name="horse" /></span>}
-                        <div><b>{horse.name}</b> <span className="mgr-horse-code">{horse.id}</span><small>{horse.breed} · {horse.age} · {horse.gender}</small></div>
+                        <div><b>{horse.name}</b> <span className="mgr-horse-code">{horse.id}</span><small>{horse.breed} · {horse.age} · {horse.gender}</small>{horse.lifeStatus === 'ACTIVE' && <ServicePackageBadge code={horse.servicePackage} />}</div>
                       </div></td>
                       <td data-label="Chủ và ô"><span>{horse.ownerName ?? (horse.ownerId == null ? 'Chưa có chủ' : `Chủ #${horse.ownerId}`)}</span><small>{horse.stallCode ?? (horse.stallId == null ? 'Chưa xếp chuồng' : `Ô #${horse.stallId}`)}{horse.stableAreaName && ` · ${horse.stableAreaName}`}</small></td>
                       <td data-label="Sức khỏe"><Status tone={horse.healthStatus === 'ELIGIBLE' ? 'green' : horse.healthStatus === 'INJURED' ? 'red' : 'amber'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</Status>{horse.trainingLocked && <small>Đang khóa tập</small>}</td>

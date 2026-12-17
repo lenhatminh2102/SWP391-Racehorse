@@ -1,4 +1,6 @@
 import { listReportableHorses } from '../../../api/incidentService.js'
+import { getHorse } from '../../../api/horseService.js'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { QueryNotice } from '../../features/medical/MedicalFeedback.jsx'
 import { useResource } from '../../features/operations/resources.js'
@@ -7,6 +9,13 @@ import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import { getOwnerToday } from '../horse-owner/horseDates.js'
 import { groomHorsesPath, groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
 import '../veterinarian/MedicalRecords/MedicalWorkspace.css'
+
+function GroomHorsePackage({ token, id }) {
+  const detail = useApiQuery(getHorse, token, { id })
+  return <ServicePackageBadge code={detail.data?.servicePackage} fallback={<small>
+    {detail.loading ? 'Đang tải gói dịch vụ…' : detail.error ? 'Không tải được gói dịch vụ' : 'Chưa có thông tin gói'}
+  </small>} />
+}
 
 export default function GroomHorses({ token, horseId }) {
   const query = useApiQuery(listReportableHorses, token)
@@ -35,6 +44,7 @@ export default function GroomHorses({ token, horseId }) {
           {visible.map((horse) => <li key={horse.id} className="vet-medical-slot">
             <span className="vet-row-main"><strong>{horse.name}</strong>
               <small>{[horse.code, horse.stallCode && 'Ô chuồng ' + horse.stallCode].filter(Boolean).join(' · ')}</small>
+              <GroomHorsePackage token={token} id={horse.id} />
               {covering.has(String(horse.id)) && <span><span className="vet-badge">Đang trực thay</span></span>}
             </span>
             <a className="vet-button" href={groomIncidentReportPath(horse.id)} aria-label={'Báo bác sĩ về ' + horse.name}>
