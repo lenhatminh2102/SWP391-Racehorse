@@ -4,6 +4,7 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { OwnerPagination, QueryFeedback } from './SessionFeedback.jsx'
 import { formatDate } from './sessionFormat.js'
 import { clock, savedTimeline } from './trainingTimeline.js'
+import SimulationSummary from './SimulationSummary.jsx'
 
 const TrainingTrack = lazy(() => import('./TrainingTrack.jsx'))
 
@@ -19,10 +20,13 @@ function HistoricalReplay({ token, item, horseName }) {
     {run.status === 'ACTIVE' && <button type="button" className="training-button" onClick={query.reload}>Cập nhật</button>}
   </div>
   const samples = savedTimeline(run.points)
-  if (!samples.length || samples.length !== run.points.length) return <p role="status">Lượt này chưa có đủ dữ liệu để phát lại.</p>
-  return <Suspense fallback={<p role="status">Đang dựng trường đua…</p>}>
-    <TrainingTrack horseName={horseName} samples={samples} />
-  </Suspense>
+  return <>
+    <SimulationSummary points={run.points} />
+    {samples.length !== run.points.length ? <p role="status">Lượt này chưa có đủ dữ liệu để phát lại.</p> :
+      <Suspense fallback={<p role="status">Đang dựng trường đua…</p>}>
+        <TrainingTrack horseName={horseName} samples={samples} />
+      </Suspense>}
+  </>
 }
 
 export default function SimulationHistory({ token, horseId, horseName, onSession }) {

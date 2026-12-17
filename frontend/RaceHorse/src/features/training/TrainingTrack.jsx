@@ -79,9 +79,11 @@ export default function TrainingTrack({ horseName, samples, initialIndex = 0, re
       camera.current.zoom = Math.min(1.45, Math.max(.7, camera.current.zoom * Math.exp(-event.deltaY*.001)))
       paint()
     }
+    const contextLost = () => setFailed(true)
     const observer = new ResizeObserver(() => { view?.resize(); paint() })
     if (element) {
       observer.observe(element)
+      element.addEventListener('webglcontextlost', contextLost)
       element.addEventListener('pointerdown', drag)
       element.addEventListener('pointermove', drag)
       element.addEventListener('wheel', wheel, { passive: false })
@@ -92,6 +94,7 @@ export default function TrainingTrack({ horseName, samples, initialIndex = 0, re
     if (!paused && !finished) frame = requestAnimationFrame(draw)
     return () => {
       observer.disconnect()
+      element?.removeEventListener('webglcontextlost', contextLost)
       cancelAnimationFrame(frame)
       document.removeEventListener('visibilitychange', visibility)
       element?.removeEventListener('pointerdown', drag)
@@ -134,8 +137,7 @@ export default function TrainingTrack({ horseName, samples, initialIndex = 0, re
       </div>
       <div className="track-stage">
         {failed ? <p>Không thể hiển thị cảnh 3D. Các thông số mô phỏng vẫn hoạt động.</p> :
-          <canvas ref={canvas} aria-label={`Người cưỡi ${horseName} chạy quanh trường đua. Kéo để xoay, cuộn để thu phóng.`}
-            onWebGLContextLost={() => setFailed(true)} />}
+          <canvas ref={canvas} aria-label={`Người cưỡi ${horseName} chạy quanh trường đua. Kéo để xoay, cuộn để thu phóng.`} />}
         <span className="track-phase">{stage}</span>
         <span className="track-time">{clock(time / 1000)} / {clock(duration / 1000)}</span>
         {!failed && <div className="track-angles" role="group" aria-label="Góc nhìn">

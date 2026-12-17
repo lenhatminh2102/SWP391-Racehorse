@@ -69,3 +69,15 @@
   .training-staff .dashboard-navigation:has(a:only-child) { grid-template-columns: minmax(0, 1fr); }
   .training-list > li { align-items: flex-start; flex-direction: column; }
 }
+
+.training-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.training-readings dt, .simulation-summary small { color: var(--training-muted); font-size: .9rem; }
+.training-readings dd { margin: .25rem 0 0; font-weight: 700; font-size: 1.125rem; }
+.training-session-panel .simulation-summary { margin: 1rem; }
+.simulation-summary h3 { margin: 0; font-size: 1rem; }

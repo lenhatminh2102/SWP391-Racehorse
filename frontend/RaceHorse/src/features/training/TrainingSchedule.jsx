@@ -175,7 +175,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
       {session && (
         <>
           {simulationAccess && !readOnly && (
-            <SessionSimulation key={session.id + session.status} ref={simulation} session={session} token={token} userId={userId}
+            <SessionSimulation key={session.id + session.status} ref={simulation} session={session} fitness={health.data} token={token} userId={userId}
               canWrite={(planned || inProgress) && (responsible || groom) && !blocked && !stale && !!health.data}
               autoStart={saved?.type === 'start'} blocked={Boolean(blocked || stale)} />
           )}
