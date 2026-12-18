@@ -101,7 +101,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
     if (checkHealth && !health.loading) health.reload()
     if (mayRequestCancellation && !cancelRequests.loading) cancelRequests.reload()
   }, !readOnly && (planned || temporarilyBlocked || inProgress))
-  const blocked = health.data ? trainingRestriction(health.data, session?.intensity) : ''
+  const blocked = health.data ? trainingRestriction(health.data, session?.intensity, 'start', planned ? session?.sessionDate : today) : ''
   const completionBlock = health.data ? trainingRestriction(health.data, session?.intensity, 'complete') : ''
   const stale = assignment.stale || detail.stale || health.stale || (mayRequestCancellation && cancelRequests.stale)
   const canComplete = !readOnly && Boolean(health.data) && !completionBlock

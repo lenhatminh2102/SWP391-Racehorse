@@ -7,13 +7,14 @@ import { firstTrainingDate, sessionShift, shiftLabels, hasTrainingShiftStarted, 
 import { surfaceLabels, intensityLabels, actionLabels, dateNumber, formatDate } from './sessionFormat.js'
 import { QueryFeedback } from './SessionFeedback.jsx'
 import EvaluationFields from './EvaluationFields.jsx'
+import { vaccinationRestriction } from './trainingRules.js'
 
 function optionalNumber(form, name) {
   const value = form.get(name)
   return value ? Number(value) : null
 }
 
-function SessionFields({ session, plan, basicPackage, shiftError, clearShiftError }) {
+function SessionFields({ session, plan, horse, basicPackage, shiftError, clearShiftError }) {
   const shiftErrorId = useId()
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -28,6 +29,7 @@ function SessionFields({ session, plan, basicPackage, shiftError, clearShiftErro
   const today = getOwnerToday()
   const minDate = firstTrainingDate(plan, today, now)
   const [date, setDate] = useState(session?.sessionDate || minDate)
+  const rest = horse && date && vaccinationRestriction(horse, date)
   const [shift, setShift] = useState(sessionShift(session))
   const selectedShift = hasTrainingShiftStarted({ sessionDate: date, shift }, now) ? '' : shift
   function selectDate(event) {
@@ -43,6 +45,7 @@ function SessionFields({ session, plan, basicPackage, shiftError, clearShiftErro
       <label className="training-field">
         <span>Ngày tập</span>
         <input name="sessionDate" type="date" min={minDate} max={plan?.endDate} value={date} onChange={selectDate} required />
+        {rest && <small role="alert">{rest}</small>}
         {minDate > plan?.endDate
           ? <small role="alert">Giáo án đã hết ca có thể đặt.</small>
           : date && date < minDate
@@ -118,9 +121,12 @@ async function checkHorse(token, horseId, intensity, action) {
   if (restriction) throw new Error(restriction)
 }
 
-async function sessionOperation(action, token, session, plan, form) {
+async function sessionOperation(action, token, session, plan, form, simulation) {
   if (action === 'create' || action === 'edit') {
     const body = buildTrainingSessionRequest(form, session)
+    const fitness = await getHorseFitness({ token, id: session?.horseId ?? plan.horseId })
+    const rest = vaccinationRestriction(fitness, body.sessionDate)
+    if (rest) throw new Error(rest)
     if (action === 'edit') return updateTrainingSession({ token, id: session.id, body })
     return createTrainingSession({ token, planId: plan.id, body })
   }
@@ -140,6 +146,7 @@ async function sessionOperation(action, token, session, plan, form) {
       const completionNote = form.get('completionNote')?.trim()
       if (completionNote?.length > 1000) throw new Error('Ghi chú tối đa 1.000 ký tự.')
       await checkHorse(token, session.horseId, session.intensity, action)
+      await simulation.current?.finish()
       return completeTrainingSession({ ...options, body: completionNote ? { completionNote } : undefined })
     }
     case 'evaluate': {
@@ -228,8 +235,7 @@ export default function SessionActionForm({ action, session, plan, token, onClos
     setError('')
     setShiftError('')
     try {
-      if (action === 'complete') await simulation.current?.finish()
-      const result = await sessionOperation(action, token, session, plan, form)
+      const result = await sessionOperation(action, token, session, plan, form, simulation)
       onSaved(result)
     } catch (requestError) {
       if (action === 'complete') simulation.current?.resume()
@@ -264,7 +270,7 @@ export default function SessionActionForm({ action, session, plan, token, onClos
           {plan.goal && <strong>{plan.goal} · </strong>}
           Gợi ý từ giáo án {plan.name} · {plan.sessionsPerWeek} buổi/tuần · {plan.minDistanceM}–{plan.maxDistanceM} m · Nhẹ {plan.lightPct}% · Vừa {plan.mediumPct}% · Nặng {plan.heavyPct}%
         </p>}
-        {booking && <SessionFields key={plan?.id} session={session} plan={plan} basicPackage={basicPackage}
+        {booking && <SessionFields key={plan?.id} session={session} plan={plan} horse={horse.data} basicPackage={basicPackage}
           shiftError={shiftError} clearShiftError={() => setShiftError('')} />}
         {['cancel', 'requestCancel'].includes(action) && <label className="training-field"><span>{action === 'requestCancel' ? 'Vấn đề của ngựa và lý do xin hủy' : 'Lý do hủy'}</span><textarea name="reason" rows="3" maxLength="500" required /></label>}
         {action === 'requestCancel' && <p>HLV phụ trách sẽ xem xét yêu cầu. Bác sĩ phụ trách và Quản lý cũng được thông báo.</p>}

@@ -4,6 +4,7 @@ import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import { destination, groomGroups, labels, move, projected, vetWeek, vietnamToday, week } from './schedule.js'
 import './StaffSchedule.css'
 import { statuses } from '../medical/monitoring.js'
+import { groomDay } from './schedule.js'
 
 const weekdays = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật']
 const shifts = ['MORNING', 'AFTERNOON']
@@ -30,6 +31,8 @@ function Tasks({ items = [], vet = false, date, today, filter = '' }) {
       {time && <strong>{!vet && t.type !== 'TRAINING' && !estimated && 'Hạn '}{time}{t.end && '–' + clock(t.end)}</strong>}
       <b>{check ? (groups[shifts.indexOf(t.shift)] || 'Theo dõi') : t.label || t.title || t.typeName || labels[t.type] || statuses[t.type] || t.type}</b>
       {subject && <span>{subject}</span>}
+      {t.postVaccineNotice && t.type === 'OBSERVATION' && <strong>Theo dõi sau tiêm</strong>}
+      {t.note && t.note !== t.reason && <span>{t.note}</span>}
       {check && t.stage && <span>{t.stage}</span>}
       {status && status !== t.label && <small className={check ? 'ss-check-state' : undefined} data-state={t.status}>{status}</small>}
       {t.reason && <span>{t.reason}</span>}
@@ -41,7 +44,7 @@ function Tasks({ items = [], vet = false, date, today, filter = '' }) {
 function Calendar({ data = {}, available, vet, days, today, selected, select }) {
   const [filter, setFilter] = useState(() => window.history.state?.staffFilter || '')
   const { slots, pending, checks, followUps, attention } = vetWeek(data, today)
-  const rows = data.days || []
+  const rows = vet ? [] : (data.days || []).map(groomDay)
   const unplaced = checks.filter(c => !days.includes(c.date))
   const showMonitoring = vet && checks.length > unplaced.length && (!filter || filter === 'CHECK')
   const rowCount = vet ? (showMonitoring ? 3 : 2) : available ? 5 : 4

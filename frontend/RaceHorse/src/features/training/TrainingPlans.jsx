@@ -216,7 +216,7 @@ function PlanDetail({ id, token, role, userId, ownerHorse, onBack, onSession, on
   const today = getOwnerToday()
   const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today)
   const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: showScheduleAction })
-  const restriction = fitness.data ? trainingRestriction(fitness.data, 'LIGHT') : ''
+  const restriction = fitness.data ? trainingRestriction(fitness.data, 'LIGHT', 'chooseDate') : ''
 
   async function close() {
     if (posting.current) return

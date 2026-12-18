@@ -161,7 +161,7 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
             <ul className="training-list">{sessions.map((item) => {
               const time = sessionTimeRange(item)
               const health = restrictions.get(String(item.horseId))
-              const blocked = item.status === 'PLANNED' && health && trainingRestriction(health, item.intensity)
+              const blocked = item.status === 'PLANNED' && health && trainingRestriction(health, item.intensity, 'start', item.sessionDate)
               const assess = assignedHorseIds?.has(String(item.horseId)) && canEvaluateTrainingSession(item)
               return (
                 <li key={item.id}>

@@ -16,6 +16,10 @@ export function week(date) {
 }
 
 export const labels = {
+  POST_VACCINATION: 'Theo dõi sau tiêm',
+  POST_VACCINATION_MONITORING: 'Theo dõi sau tiêm',
+  VACCINATION_MONITORING: 'Theo dõi sau tiêm',
+  POST_VACCINATION_CHECK: 'Theo dõi sau tiêm',
   ALERT_DUTY: 'Trực cảnh báo', ADMISSION_DUTY: 'Trực khám đầu vào', ADMISSION: 'Khám nhập chuồng',
   INCIDENT: 'Sự cố', ROUND: 'Khám định kỳ', PRIMARY_CARE: 'Theo dõi sức khỏe', VACCINATION: 'Tiêm phòng',
   DEWORMING: 'Tẩy giun', FARRIER: 'Kiểm tra móng', FOLLOW_UP: 'Tái khám', TRAINING: 'Huấn luyện',
@@ -28,6 +32,41 @@ export const projected = t => t.status === 'PROJECTED' || !t.sourceId
 const horseKey = item => String(item.horse?.id ?? item.horseId ?? '')
 const taskDay = item => item.date || item.checkDate || item.scheduledDate || item.followUpDate
 const monitoring = type => ['CHECK', 'PRIMARY_CARE', 'DAILY_CHECK', 'INJURY_CHECK'].includes(type)
+
+function afterVaccination(item, date) {
+  if (!item) return false
+  const until = item.monitorUntil ?? item.vaccinationMonitoringUntil ?? item.postVaccinationMonitoringUntil
+  const start = item.vaccinationMonitoringFrom ?? item.lastVaccinationDate
+  if (start && date < start.slice(0, 10)) return false
+  if (until) return date <= until.slice(0, 10)
+  return item.postVaccinationMonitoring === true || item.vaccinationMonitoringActive === true
+}
+
+function vaccineTask(task) {
+  return ['POST_VACCINATION', 'POST_VACCINATION_MONITORING', 'VACCINATION_MONITORING', 'POST_VACCINATION_CHECK'].includes(task.type)
+}
+
+export function groomDay(day) {
+  const tasks = (day.tasks || []).filter(t => day.onLeave || !vaccineTask(t) || !horseKey(t) || t.time || t.sourceId)
+  const monitored = new Map()
+  for (const horse of day.horses || []) {
+    const id = horse.horseId ?? horse.id
+    if (!day.onLeave && id && afterVaccination(horse, day.date)) monitored.set(String(id), horse)
+  }
+  for (const task of day.tasks || []) {
+    if (task.status !== 'CANCELLED' && horseKey(task) && (vaccineTask(task) || afterVaccination(task, day.date) || afterVaccination(task.horse, day.date))) {
+      monitored.set(horseKey(task), task.horse || monitored.get(horseKey(task)) || { id: task.horseId, name: task.horseName })
+    }
+  }
+  for (const [id, horse] of monitored) {
+    for (const time of ['07:00', '16:00']) {
+      const index = tasks.findIndex(t => horseKey(t) === id && (vaccineTask(t) || t.type === 'OBSERVATION') && t.time?.slice(0,5) === time)
+      if (index >= 0) tasks[index] = { ...tasks[index], postVaccineNotice: true }
+      else if (!day.onLeave) tasks.push({ type: 'OBSERVATION', horse, time, status: 'PROJECTED', postVaccineNotice: true })
+    }
+  }
+  return { ...day, tasks }
+}
 
 // The timetable owns dates and shifts. Never generate appointments from the patient list.
 export function vetWeek(data, today) {
@@ -78,9 +117,17 @@ export function vetWeek(data, today) {
     addCheck(task, date, shift)
     return false
   }
-  const filtered = slots.map(slot => ({
-    ...slot, tasks: (slot.tasks || []).filter(t => keep(t, slot.date, slot.shift)),
-  }))
+  const filtered = slots.map(slot => {
+    const tasks = (slot.tasks || []).filter(t => keep(t, slot.date, slot.shift))
+    for (const t of slot.tasks || []) {
+      if (t.type !== 'PRIMARY_CARE') continue
+      const patient = patients.get(horseKey(t))
+      if (![t, t.horse, patient].some(item => afterVaccination(item, slot.date))) continue
+      if (tasks.some(other => vaccineTask(other) && horseKey(other) === horseKey(t))) continue
+      tasks.push({ type: 'POST_VACCINATION', horse: t.horse || patient, horseId: t.horseId, horseName: t.horseName })
+    }
+    return { ...slot, tasks }
+  })
   const outstanding = pending.filter(t => monitoring(t.type) || keep(t, taskDay(t), t.shift))
   for (const item of data.dailyChecks || []) {
     const date = taskDay(item)

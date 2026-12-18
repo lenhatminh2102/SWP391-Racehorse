@@ -70,7 +70,11 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
       const message = action === 'cancel' ? 'Đã hủy lịch chăm sóc.'
         : action === 'complete' ? (saved.nextScheduleId ? 'Đã ghi nhận hoàn thành và tạo lịch tiếp theo.' : 'Đã ghi nhận hoàn thành.')
           : 'Đã lưu lịch chăm sóc.'
-      onSaved(message, saved)
+      const periods = action === 'complete' && vaccine ? [
+        saved.restUntil && 'Nghỉ tập đến hết ' + formatDay(saved.restUntil) + '.',
+        saved.monitorUntil && 'Theo dõi đến hết ' + formatDay(saved.monitorUntil) + '.',
+      ] : []
+      onSaved([message, ...periods].filter(Boolean).join(' '), saved)
     } catch (err) {
       setError(err)
       if (!err.status || err.status >= 500 || [404, 409].includes(err.status)) setUncertain(true)
@@ -309,7 +313,7 @@ export default function CareSchedule({ token, vetId }) {
                     <div className="vet-care-summary"><strong>{item.horseName}</strong>
                       <p className="tw:flex tw:items-center tw:gap-2"><VetIcon name={careIcons[item.type]} />{types[item.type] || item.type}{item.standardInterval ? ' · Chu kỳ chuẩn' : item.repeatEveryDays ? ` · Lặp mỗi ${item.repeatEveryDays} ngày` : ''}</p>
                       {item.vaccineName && <p>{item.vaccineName} · {doseLabel(item)}</p>}
-                      {item.dueDate && item.nominalDueDate && item.dueDate !== item.nominalDueDate && <p>Đã lùi từ Chủ nhật về thứ Bảy · Ngày gốc {formatDay(item.nominalDueDate)}</p>}
+                      {item.dueDate && item.nominalDueDate && item.dueDate !== item.nominalDueDate && <p>Ngày gốc {formatDay(item.nominalDueDate)} · Đã dời sang {formatDay(item.dueDate)}</p>}
                       {String(item.id) === highlight && <strong>{highlight === noticeId ? 'Từ thông báo' : 'Lịch mới'}</strong>}
                       {item.note && <p className="vet-live-care-note">{item.note}</p>}
                       {item.completedAt && <p>Đã thực hiện ngày {formatDay(item.completedAt)}</p>}
