@@ -121,3 +121,8 @@ export function deleteHorseDocument({ id, documentId, token }) {
 export function getUploadLimits({ token, signal }) {
   return apiRequest('/api/upload-limits', { token, signal })
 }
+
+/** Các liều cho thuốc của một đơn: giờ uống, đã cho chưa, Groom nào cho. search = prescriptionId. */
+export function getMedicationDoses({ id, search: prescriptionId, token, signal }) {
+  return apiRequest(`/api/horses/${id}/medication-doses?prescriptionId=${encodeURIComponent(prescriptionId)}`, { token, signal })
+}
