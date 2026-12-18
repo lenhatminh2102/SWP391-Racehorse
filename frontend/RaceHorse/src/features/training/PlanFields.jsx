@@ -2,7 +2,7 @@ import { createContext, useContext, useId, useState } from 'react'
 import { packageLabel } from '../../../api/packageFields.js'
 import { packageCodes, targetFields } from './planTargets.js'
 import { dateNumber, formatDate } from './sessionFormat.js'
-import { shiftLabels } from './trainingRules.js'
+import { MAX_TRAINING_DISTANCE_M, MIN_TRAINING_DISTANCE_M, shiftLabels } from './trainingRules.js'
 
 const FieldErrors = createContext({})
 
@@ -34,7 +34,7 @@ export function PlanForm({ error, onSubmit, onDraft, children }) {
   }
 
   return <FieldErrors value={fields}>
-    <form className="training-plans-form" noValidate onSubmit={validate} onInput={event => {
+    <form className="training-plans-form" noValidate onSubmit={validate} onChange={event => {
       const name = event.target.name
       if (name === 'servicePackage' || name === 'horseId' || name === 'templateId') setInvalid({})
       else if (invalid[name]) setInvalid({ ...invalid, [name]: undefined })
@@ -109,7 +109,7 @@ export function TargetFields({ initial, limits, onPackageChange, editingPlan = f
     })}
     <output className="training-ratio" data-valid={sum === 100}>Tổng tỷ lệ {sum}% / 100%</output>
     <p className="training-plans-wide training-ratio-help" aria-live="polite">
-      Cự ly từ 200 đến 5.000 m. Tỷ lệ là mục tiêu phân bổ số buổi theo cường độ.
+      Cự ly từ {dateNumber.format(MIN_TRAINING_DISTANCE_M)} đến {dateNumber.format(MAX_TRAINING_DISTANCE_M)} m. Tỷ lệ là mục tiêu phân bổ số buổi theo cường độ.
       {exact && ` Với ${sessions} buổi mỗi tuần, mục tiêu là ${counts[0]} buổi nhẹ, ${counts[1]} buổi vừa và ${counts[2]} buổi nặng.`}
     </p>
   </>

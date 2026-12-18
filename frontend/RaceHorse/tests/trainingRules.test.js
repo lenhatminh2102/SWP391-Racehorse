@@ -193,3 +193,27 @@ test('training routes and login redirects respect the workspace role', () => {
   assert.equal(getLoginDestination('HORSE_OWNER', '/groom/training'), '/owner/dashboard')
   assert.equal(getTrainingRole('/medical/training'), null)
 })
+
+test('volume counts the exercise prefix and preserves the entered description when switching types', () => {
+  const form = new FormData()
+  form.set('sessionDate', '2026-12-20')
+  form.set('shift', 'AFTERNOON')
+  form.set('distanceM', '600')
+  const now = Date.parse('2026-12-19T08:00:00+07:00')
+  for (const [exercise, limit] of Object.entries({ ENDURANCE: 88, SPEED: 92, TRIAL: 92 })) {
+    const description = 'x'.repeat(limit)
+    form.set('exercise', exercise)
+    form.set('volume', ' ' + description + ' ')
+    assert.equal(rules.remainingTrainingVolumeChars(exercise, ''), limit)
+    assert.equal(rules.remainingTrainingVolumeChars(exercise, description), 0)
+    const saved = rules.buildTrainingSessionRequest(form, null, now).volume
+    assert.equal(saved.length, 100)
+    assert.deepEqual(rules.readSessionVolume(saved), { exercise, load: description })
+    form.set('volume', description + 'x')
+    assert.throws(() => rules.buildTrainingSessionRequest(form, null, now), /thêm 1 ký tự/)
+  }
+  form.set('exercise', 'ENDURANCE')
+  assert.equal(rules.remainingTrainingVolumeChars('ENDURANCE', form.get('volume')), -5)
+  assert.throws(() => rules.buildTrainingSessionRequest(form, null, now), /thêm 5 ký tự/)
+  assert.equal(form.get('volume').length, 93)
+})

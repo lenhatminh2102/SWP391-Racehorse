@@ -3,7 +3,7 @@ import { cancelTrainingSession, completeTrainingSession, createTrainingSession, 
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getHorse, getUploadLimits } from '../../../api/horseService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { firstTrainingDate, sessionShift, shiftLabels, hasTrainingShiftStarted, buildTrainingSessionRequest, exerciseLabels, readSessionVolume, trainingRestriction, videoError, trainingConflictMessages } from './trainingRules.js'
+import { firstTrainingDate, sessionShift, shiftLabels, hasTrainingShiftStarted, buildTrainingSessionRequest, exerciseLabels, readSessionVolume, remainingTrainingVolumeChars, MIN_TRAINING_DISTANCE_M, MAX_TRAINING_DISTANCE_M, trainingRestriction, videoError, trainingConflictMessages } from './trainingRules.js'
 import { surfaceLabels, intensityLabels, actionLabels, dateNumber, formatDate } from './sessionFormat.js'
 import { QueryFeedback } from './SessionFeedback.jsx'
 import EvaluationFields from './EvaluationFields.jsx'
@@ -38,7 +38,11 @@ function SessionFields({ session, plan, horse, basicPackage, shiftError, clearSh
     setDate(sessionDate)
     if (hasTrainingShiftStarted({ sessionDate, shift })) setShift('')
   }
-  const { exercise, load } = readSessionVolume(session?.volume)
+  const initialVolume = readSessionVolume(session?.volume)
+  const [exercise, setExercise] = useState(initialVolume.exercise)
+  const [load, setLoad] = useState(initialVolume.load)
+  const volumeHintId = useId()
+  const remaining = remainingTrainingVolumeChars(exercise, load)
 
   return (
     <div className="training-session-fields">
@@ -54,7 +58,7 @@ function SessionFields({ session, plan, horse, basicPackage, shiftError, clearSh
       </label>
       <label className="training-field">
         <span>Loại bài tập</span>
-        <select name="exercise" defaultValue={exercise} required>
+        <select name="exercise" value={exercise} onChange={event => setExercise(event.currentTarget.value)} required>
           <option value="" disabled>Chọn loại bài tập</option>
           {Object.entries(exerciseLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
@@ -73,7 +77,7 @@ function SessionFields({ session, plan, horse, basicPackage, shiftError, clearSh
       </label>
       <label className="training-field">
         <span>Cự ly (m)</span>
-        <input name="distanceM" type="number" min="200" max="5000" step="1" defaultValue={session?.distanceM ?? ''} required />
+        <input name="distanceM" type="number" min={MIN_TRAINING_DISTANCE_M} max={MAX_TRAINING_DISTANCE_M} step="1" defaultValue={session?.distanceM ?? ''} required />
       </label>
       <label className="training-field">
         <span>Mặt sân</span>
@@ -94,7 +98,12 @@ function SessionFields({ session, plan, horse, basicPackage, shiftError, clearSh
       </label>
       <label className="training-field">
         <span>Khối lượng bài tập</span>
-        <input name="volume" maxLength={100} defaultValue={load} placeholder="3 lượt × 200 m hoặc 20 phút chạy" />
+        <input name="volume" value={load} onChange={event => setLoad(event.currentTarget.value)}
+          aria-describedby={volumeHintId} aria-invalid={remaining < 0}
+          placeholder="3 lượt × 200 m hoặc 20 phút chạy" />
+        <small id={volumeHintId} aria-live="polite" className={remaining < 0 ? 'training-error' : undefined}>
+          {remaining < 0 ? `Giảm thêm ${-remaining} ký tự.` : `Còn ${remaining} ký tự.`}
+        </small>
       </label>
       <p>Hệ thống tự phân công nhân viên đang chăm ngựa vào ngày tập.</p>
     </div>
@@ -107,9 +116,9 @@ function VitalsFields() {
       <label className="training-field"><span>Nhịp tim (bpm) <small>(bắt buộc)</small></span><input name="heartRateBpm" type="number" min="20" max="250" step="1" required /></label>
       <label className="training-field"><span>Thân nhiệt (°C) <small>(bắt buộc)</small></span><input name="temperatureC" type="number" min="35" max="42" step="0.1" required /></label>
       <label className="training-field"><span>Nhịp thở (lần/phút) <small>(tùy chọn)</small></span><input name="respiratoryRate" type="number" min="4" max="150" step="1" /></label>
-      <details><summary>Vận tốc đo thực tế (tùy chọn)</summary>
-        <label className="training-field"><span>Vận tốc (km/h)</span><input name="speedKmh" type="number" min="0" max="90" step="any" /></label>
-      </details>
+      <label className="training-field"><span>Vận tốc thực đo (km/h) <small>(tùy chọn)</small></span>
+        <input name="speedKmh" type="number" min="0" max="90" step="any" />
+      </label>
       <label className="training-field"><span>Cân nặng (kg) <small>(tùy chọn)</small></span><input name="weightKg" type="number" min="0" max="1500" step="any" /></label>
     </div>
   )

@@ -181,10 +181,6 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
         <QueryMessage query={recovery} loading="Đang kiểm tra lần gỡ khóa…" />
         <QueryMessage query={catalog} loading="Đang tải giới hạn của gói…" />
         {recovery.data && <p role="status">Giáo án đầu tiên sau khi gỡ khóa phải chọn mẫu hồi phục.</p>}
-        {templates.data?.some(item => !item.servicePackage) && <p className="training-plans-empty">
-          Mẫu chưa chọn gói cần được cập nhật trong thư viện trước khi áp dụng.
-          {template && !template.servicePackage && <button type="button" className="training-button" onClick={() => onEditTemplate(template.id)}>Mở mẫu để chọn gói</button>}
-        </p>}
         {eligibleTemplates?.length === 0 && <p className="training-plans-empty">Không có mẫu giáo án phù hợp.</p>}
         {validTemplate && (
           <aside className="training-plans-template" aria-label="Thông tin mẫu">
@@ -304,7 +300,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
               <div><dt>Thời gian</dt><dd>{dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}</dd></div>
               <div><dt>HLV phụ trách</dt><dd>{plan.trainerName || '—'}</dd></div>
               <div><dt>Trạng thái</dt><dd><PlanStatus plan={plan} /></dd></div>
-              <div><dt>Tiến độ</dt><dd>{completedCount} / {plannedCount} buổi hoàn thành</dd></div>
+              <div><dt>Tiến độ</dt><dd>{plannedCount ? `${completedCount} / ${plannedCount} buổi hoàn thành` : 'Chưa xếp buổi tập'}</dd></div>
               {plan.goal && <div className="training-plans-wide"><dt>Mục tiêu</dt><dd>{plan.goal}</dd></div>}
             </dl>
             {plan.customized && <h3>Tùy chỉnh cho {plan.horseName}</h3>}

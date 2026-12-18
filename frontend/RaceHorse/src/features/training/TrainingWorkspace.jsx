@@ -308,7 +308,7 @@ function WeeklyReport({ token, horse }) {
   return (
     <section className="training-distance" aria-label="Báo cáo tuần">
       <h3>Báo cáo tuần</h3>
-      {locked ? <p>Báo cáo tuần dành cho gói Nâng cao. Hãy nâng gói tại mục Phí gói để xem tổng hợp buổi tập, sinh hiệu và cảnh báo mỗi tuần.</p> : <>
+      {locked ? <p>Báo cáo tuần dành cho gói Nâng cao.</p> : <>
         <p>Chỉ tổng hợp kết quả các buổi HLV đã đánh giá. Nhịp tim và thân nhiệt lấy từ phiếu sinh hiệu của bác sĩ.</p>
         <p className="training-week-nav">
           <button className="training-button" type="button" onClick={() => setWeek(shiftWeek(week, -1))}>Tuần trước</button>

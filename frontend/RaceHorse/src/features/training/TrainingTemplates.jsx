@@ -126,6 +126,9 @@ export default function TrainingTemplates({ token, trainer, userId, onApply, edi
     </div>
     {templates.error && <div className="training-error" role="alert">{templates.error.message} <button className="training-button" onClick={templates.reload}>Thử lại</button></div>}
     {templates.loading && <p role="status">Đang tải mẫu…</p>}
+    {trainer && rows?.some(item => !item.servicePackage) && <p className="training-plans-empty">
+      Mẫu chưa chọn gói cần được cập nhật trong thư viện trước khi áp dụng.
+    </p>}
     {rows?.length === 0 && <p>{filter || search ? 'Không có mẫu phù hợp.' : 'Chưa có mẫu giáo án.'}</p>}
     <div className="training-template-grid">
       {rows?.map(item => <article className="training-plans-template" key={item.id}>

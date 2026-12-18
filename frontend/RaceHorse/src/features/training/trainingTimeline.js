@@ -1,5 +1,5 @@
 import settings from './simulationSettings.json' with { type: 'json' }
-import { readSessionVolume, sameTrainingId } from './trainingRules.js'
+import { MAX_TRAINING_DISTANCE_M, MIN_TRAINING_DISTANCE_M, readSessionVolume, sameTrainingId } from './trainingRules.js'
 
 // Animation only. Keep raw measurements out of the simulation payload.
 export function simulationProfile(session, fitness) {
@@ -40,7 +40,7 @@ function effort(progress, profile) {
 }
 
 export function validSimulationTarget({ distanceM, intensity }) {
-  return Object.hasOwn(settings.paceKmh, intensity) && Number.isFinite(distanceM) && distanceM >= 200 && distanceM <= 5000
+  return Object.hasOwn(settings.paceKmh, intensity) && Number.isFinite(distanceM) && distanceM >= MIN_TRAINING_DISTANCE_M && distanceM <= MAX_TRAINING_DISTANCE_M
 }
 
 export function buildTimeline(profile) {

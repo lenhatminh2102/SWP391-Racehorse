@@ -1,4 +1,5 @@
 import { packageLabel, servicePackages } from '../../../api/packageFields.js'
+import { MAX_TRAINING_DISTANCE_M, MIN_TRAINING_DISTANCE_M } from './trainingRules.js'
 
 export const packageCodes = Object.keys(servicePackages)
 const weeklyLimit = 14
@@ -27,8 +28,8 @@ export function trainingLimits(code, catalog) {
 export const targetFields = [
   ['minAgeYears', 'Tuổi tối thiểu', 0, 30],
   ['sessionsPerWeek', 'Số buổi mỗi tuần', 1, weeklyLimit],
-  ['minDistanceM', 'Cự ly tối thiểu (m)', 200, 5000],
-  ['maxDistanceM', 'Cự ly tối đa (m)', 200, 5000],
+  ['minDistanceM', 'Cự ly tối thiểu (m)', MIN_TRAINING_DISTANCE_M, MAX_TRAINING_DISTANCE_M],
+  ['maxDistanceM', 'Cự ly tối đa (m)', MIN_TRAINING_DISTANCE_M, MAX_TRAINING_DISTANCE_M],
   ['lightPct', 'Nhẹ (%)', 0, 100],
   ['mediumPct', 'Vừa (%)', 0, 100],
   ['heavyPct', 'Nặng (%)', 0, 100],

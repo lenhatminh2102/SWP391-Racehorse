@@ -2,6 +2,10 @@ import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { groomTrainingPath, ownerTrainingSessionId, readMedicalId } from '../../routes/workspaceRoutes.js'
 
 export const MIN_TRAINING_PLAN_DAYS = 7
+// System-wide bounds enforced by the backend for plans and sessions.
+export const MIN_TRAINING_DISTANCE_M = 200
+export const MAX_TRAINING_DISTANCE_M = 5000
+const MAX_SESSION_VOLUME_LENGTH = 100
 
 export function getEarliestTrainingPlanEndDate(startDate) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return ''
@@ -55,6 +59,14 @@ export function sessionTimeRange(session) {
   return start && end ? start + ' – ' + end : start
 }
 
+function volumePrefix(exercise) {
+  return exercise ? '[' + exercise + '] ' : ''
+}
+
+export function remainingTrainingVolumeChars(exercise, load) {
+  return MAX_SESSION_VOLUME_LENGTH - volumePrefix(exercise).length - load.trim().length
+}
+
 export function buildTrainingSessionRequest(form, session, now = Date.now()) {
   const sessionDate = form.get('sessionDate')
   const shift = form.get('shift')
@@ -63,8 +75,9 @@ export function buildTrainingSessionRequest(form, session, now = Date.now()) {
   if (hasTrainingShiftStarted({ sessionDate, shift }, now)) throw new Error('Ca tập này đã bắt đầu hoặc đã qua. Hãy chọn ca khác.')
   const load = (form.get('volume') ?? '').trim()
   const exercise = form.get('exercise') ?? readSessionVolume(session?.volume).exercise
-  const volume = exercise ? ('[' + exercise + '] ' + load).trim() : load
-  if (volume.length > 100) throw new Error('Vui lòng rút ngắn mô tả khối lượng.')
+  const remaining = remainingTrainingVolumeChars(exercise, load)
+  if (remaining < 0) throw new Error(`Vui lòng rút ngắn mô tả khối lượng thêm ${-remaining} ký tự.`)
+  const volume = (volumePrefix(exercise) + load).trimEnd()
   return {
     sessionDate,
     shift,
