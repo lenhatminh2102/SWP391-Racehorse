@@ -34,7 +34,8 @@ export default function VetDashboard({ token }) {
     <div className="dashboard-overview">
       <DashboardHeading title="Tổng quan thú y" description="Kiểm tra lịch khám nhập chuồng và các cảnh báo sau buổi tập." image={stablePortrait} featured
         controls={<div className="dashboard-date"><VetIcon name="calendar" /><div><span>Hôm nay</span><time dateTime={today}>{formatExamDay(today)}</time></div></div>}>
-        <a className="vet-button vet-primary" href={medicalPaths.admissions}><VetIcon name="clipboard" />Mở hàng chờ khám</a>
+        <a className="vet-button vet-primary" href="/medical/schedule"><VetIcon name="calendar" />Xem thời khóa biểu</a>
+        <a className="vet-button" href={medicalPaths.admissions}><VetIcon name="clipboard" />Mở hàng chờ khám</a>
         <a className="vet-button" href={medicalPaths.health}><VetIcon name="cross" />Khám và điều trị</a>
         <a className="vet-button" href={medicalPaths.incidents}><VetIcon name="bell" />Sự cố chuồng trại</a>
       </DashboardHeading>
@@ -47,11 +48,11 @@ export default function VetDashboard({ token }) {
       <section className="dashboard-panel" aria-labelledby="vet-dashboard-treatment">
         <header className="dashboard-panel-header">
           <h2 id="vet-dashboard-treatment">Theo dõi điều trị</h2>
-          <a className="dashboard-link" href={`${medicalPaths.health}?view=queue`}>Xem hàng chờ <VetIcon name="arrowRight" /></a>
+          <a className="dashboard-link" href={medicalPaths.health}>Xem ngựa đang bệnh <VetIcon name="arrowRight" /></a>
         </header>
         <PanelNotice query={treatment} loading="Đang tải hàng chờ…" empty={!treatment.data?.length && 'Chưa có ngựa cần theo dõi.'} />
         <ul className="dashboard-panel-list">{treatment.data?.slice(0, 4).map((horse) => <li key={horse.id}>
-          <a className="dashboard-row" href={`${medicalPaths.health}?view=queue&horseId=${horse.id}`}>
+          <a className="dashboard-row" href={`${medicalPaths.health}?horseId=${horse.id}`}>
             <span className="dashboard-row-body"><strong>{horse.name}</strong><small>{horse.code} · {horseHealthStatuses[horse.healthStatus]}</small></span>
             {horse.trainingLocked && <span className="vet-badge" data-tone="injured">Đang khóa tập</span>}
             <span className="dashboard-row-icon"><VetIcon name="chevronRight" /></span>

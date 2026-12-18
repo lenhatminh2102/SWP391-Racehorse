@@ -1,3 +1,9 @@
+export const sickStatuses = ['MONITORING', 'INJURED', 'QUARANTINE']
+
+export function isSickHorse(horse) {
+  return sickStatuses.includes(horse.healthStatus)
+}
+
 export const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
 
 export function medicalDate(value) {

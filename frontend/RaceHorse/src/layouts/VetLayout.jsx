@@ -14,6 +14,7 @@ const CareSchedule = lazy(() => import('../pages/veterinarian/PreventiveCare/Car
 const TrainingLockWorkspace = lazy(() => import('../pages/veterinarian/TrainingLocks/TrainingLockWorkspace.jsx'))
 
 const navigation = [
+  { key: 'schedule', href: '/medical/schedule', label: 'Thời khóa biểu', icon: 'calendar' },
   { key: 'dashboard', href: medicalPaths.dashboard, label: 'Tổng quan', icon: 'dashboard' },
   { key: 'admissions', href: medicalPaths.admissions, label: 'Khám nhập chuồng', icon: 'clipboard' },
   { key: 'incidents', href: medicalPaths.incidents, label: 'Hộp thư sự cố', icon: 'bell' },
@@ -80,7 +81,7 @@ export default function VetLayout({ children, user, session, page = 'dashboard',
       {page === 'training' && <TrainingWorkspace user={user} token={session.token} />}
       {page === 'incidents' && <IncidentWorkspace user={user} token={session.token} />}
       {page === 'health' && <MedicalWorkspace user={user} token={session.token} horseId={horseId} />}
-      {page === 'care' && <CareSchedule token={session.token} />}
+      {page === 'care' && <CareSchedule key={user.id} token={session.token} vetId={user.id} />}
       {page === 'locks' && <TrainingLockWorkspace token={session.token} horseId={horseId} />}
     </DashboardShell>
   )

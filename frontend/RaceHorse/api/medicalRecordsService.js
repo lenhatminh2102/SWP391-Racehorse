@@ -2,6 +2,27 @@ import { apiRequest } from './apiClient.js'
 
 const treatmentQueuePath = '/api/treatment/queue'
 
+export function getMonitoringPlan({ id, token, signal }) {
+  return apiRequest(`/api/horses/${encodeURIComponent(id)}/monitoring-plan`, { token, signal })
+}
+
+export function getCheckWeek({ id, token, signal, search: weekOf }) {
+  return apiRequest(`/api/horses/${encodeURIComponent(id)}/injury-checks?${new URLSearchParams({ weekOf })}`, { token, signal })
+}
+
+export function saveCheckTemplate({ id, token, body }) {
+  return apiRequest(`/api/horses/${encodeURIComponent(id)}/injury-checks/plans`, { token, method: 'POST', body })
+}
+
+export function saveInjuryCheck({ id, token, body, planId, checkDate, shift, supplemental = false }) {
+  const query = new URLSearchParams()
+  if (planId) query.set('planId', planId)
+  if (checkDate) query.set('checkDate', checkDate)
+  if (shift) query.set('shift', shift)
+  const path = `/api/horses/${encodeURIComponent(id)}/injury-checks` + (supplemental ? '/supplements' : '')
+  return apiRequest(query.size ? path + '?' + query : path, { token, method: 'POST', body })
+}
+
 export function listMedicalHorses({ token, signal, id: healthStatus, search, page = 0, size = 10 }) {
   const query = new URLSearchParams({ status: 'ACTIVE', page, size })
   if (healthStatus) query.set('healthStatus', healthStatus)

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiAssetUrl } from '../../../api/apiClient.js'
+import { horseHealthStatuses } from '../../../api/horseService.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 
 export function DetailBack({ label, onClick }) {
@@ -24,6 +25,21 @@ export function HorsePhoto({ horse }) {
       ? <img loading="lazy" alt="" src={url} onError={() => setBroken(url)} />
       : <VetIcon name="horse" />}
   </span>
+}
+
+export function ExamHorse({ horse }) {
+  const location = [horse.stallCode && 'Ô chuồng ' + horse.stallCode, horse.stableAreaName].filter(Boolean)
+  return <div className="vet-exam-horse">
+    <HorsePhoto horse={horse} />
+    <div>
+      <small>Ngựa được khám</small>
+      <div className="vet-exam-name">
+        <strong>{horse.name}</strong>
+        <span className="vet-badge">{horse.code || 'ID ' + horse.id}</span>
+      </div>
+      <p>{[...location, horseHealthStatuses[horse.healthStatus]].filter(Boolean).join(' · ')}</p>
+    </div>
+  </div>
 }
 
 export function QueryNotice({ query, empty }) {

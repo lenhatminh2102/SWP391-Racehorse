@@ -1,0 +1,49 @@
+.staff-schedule { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); color:var(--vet-ink); container-type:inline-size }
+.staff-schedule :is(.ss-bar,.ss-summary,.ss-patients,.ss-extra) { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.staff-schedule :is(.ss-bar button,input,select,[role=alert] button), .ss-bar a,.ss-tabs button,.ss-patients a {
+  background:var(--vet-paper); border:1px solid var(--vet-line); border-radius:10px; padding:9px 13px; text-decoration:none; min-height:42px
+}
+.staff-schedule .ss-bar a { margin-left:auto; background:#973d32; color:white; font-weight:700 }
+.ss-bar strong { font-size:1.08rem; margin-inline:6px }
+.staff-schedule .ss-bar button[aria-label] { font-size:24px; line-height:1; padding:6px 14px }
+.ss-summary,.ss-extra { background:var(--vet-paper); border:1px solid var(--vet-line); border-radius:16px; padding:14px }
+.ss-summary strong { font-size:1.1rem; margin-right:6px }
+.ss-summary span { background:var(--vet-subtle); border-radius:24px; padding:5px 12px }
+.ss-summary select { margin-left:auto; max-width:100% }
+.ss-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; align-items:stretch }
+.ss-day { display:grid; grid-row:span calc(var(--rows) + 1); grid-template-rows:subgrid; gap:0; border:1px solid var(--vet-line); border-radius:12px; overflow:hidden; background:var(--vet-paper); font-size:13px; overflow-wrap:anywhere }
+.ss-day header { padding:12px 5px; text-align:center; font-weight:700; background:var(--vet-subtle) }
+.ss-day[data-today=true] { border-color:var(--vet-brand); box-shadow:0 0 0 1px var(--vet-brand) }
+.ss-day[data-today=true] header,.ss-tabs button[aria-pressed=true],.staff-schedule button:hover { background:var(--vet-brand); color:white }
+.ss-day header b { display:block; font-size:12px; color:#ffdab6 }
+.ss-day > div { padding:9px 6px; border-top:1px solid var(--vet-line); min-height:68px }
+.ss-day p { color:var(--vet-muted); margin-top:5px }
+.ss-day .ss-alert { color:#993431; font-weight:bold }
+.ss-duty,.ss-task { display:grid; gap:3px; padding:8px; margin-top:7px; border-radius:8px; background:#e8f5ed; color:#20553a; border-left:3px solid currentColor }
+.ss-duty,.ss-task[data-color=blue] { background:#e7f1ff; color:#24528a }
+.ss-task[data-color=gray] { background:#eff0f1; color:#535966 }
+.ss-task[data-color=gold] { background:#fff3cd; color:#785008 }
+.ss-task[data-color=purple] { background:#f2edff; color:#67439a }
+.ss-task[data-color=red] { background:#ffedeb; color:#9b302c }
+.ss-task small { font-size:12px }
+.ss-task a { font-weight:bold; text-decoration:underline; text-underline-offset:3px; padding-block:4px }
+.ss-extra h2 { width:100%; font-size:1.15rem }
+.ss-extra .ss-task { flex:1 1 190px; margin:0 }
+.ss-tabs { display:none }
+.ss-roster summary { cursor:pointer; font-weight:700; padding:6px 0 }
+.ss-roster .ss-patients { padding-top:8px }
+.ss-monitor { background:#f7fcfb; color:#225953 }
+.ss-task[data-color=teal] { background:#def3ee; color:#18584f }
+.ss-check-state { font-weight:700 }
+.ss-check-state[data-state=MISSED] { color:#a12e24 }
+.ss-check-state[data-state=DUE] { color:#794609 }
+@container (max-width: 850px) {
+  .ss-grid,.ss-day { display:block }
+  .ss-day[data-selected=false] { display:none }
+  .ss-tabs { display:grid; grid-template-columns:repeat(7,1fr); gap:2px }
+  .ss-tabs button { font-size:11px; padding:6px 0; min-width:0 }
+  .ss-day > div { padding:12px; min-height:0; font-size:14px }
+  .ss-day > div:empty,.ss-day > div:has(>b:only-child):not(:has(.ss-task)) { min-height:0 }
+  .ss-summary select { margin:0; width:100% }
+  .staff-schedule .ss-bar a { margin:0 }
+}

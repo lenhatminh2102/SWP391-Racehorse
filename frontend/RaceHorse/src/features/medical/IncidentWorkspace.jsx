@@ -243,10 +243,10 @@ export default function IncidentWorkspace({ user, token }) {
   const [selected, setSelected] = useState(() => readMedicalId(new URLSearchParams(window.location.search).get('incidentId')))
   const [reportHorse, setReportHorse] = useState(() => user.role === 'GROOM'
     ? readMedicalId(new URLSearchParams(window.location.search).get('reportHorse')) : null)
-  const [creating, setCreating] = useState(Boolean(reportHorse))
+  const [creating, setCreating] = useState(() => Boolean(reportHorse) || (user.role === 'GROOM' && new URLSearchParams(window.location.search).get('report') === 'new'))
   function closeReport() {
     setCreating(false)
-    if (reportHorse) {
+    if (reportHorse || new URLSearchParams(window.location.search).get('report') === 'new') {
       setReportHorse(null)
       window.history.replaceState(null, '', '/groom/incidents')
     }
@@ -260,7 +260,9 @@ export default function IncidentWorkspace({ user, token }) {
       ? 'Báo sự cố kèm ảnh và theo dõi phản hồi của bác sĩ thú y.'
       : 'Theo dõi báo cáo từ chuồng trại và tình trạng xử lý của từng ca.'}
       controls={user.role === 'GROOM' &&
-      <button className="vet-button vet-primary" type="button" onClick={() => { setSavedId(null); setCreating(true) }}><VetIcon name="plus" />Báo sự cố</button>} />
+      <button className="vet-button vet-primary" type="button" onClick={() => { setSavedId(null); setCreating(true) }}><VetIcon name="plus" />Báo sự cố</button>}>
+      {user.role === 'GROOM' && <a className="vet-button" href="/groom/schedule"><VetIcon name="calendar" />Xem thời khóa biểu</a>}
+    </DashboardHeading>
     {savedId && selected === savedId && <p className="vet-message" role="status">Đã gửi báo cáo sự cố #{savedId}.</p>}
     {['VETERINARIAN', 'GROOM'].includes(user.role) && <MedicalNotices token={token} role={user.role} />}
     <div className="vet-medical-columns" data-detail={!!selected}>

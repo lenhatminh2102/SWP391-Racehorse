@@ -75,7 +75,9 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
   const horseChoices = new Map((tasks.data ?? []).map(t => [t.horseId, t.horseName + ' · ' + t.horseCode]))
   const people = new Map((tasks.data ?? []).filter(t => t.groomId).map(t => [t.groomId, t.groomName]))
   const assigned = filterTasks(tasks.data ?? [], '', horse, employee)
+  const requestedTask = groom && new URLSearchParams(window.location.search).get('taskId')
   const visible = filterTasks(assigned, filter, '', '')
+  if (requestedTask) visible.sort((a, b) => Number(String(b.id) === requestedTask) - Number(String(a.id) === requestedTask))
   const horseIds = [...new Set((tasks.data ?? []).map(task => String(task.horseId)).filter(id => /^[1-9]\d*$/.test(id)))].sort().join(',')
   const packages = useApiQuery(loadTaskHorsePackages, token, { id: horseIds, enabled: Boolean(horseIds) })
   function clearFilters() {
@@ -113,6 +115,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
     {tasks.data && <TaskProgress tasks={assigned} value={filter} onFilter={setFilter} />}
     <Records query={tasks} rows={tasks.data && visible} empty={tasks.data?.length ? 'Không có việc phù hợp với bộ lọc.' : 'Chưa có việc chăm sóc trong ngày này.'}>{task =>
       <article key={task.id} data-overdue={task.overdue}>
+        {requestedTask === String(task.id) && <strong>Đã chọn từ thời khóa biểu</strong>}
         <div><h3>{task.dueTime?.slice(0, 5) || 'Trong ngày'} · {task.taskTypeName} {task.mealName} · {task.horseName}</h3>
           <ServicePackageBadge code={packages.data?.get(String(task.horseId))} fallback={<small>
             {packages.loading ? 'Đang tải gói dịch vụ…' : 'Chưa có thông tin gói'}

@@ -7,6 +7,7 @@ import {
   horseSexes,
 } from '../../../../api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import { canRequestReschedule } from '../../../features/horses/admissionReschedule.js'
 import { readOperations } from '../../../../api/operationsService.js'
 import { getOwnerToday } from '../horseDates.js'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
@@ -14,6 +15,7 @@ import HorsePortrait from '../HorsePortrait.jsx'
 import { HealthBadge, RegistrationBadge } from '../OwnerLayout.jsx'
 import DraftDelete from './DraftDelete.jsx'
 import { HorseRegistration } from './HorseRegistration.jsx'
+import RequestReschedule from './RequestReschedule.jsx'
 import { HorseMedicalHistory } from './HorseRecords.jsx'
 import { HorseRaceHistory } from './PreviousRaces.jsx'
 
@@ -47,7 +49,8 @@ function DetailFacts({ fields }) {
   )
 }
 
-export default function HorseDetails({ id, admissionId, token, user, horses, onEdit, editPending, onClose, onDeleted, onUpdated, maxFileBytes, documentsOpen, onToggleDocuments, focusSubmission, onOpenSubmission }) {
+export default function HorseDetails({ id, admissionId, token, user, horses, onEdit, editPending, onClose, onDeleted, onUpdated,
+  maxFileBytes, documentsOpen, onToggleDocuments, focusSubmission, onOpenSubmission, rescheduleOpen, onRescheduleOpenChange }) {
   const sectionRef = useRef(null)
   const documentsHeading = useRef(null)
   useEffect(() => {
@@ -168,6 +171,11 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
             {admissionId != null && canAmendOwnerHorse(horse, user, dossier) &&
               <a className="owner-primary-button" href={`/owner/horses?horseId=${id}`}>Mở hồ sơ để bổ sung</a>}
             {editable && !documentsOpen && <button type="button" className="owner-primary-button" onClick={onOpenSubmission}>{resubmitting ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>}
+            {!rescheduleOpen && canRequestReschedule(dossier, user, horse) && (
+              <button type="button" className="owner-primary-button" disabled={review.loading} onClick={() => onRescheduleOpenChange(true)}>
+                <VetIcon name="calendar" />Yêu cầu đổi ngày
+              </button>
+            )}
             <button type="button" className="owner-secondary-button" aria-expanded={documentsOpen} onClick={onToggleDocuments}>Giấy tờ hồ sơ<VetIcon name={documentsOpen ? 'close' : 'chevronDown'} /></button>
           </div>
         </div>
@@ -209,6 +217,8 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
           {!review.loading && !review.error && !dossier && <p>{horse?.registrationStatus === 'SUBMITTED'
             ? 'Đã nộp hồ sơ ngựa. Chờ câu lạc bộ mở hồ sơ nhập chuồng.' : 'Chưa có hồ sơ nhập chuồng.'}</p>}
           {dossier && <DetailFacts fields={admissionFields} />}
+          {dossier && ownsAdmission && <RequestReschedule key={dossier.id} review={review} horse={horse} user={user} token={token}
+            open={rescheduleOpen} setOpen={onRescheduleOpenChange} onUpdated={onUpdated} />}
           {!confirmCancel && canCancel && (
             <div className="owner-horse-controls owner-detail-actions">
               <button ref={cancelButton} type="button" className="owner-secondary-button owner-delete-button" disabled={Boolean(pendingAction)}

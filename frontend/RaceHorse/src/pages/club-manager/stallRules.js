@@ -1,5 +1,27 @@
 import { getOwnerToday } from '../horse-owner/horseDates.js'
 
+export const stallStatuses = {
+  AVAILABLE: 'Trống',
+  RESERVED: 'Đã giữ chỗ',
+  OCCUPIED: 'Có ngựa',
+  MAINTENANCE: 'Bảo trì',
+  CLOSED: 'Đóng',
+  UNAVAILABLE: 'Chưa thể xếp',
+}
+
+export function groomLabel(stall) {
+  return stall.groomId == null ? 'Chưa phân công' : stall.groomName || `Groom #${stall.groomId}`
+}
+
+export function filterStalls(stalls, { groomId = 'all', areaId = '', status = '', search = '' }) {
+  const term = search.trim().toLocaleLowerCase('vi')
+  return stalls.filter((stall) => (!areaId || String(stall.area.id) === areaId)
+    && (!status || stall.status === status)
+    && (groomId === 'all' || (groomId === 'unassigned' ? stall.groomId == null : stall.groomId === groomId))
+    && [stall.code, stall.horse?.name, stall.horse?.code, stall.groomName]
+      .some((value) => value?.toLocaleLowerCase('vi').includes(term)))
+}
+
 export function admissionProgressLabel(dossier) {
   if (dossier.status !== 'SCHEDULED') return dossier.statusLabel
   if (dossier.exam?.approvedForAdmission === true) return 'Đủ điều kiện nhập chuồng'

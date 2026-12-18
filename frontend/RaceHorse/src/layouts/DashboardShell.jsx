@@ -1,10 +1,31 @@
 import { Suspense, useEffect, useId, useRef, useState } from 'react'
+import { logout } from '../../api/authService.js'
 import { useDashboardNavigation } from '../routes/dashboardNavigation.js'
 import { getAdmissionRoute, getRaceEntryId } from '../routes/workspaceRoutes.js'
 import { PageLoading } from '../hooks/useLoadingIndicator.js'
 import horseMasterLogo from '../assets/images/horse-mark.svg'
 import { VetIcon } from '../components/ui/VetControls.jsx'
 import './DashboardShell.css'
+
+function LogoutButton() {
+  const [pending, setPending] = useState(false)
+
+  async function handleLogout() {
+    setPending(true)
+    await logout().catch(() => {
+      // The auth service clears the local session even if the request fails.
+    })
+  }
+
+  const label = pending ? 'Đang đăng xuất…' : 'Đăng xuất'
+  return (
+    <button type="button" className="dashboard-logout" onClick={handleLogout}
+      disabled={pending} aria-label={label} title={label}>
+      <VetIcon name="logout" />
+      <span>{label}</span>
+    </button>
+  )
+}
 
 function Brand({ home, mobile = false }) {
   return (
@@ -83,7 +104,10 @@ export default function DashboardShell({ className, role, home, onNavigate, navi
           <Brand home={home} mobile />
         </div>
         <div className="dashboard-topbar-path"><a href={home}>{role}</a>{(current || page === 'profile') && <><VetIcon name="chevronRight" /><strong>{current?.label || 'Hồ sơ cá nhân'}</strong></>}</div>
-        {actions}
+        <div className="dashboard-account-actions">
+          {actions}
+          <LogoutButton />
+        </div>
       </header>
       <main className="dashboard-main" id={mainId} tabIndex={-1}>
         <Suspense key={screenKey} fallback={<PageLoading />}>{children}</Suspense>

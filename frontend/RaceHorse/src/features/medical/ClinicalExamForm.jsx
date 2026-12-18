@@ -7,12 +7,13 @@ import { listMedicines } from '../../../api/medicalInventoryService.js'
 import { listInjuryLocations, recordTreatmentExam } from '../../../api/medicalRecordsService.js'
 import { VetDialog } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import MonitoringFields from './MonitoringFields.jsx'
+import { readMonitoring } from './monitoring.js'
 import { HorsePhoto, MedicalError, QueryNotice } from './MedicalFeedback.jsx'
 import PrescriptionFields from './PrescriptionFields.jsx'
 import { readMedicines } from './medicalRules.js'
 
-export default function ClinicalExamForm({ token, horse, incident, onClose, onSaved, onRefresh }) {
+export default function ClinicalExamForm({ token, horse, incident, overdueDate, onClose, onSaved, onRefresh }) {
   const currentHorse = useApiQuery(getHorse, token, { id: incident?.horseId, enabled: !!incident })
   const horseState = horse ?? currentHorse.data
   const locations = useApiQuery(listInjuryLocations, token)
@@ -23,7 +24,6 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
   const [severity, setSeverity] = useState('')
   const [initialHealth, setInitialHealth] = useState('')
   const [lock, setLock] = useState(false)
-  const [examFee, setExamFee] = useState('')
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   const [uncertain, setUncertain] = useState(false)
@@ -50,8 +50,6 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
       severity: hasInjury ? value('severity') : null,
       healthStatus: canChooseHealth ? initialHealth : null,
       weightKg: value('weightKg') === null ? null : Number(value('weightKg')),
-      followUpDate: recovered ? null : value('followUpDate'),
-      examFee: examFee === '' ? null : Number(examFee),
       placeLock, lockReason: placeLock ? value('lockReason') : null,
       ...(incident ? { careWarning: value('careWarning') } : {}),
       ...(incident ? {} : { recovered }),
@@ -59,6 +57,7 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
     setError(null)
     try {
       if (!body.diagnosis || (incident && !body.symptoms)) throw new Error('Nhập chẩn đoán và các triệu chứng bắt buộc.')
+      Object.assign(body, readMonitoring(form, recovered, projectedHealth === 'ELIGIBLE'))
       if (hasInjury) Object.assign(body, injuryFields(selected, body.symptoms))
       body.medicines = readMedicines(form, stock.loading || stock.error ? [] : stock.data ?? [])
     } catch (validationError) {
@@ -108,6 +107,7 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
         <div><strong>{horse?.name ?? incident?.horseName}</strong><p className="vet-medical-muted">{horse?.code ?? incident?.horseCode}</p></div>
       </div>
       {incident && <QueryNotice query={currentHorse} />}
+      {overdueDate && <p className="vet-message">Ghi bổ sung cho lịch tái khám ngày {overdueDate.split('-').reverse().join('/')}. Kết quả khám được ghi nhận vào hôm nay.</p>}
       <fieldset className="vet-medical-form" disabled={pending || uncertain || !horseState}>
         {!incident && <label className="vet-field">Kết quả tái khám
           <select value={outcome} onChange={selectOutcome} required>
@@ -137,9 +137,8 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
         </label>}
         <div className="vet-medical-fields">
           <label className="vet-field">Cân nặng (kg)<input name="weightKg" type="number" min="50" max="1500" step=".1" /></label>
-          <label className="vet-field">Phí khám (VND)<input type="number" min="0" max="999999999999" step="1" value={examFee} onChange={(event) => setExamFee(event.target.value)} /></label>
-          {!recovered && <label className="vet-field">Ngày tái khám<input type="date" name="followUpDate" min={getOwnerToday()} /></label>}
         </div>
+        {!recovered && <MonitoringFields key={projectedHealth === 'ELIGIBLE' ? 'healthy' : 'tracking'} optional={projectedHealth === 'ELIGIBLE'} />}
         {!recovered && !horseState?.trainingLocked && <>
           <label><input type="checkbox" checked={placeLock} disabled={hasInjury && severity === 'SEVERE'} onChange={(event) => setLock(event.target.checked)} /> Đặt khóa huấn luyện</label>
           {placeLock && <label className="vet-field">Lý do khóa<input name="lockReason" required={!(hasInjury && severity === 'SEVERE')} maxLength={500} /></label>}
@@ -148,7 +147,7 @@ export default function ClinicalExamForm({ token, horse, incident, onClose, onSa
         {recovered && <p className="vet-message">Phiếu này xác nhận hồi phục. Bác sĩ gỡ khóa bằng thao tác riêng.</p>}
         {!recovered && projectedHealth && <p className="vet-medical-summary">Dự kiến sau khám <strong>{horseHealthStatuses[projectedHealth]}</strong></p>}
         {!recovered && (placeLock || horseState?.trainingLocked || ['INJURED', 'QUARANTINE'].includes(projectedHealth)) && <p className="vet-message vet-warning" role="status">Lượt đăng ký đua còn hiệu lực sẽ bị hủy.{placeLock && ' Các buổi Vừa/Nặng đã lên lịch từ hôm nay cũng sẽ bị hủy.'}</p>}
-        <PrescriptionFields stock={stock} examFee={examFee} />
+        <PrescriptionFields stock={stock} />
       </fieldset>
       <MedicalError error={error} />
       {uncertain && <p role="alert">Chưa xác định được kết quả lưu. Xem lại sự cố hoặc bệnh án vừa tải lại trước khi gửi phiếu mới.</p>}

@@ -58,9 +58,10 @@ export function MedicalCosts({ horseId, token }) {
 const careTypes = { VACCINATION: 'Tiêm phòng', DEWORMING: 'Tẩy giun', FARRIER: 'Chăm sóc móng' }
 const careStatuses = { SCHEDULED: 'Đã lên lịch', COMPLETED: 'Đã thực hiện', CANCELED: 'Đã hủy' }
 
-export function HealthMap({ token, onSelect, selected }) {
+export function HealthMap({ token, onSelect, selected, filterHorse }) {
   const health = useApiQuery(getHealthMap, token)
-  return <HealthMapGrid health={health} onSelect={onSelect} selected={selected} />
+  const visible = filterHorse ? { ...health, data: health.data?.filter(filterHorse) } : health
+  return <HealthMapGrid health={visible} onSelect={onSelect} selected={selected} />
 }
 
 function HealthMapGrid({ health, onSelect, selected }) {

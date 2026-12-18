@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
-import { splitDose, vnd } from './medicalRules.js'
+import { splitDose } from './medicalRules.js'
 import { QueryNotice } from './MedicalFeedback.jsx'
 
 const times = { 1: '08:00', 2: '08:00, 20:00', 3: '08:00, 14:00, 20:00', 4: '06:00, 12:00, 18:00, 22:00' }
@@ -18,16 +18,12 @@ function DosePreview({ row, unit }) {
   </div>
 }
 
-export default function PrescriptionFields({ stock, examFee }) {
+export default function PrescriptionFields({ stock }) {
   const [rows, setRows] = useState([])
   const next = useRef(0)
   const catalog = stock.data ?? []
   const selected = new Set(rows.map((row) => row.supplyId))
   const available = catalog.some((medicine) => medicine.quantity > 0 && !selected.has(String(medicine.id)))
-  const total = rows.reduce((sum, row) => {
-    const medicine = catalog.find(({ id }) => String(id) === row.supplyId)
-    return sum + Math.round((medicine?.unitPrice ?? 0) * Number(row.quantity))
-  }, 0)
 
   function change(index, values) {
     setRows((current) => current.map((row) => row.key === index ? { ...row, ...values } : row))
@@ -46,7 +42,7 @@ export default function PrescriptionFields({ stock, examFee }) {
             {catalog.map((item) => {
               const id = String(item.id)
               return <option key={id} value={id} disabled={id !== row.supplyId && (item.quantity <= 0 || selected.has(id))}>
-                {item.name} · {vnd.format(item.unitPrice)}/{item.unit} · Còn {item.quantity}
+                {item.name} · Còn {item.quantity} {item.unit}
               </option>
             })}
           </select>
@@ -71,7 +67,6 @@ export default function PrescriptionFields({ stock, examFee }) {
         <DosePreview row={row} unit={medicine?.unit} />
         <label className="vet-field">Liều dùng<input name="dosage" maxLength={100} required /></label>
         <label className="vet-field">Hướng dẫn<textarea name="instructions" rows={2} maxLength={500} /></label>
-        {medicine && <p>Tạm tính {vnd.format(Math.round(medicine.unitPrice * Number(row.quantity)))}</p>}
         <button type="button" className="vet-button vet-delete-button tw:justify-self-start" onClick={() => setRows((current) => current.filter(({ key }) => key !== row.key))}><VetIcon name="close" />Xóa dòng thuốc</button>
       </fieldset>
     })}
@@ -80,10 +75,5 @@ export default function PrescriptionFields({ stock, examFee }) {
         const key = next.current++
         setRows((current) => [...current, { key, supplyId: '', quantity: '', durationDays: '', dosesPerDay: 1, doseQuantity: '' }])
       }}><VetIcon name="plus" />Thêm thuốc</button>
-    <dl className="vet-prescription-total">
-      <div><dt>Tiền thuốc</dt><dd>{vnd.format(total)}</dd></div>
-      <div><dt>Phí khám</dt><dd>{vnd.format(Number(examFee) || 0)}</dd></div>
-      <div><dt>Tổng tạm tính</dt><dd aria-live="polite">{vnd.format(total + (Number(examFee) || 0))}</dd></div>
-    </dl>
   </section>
 }

@@ -44,13 +44,17 @@ const managerPages = {
   '/manager/dashboard': 'dashboard',
   '/manager/horses': 'horses',
   '/manager/stalls': 'stalls',
+  '/manager/grooms': 'grooms',
   '/manager/staff': 'staff',
   '/manager/vet-shifts': 'vet-shifts',
   '/manager/audit': 'audit',
   '/manager/access': 'access',
 }
 
+const StaffSchedule = lazy(() => import('./features/schedule/StaffSchedule.jsx'))
+
 const groomNavigation = [
+  { key: 'schedule', label: 'Thời khóa biểu', href: '/groom/schedule', icon: 'calendar' },
   { key: 'daily', label: 'Công việc hôm nay', href: '/groom/daily', icon: 'clipboard' },
   { key: 'horses', label: 'Ngựa đang chăm', href: groomHorsesPath, icon: 'horse' },
   { key: 'inventory', label: 'Vật tư', href: '/groom/inventory', icon: 'farrier' },
@@ -271,7 +275,8 @@ function DashboardRoutes({ path, session, onUserChange }) {
     const allowed = operation ? user.role === operation : medicalRole ? user.role === medicalRole : ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(user.role)
     if (!allowed) return <Redirect to={getLoginDestination(user.role) || '/'} />
     const page = raceEntryId ? 'races' : path.split('/').at(-1)
-    const content = operation || raceEntryId
+    const content = page === 'schedule' ? <StaffSchedule key={user.id} user={user} token={token} />
+      : operation || raceEntryId
       ? <Operations page={page} user={user} token={token} entryId={raceEntryId} />
       : page === 'incidents' ? <IncidentWorkspace user={user} token={token} />
         : <MedicalReadWorkspace token={token} role={user.role} />

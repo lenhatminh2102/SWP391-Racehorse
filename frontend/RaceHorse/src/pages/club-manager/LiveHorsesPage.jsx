@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { admissionShiftLabels, assignAdmissionVet, changeAdmission, checkAdmissionPapers, getAdmission, listVetShifts, listWaitingAdmissions } from '../../../api/admissionService.js'
 import { apiAssetUrl } from '../../../api/apiClient.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
+import RescheduleSummary from '../../components/common/RescheduleSummary.jsx'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import {
   getHorse, getHorseReview, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseLifeStatuses,
@@ -19,6 +20,7 @@ import ManagerHorseForm from './ManagerHorseForm.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { useDashboardNavigation } from '../../routes/dashboardNavigation.js'
 
+const declineReschedule = 'reschedule-request/decline'
 const reviewActions = {
   retrySchedule: ['Hẹn lại khi có ô', 'Đã xử lý yêu cầu hẹn khám.'],
   'refer-to-vet': ['Hẹn khám nhập chuồng', 'Đã xử lý yêu cầu chuyển thú y. Kiểm tra trạng thái nhập chuồng để xem kết quả.'],
@@ -29,11 +31,12 @@ const reviewActions = {
   return: ['Trả hồ sơ để bổ sung', 'Đã trả hồ sơ để chủ ngựa bổ sung.'],
   schedule: ['Hẹn khám nhập chuồng', 'Đã hẹn khám nhập chuồng và thông báo cho bác sĩ được giao.'],
   reschedule: ['Đổi lịch khám', 'Đã đổi lịch khám nhập chuồng.'],
+  [declineReschedule]: ['Từ chối yêu cầu đổi lịch', 'Đã từ chối yêu cầu đổi lịch và giữ lịch khám hiện tại.'],
   'assigned-vet': ['Đổi bác sĩ khám', 'Đã cập nhật bác sĩ khám nhập chuồng.'],
 }
 
 const arrivalActions = ['schedule', 'retrySchedule', 'reschedule', 'refer-to-vet']
-const rosterActions = ['refer-to-vet', 'schedule', 'retrySchedule', 'reschedule', 'assigned-vet', 'papers-check', 'admit', 'wait', 'reject']
+const rosterActions = ['refer-to-vet', 'schedule', 'retrySchedule', 'reschedule', declineReschedule, 'assigned-vet', 'papers-check', 'admit', 'wait', 'reject']
 const statusUnavailable = 'Chỉ hồ sơ đang được xử lý mới có thao tác chỉnh sửa trạng thái.'
 
 function canReviewAdmission(horse) {
@@ -73,9 +76,15 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   const reservedStall = dossier?.reservedStall
   const sendingForExam = ['schedule', 'retrySchedule', 'refer-to-vet'].includes(action)
   const [stallId, setStallId] = useState('')
+  const requestPending = dossier?.status === 'SCHEDULED' && dossier.rescheduleRequest?.status === 'PENDING'
+  const approvingRequest = requestPending && action === 'reschedule'
+  const unchangedSlot = approvingRequest && arrivalDate === dossier.arrivalDate && shiftType === dossier.shiftType
+  const actionLabel = approvingRequest ? 'Chấp thuận và đổi lịch' : reviewActions[action]?.[0]
   const admitting = action === 'admit'
   const stalls = useApiQuery(listManagedStalls, token, { enabled: admitting })
-  const workload = useApiQuery(listStaffWorkload, token, { enabled: action === 'admit' && !registrationOnly })
+  const workload = useApiQuery(listStaffWorkload, token, { enabled: admitting })
+  const trainersFull = workload.data?.trainers.length > 0 && workload.data.trainers.every(person => person.full)
+  const staffReady = workload.data && !workload.loading && !workload.error && !trainersFull
   const availableStalls = stallChoices(stalls.data ?? [], dossier)
   const target = availableStalls.find((stall) => String(stall.id) === stallId)
   const today = getOwnerToday()
@@ -83,7 +92,8 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   const selectsArrivalDate = arrivalActions.includes(action)
   const changesVet = action === 'assigned-vet'
   const usesVetShifts = selectsArrivalDate || changesVet
-  const shifts = useApiQuery(listVetShifts, token, { id: arrivalDate, enabled: usesVetShifts && Boolean(arrivalDate && shiftType) })
+  const emergencyOnly = new Date(arrivalDate).getUTCDay() === 0
+  const shifts = useApiQuery(listVetShifts, token, { id: arrivalDate, enabled: usesVetShifts && !emergencyOnly && Boolean(arrivalDate && shiftType) })
   const onDuty = shifts.data?.filter((shift) => shift.shiftDate === arrivalDate && shift.shiftType === shiftType) ?? []
   const shiftUnavailable = usesVetShifts && (!onDuty.length || shifts.loading || Boolean(shifts.error))
   const examApproved = canAdmit(dossier, today)
@@ -119,9 +129,10 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
       actions.push('reject')
     }
     if (dossier?.status === 'SCHEDULED') {
+      if (requestPending) actions.push(declineReschedule)
       if (arrived && !dossier.papersChecked) actions.push('papers-check')
       if (!dossier.exam) {
-        if (!dossier.papersChecked || !dossier.shiftType) actions.push('reschedule')
+        if (requestPending || !dossier.papersChecked || !dossier.shiftType) actions.push('reschedule')
         if (dossier.arrivalDate && dossier.shiftType) actions.push('assigned-vet')
       }
       if (examApproved) actions.push('admit', 'wait')
@@ -130,6 +141,9 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   }
 
   const availableActions = registrationOnly ? actions.filter((value) => rosterActions.includes(value)) : actions
+  const otherActions = requestPending
+    ? availableActions.filter((value) => value !== declineReschedule && value !== 'reschedule')
+    : availableActions
 
   function openAction(value) {
     setError('')
@@ -137,13 +151,16 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
     setArrivalDate(value === 'assigned-vet' || dossier?.arrivalDate >= today ? dossier?.arrivalDate ?? '' : today)
     setShiftType(dossier?.shiftType ?? '')
     setStallId('')
-    if (value === 'admit') stalls.reload()
+    if (value === 'admit') {
+      stalls.reload()
+      workload.reload()
+    }
     setAction(value)
   }
 
   async function submit(event) {
     event.preventDefault()
-    if (submitting.current || !availableActions.includes(action)) return
+    if (submitting.current || unchangedSlot || !availableActions.includes(action)) return
     const fields = new FormData(event.currentTarget)
     let body
     if (action === 'wait') {
@@ -151,6 +168,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
     } else if (action === 'papers-check') {
       body = { papersMatch: true, scannedMicrochipId: fields.get('scannedMicrochipId') || null }
     } else if (admitting) {
+      if (!staffReady) return
       if (!examApproved || !target) {
         setError('Vui lòng chọn ô chuồng còn trống.')
         return
@@ -158,7 +176,6 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
       body = {
         stallId: target.id,
         trainerId: Number(fields.get('trainerId')) || null,
-        vetId: Number(fields.get('vetId')) || null,
       }
     } else if (usesVetShifts) {
       const vetId = changesVet ? Number(fields.get('vetId')) : null
@@ -198,6 +215,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
       if (admitting && [400, 404, 409].includes(requestError.status)) {
         setStallId('')
         stalls.reload()
+        workload.reload()
         setAction('')
         review.reload()
       }
@@ -238,9 +256,17 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
             <div><dt>Kết quả khám</dt><dd>{dossier.exam?.approvedForAdmission == null ? 'Chưa có quyết định' : dossier.exam.approvedForAdmission ? 'Đủ điều kiện tiếp nhận' : 'Không đủ điều kiện tiếp nhận'}</dd></div>
           </dl>
         )}
+        <RescheduleSummary request={dossier?.rescheduleRequest}>
+          {!action && requestPending && <div className="mgr-list-tools">
+            {availableActions.includes('reschedule') && <button type="button" className="mgr-primary-button"
+              onClick={() => openAction('reschedule')}>Chọn lịch mới</button>}
+            <button type="button" className="mgr-secondary-button mgr-danger"
+              onClick={() => openAction(declineReschedule)}>{reviewActions[declineReschedule][0]}</button>
+          </div>}
+        </RescheduleSummary>
         {!action && (!review.loading || dossier === savedReview?.result) && availableActions.length > 0 && (
           <div className="mgr-list-tools">
-            {availableActions.map((value, index) => (
+            {otherActions.map((value, index) => (
               <button key={value} type="button" onClick={() => openAction(value)}
                 className={value === 'reject' ? 'mgr-secondary-button mgr-danger' : index === 0 ? 'mgr-primary-button' : 'mgr-secondary-button'}>
                 {reviewActions[value][0]}
@@ -251,7 +277,9 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
         {!action && error && <p className="mgr-form-error" role="alert">{error}</p>}
         {action && (
           <form key={action} className="mgr-fields" onSubmit={submit}>
-            <h3>{reviewActions[action][0]}</h3>
+            <h3>{actionLabel}</h3>
+            {unchangedSlot && <p role="status">Chọn ngày hoặc buổi khác với lịch hiện tại để chấp thuận yêu cầu.</p>}
+            {requestPending && action === 'papers-check' && <p>Đối chiếu giấy tờ theo lịch hiện tại sẽ đóng yêu cầu đổi lịch.</p>}
             {action === 'wait' && <label>Lý do chờ
               <select name="queueReason" required>
                 {dossier.status === 'SUBMITTED' && <option value="NO_STALL">Hết ô chuồng</option>}
@@ -272,7 +300,8 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
                 )}
                 {stalls.data && <StallSelect stalls={availableStalls} value={target ? stallId : ''} onChange={setStallId}
                   disabled={pending} />}
-                {!registrationOnly && <ResponsibleStaffFields query={workload} />}
+                <ResponsibleStaffFields query={workload} pending={pending} />
+                {trainersFull && <p role="alert">Tất cả HLV đã đạt giới hạn. Hãy đưa hồ sơ vào hàng chờ thiếu nhân sự.</p>}
               </>
             )}
             {selectsArrivalDate && <>
@@ -283,7 +312,8 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
               </select></label>
               {sendingForExam && <label>Lý do bỏ qua hàng chờ (nếu còn hồ sơ đứng trước)<textarea name="skipReason" maxLength={500} /></label>}
             </>}
-            {usesVetShifts && shiftType && <>
+            {usesVetShifts && emergencyOnly && <p role="alert">Chủ nhật chỉ trực cấp cứu. Vui lòng chọn ngày khác để khám nhập chuồng.</p>}
+            {usesVetShifts && shiftType && !emergencyOnly && <>
               <QueryFeedback query={shifts} loadingLabel="Đang tải lịch trực thú y…" />
               {changesVet && <label>Bác sĩ khám<select name="vetId" defaultValue="" required disabled={shiftUnavailable}>
                 <option value="" disabled>Chọn bác sĩ trực</option>
@@ -298,10 +328,13 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
               )}
               {shifts.data && onDuty.length === 0 && <p>Chưa có bác sĩ trực buổi này. <a className="mgr-link" href={`/manager/vet-shifts?weekOf=${encodeURIComponent(arrivalDate)}`}>Mở lịch trực thú y</a></p>}
             </>}
-            {['reject', 'return'].includes(action) && <label className="mgr-field-full">Lý do<textarea name="reason" maxLength={500} required /></label>}
+            {['reject', 'return', declineReschedule].includes(action) && <label className="mgr-field-full">
+              {action === declineReschedule ? 'Lý do giữ lịch hiện tại' : 'Lý do'}
+              <textarea name="reason" maxLength={500} required />
+            </label>}
             {error && <p className="mgr-form-error" role="alert">{error}</p>}
             <div className="mgr-list-tools mgr-field-actions">
-              <button className={action === 'reject' ? 'mgr-primary-button mgr-danger' : 'mgr-primary-button'} type="submit" disabled={pending || (admitting && (!examApproved || !target)) || shiftUnavailable}>
+              <button className={action === 'reject' ? 'mgr-primary-button mgr-danger' : 'mgr-primary-button'} type="submit" disabled={pending || unchangedSlot || (admitting && (!examApproved || !target || !staffReady)) || shiftUnavailable}>
                 {pending ? 'Đang lưu…' : admitting ? 'Xác nhận nhập chuồng' : sendingForExam ? 'Gửi lịch khám cho bác sĩ' : reviewActions[action][0]}
               </button>
               <button className="mgr-secondary-button" type="button" disabled={pending} onClick={() => { setAction(''); setError('') }}>Hủy</button>

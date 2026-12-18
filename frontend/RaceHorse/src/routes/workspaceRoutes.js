@@ -183,6 +183,9 @@ export function getLoginDestination(role, requested) {
 }
 
 const medicalSupportRoles = {
+  '/medical/schedule': 'VETERINARIAN',
+  '/vet/schedule': 'VETERINARIAN',
+  '/groom/schedule': 'GROOM',
   '/groom/incidents': 'GROOM',
   '/training/incidents': 'HEAD_TRAINER',
   '/training/health': 'HEAD_TRAINER',

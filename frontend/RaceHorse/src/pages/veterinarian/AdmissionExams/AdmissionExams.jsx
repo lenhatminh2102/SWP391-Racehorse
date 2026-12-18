@@ -71,7 +71,6 @@ function ExamForm({ busy, onSubmit }) {
       lastVaccinationDate: fields.get('lastVaccinationDate') || null,
       lastDewormingDate: fields.get('lastDewormingDate') || null,
       lastFarrierDate: fields.get('lastFarrierDate') || null,
-      examFee: fields.get('examFee') === '' ? null : Number(fields.get('examFee')),
       approvedForAdmission: decision === '' ? null : decision === 'true',
     })
   }
@@ -112,7 +111,6 @@ function ExamForm({ busy, onSubmit }) {
         <label className="vet-field">Tẩy giun gần nhất<input type="date" name="lastDewormingDate" max={getOwnerToday()} /></label>
         <label className="vet-field">Chăm sóc móng gần nhất<input type="date" name="lastFarrierDate" max={getOwnerToday()} /></label>
       </div>
-      <label className="vet-field">Phí khám (VNĐ)<input type="number" name="examFee" min={0} step="1" /></label>
       <AdmissionDecisionField disabled={busy} />
       <div className="vet-actions"><button className="vet-button vet-primary" type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu kết quả khám'}</button></div>
     </form>
