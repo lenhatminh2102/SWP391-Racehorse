@@ -34,8 +34,8 @@ export function closeTrainingPlan({ id, token, signal }) {
   return apiRequest(`${plansPath}/${encodeURIComponent(id)}/close`, { method: 'PUT', token, signal })
 }
 
-export function listTrainingTemplates({ token, signal }) {
-  return apiRequest(templatesPath, { token, signal })
+export function listTrainingTemplates({ token, signal, servicePackage }) {
+  return readList(templatesPath, { servicePackage }, { token, signal })
 }
 
 export function createTrainingTemplate({ token, signal, body }) {
