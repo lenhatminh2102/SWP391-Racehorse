@@ -1,0 +1,10 @@
+.med-schedule { display: grid; gap: .35rem; margin-top: .35rem; }
+.med-schedule-summary { margin: 0; color: #593525; font-weight: 600; }
+.med-schedule summary { cursor: pointer; color: var(--hm-copper, #9a5b2e); font-weight: 600; }
+.med-schedule-day { display: grid; gap: .25rem; margin-top: .5rem; }
+.med-schedule-day ul { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.med-schedule-day li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; padding: .35rem .6rem; border-left: 3px solid #c9a57c; border-radius: .25rem; background: #faf2e8; }
+.med-schedule-day li[data-tone=done] { border-color: #3f7d4e; background: #eef6ef; }
+.med-schedule-day li[data-tone=danger] { border-color: #932917; background: #fbeceb; color: #6e1d10; }
+.med-schedule-time { min-width: 3rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.med-schedule-day small { flex-basis: 100%; color: #6b5547; }

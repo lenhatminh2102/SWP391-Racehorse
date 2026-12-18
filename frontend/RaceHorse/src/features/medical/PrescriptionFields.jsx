@@ -14,7 +14,7 @@ function DosePreview({ row, unit }) {
     {count > 0 && Number(row.quantity) > 0 && (dose > 0 && total <= Math.round(row.quantity * 100)
       ? <p>{count} liều theo đơn · {dose} {unit}/liều · Tổng {total / 100} {unit}</p>
       : <p role="alert">Kiểm tra tổng lượng cấp và lượng mỗi liều trước khi lưu.</p>)}
-    <small>Ngày kê đơn chỉ tạo việc cho các giờ chưa qua.</small>
+    <small>Giờ uống đã qua hôm nay được dời sang cuối đợt để ngựa uống đủ số liều. Mỗi liều thành việc “Cho thuốc” của Groom ô chuồng.</small>
   </div>
 }
 

@@ -1,4 +1,5 @@
 import InjuryMap from './InjuryMap.jsx'
+import MedicationSchedule from './MedicationSchedule.jsx'
 import { readInjuries } from './injuryLocations.js'
 import { useEffect, useRef, useState } from 'react'
 import { getHorseMedicalHistory, horseHealthStatuses } from '../../../api/horseService.js'
@@ -169,6 +170,7 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
           {entry.medicines?.length > 0 && <section><h4>Thuốc đã kê</h4><ul>{entry.medicines.map((medicine) => <li key={medicine.supplyId}>
             {medicine.name} · {medicine.quantity} {medicine.unit} · {medicine.dosage} · {medicine.durationDays} ngày
             {medicine.instructions && <p>{medicine.instructions}</p>}
+            <MedicationSchedule horseId={horseId} token={token} medicine={medicine} />
           </li>)}</ul></section>}
           {entry.notes?.length > 0 && <section><h4>Ghi chú theo dõi</h4><ul>{entry.notes.map((note) => <li key={note.id}>
             <strong>{note.vetName}</strong><small>{medicalDate(note.createdAt)}</small><p className="tw:whitespace-pre-wrap">{note.note}</p>
