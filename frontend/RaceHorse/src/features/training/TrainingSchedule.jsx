@@ -158,7 +158,8 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
     else detail.reload()
   }
 
-  const videos = showResults ? (session?.videoUrls ?? []).map(safeVideoLink).filter(Boolean) : []
+  const videosLocked = role === 'HORSE_OWNER' && showResults && session?.videosLocked === true
+  const videos = showResults && !session?.videosLocked ? (session?.videoUrls ?? []).map(safeVideoLink).filter(Boolean) : []
 
   return (
     <section className="training-panel training-session-panel" aria-labelledby="training-session-title">
@@ -166,7 +167,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
         <div>
           <h2 id="training-session-title">{session?.horseName || 'Chi tiết buổi tập'}</h2>
           {session && <p>{session.horseCode} · {formatDate(session.sessionDate)} · {sessionTimeRange(session) || 'Chưa có giờ'}</p>}
-          {session && <HorseServicePackage token={token} horseId={session.horseId} />}
+          {session && <HorseServicePackage full token={token} horseId={session.horseId} />}
         </div>
         <button className="training-button" type="button" onClick={onBack}>Quay lại</button>
       </header>
@@ -200,7 +201,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
             {session.canceledAt && <div><dt>Thời gian hủy</dt><dd>{dateTime(session.canceledAt)}</dd></div>}
             {session.canceledByName && <div><dt>Người hủy</dt><dd>{session.canceledByName}</dd></div>}
             {session.cancelReason && <div className="training-session-wide"><dt>{temporarilyBlocked ? 'Lý do tạm chặn' : 'Lý do hủy'}</dt><dd>{session.cancelReason}</dd></div>}
-            {showResults && session.videosLocked && <div className="training-session-wide"><dt>Video buổi tập</dt><dd>Buổi tập có video đánh giá. Video chỉ dành cho gói Nâng cao, hãy nâng gói để xem.</dd></div>}
+            {videosLocked && <div className="training-session-wide"><dt>Video buổi tập · Đã khóa</dt><dd>Buổi tập có video đánh giá. Hãy nâng lên gói Nâng cao để xem.</dd></div>}
             {videos.length > 0 && <div className="training-session-wide"><dt>Video buổi tập</dt><dd><ul>{videos.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{'Video ' + (index + 1)}</a></li>)}</ul></dd></div>}
           </dl>
           {done && showResults && (vitals?.heartRateBpm != null || vitals?.temperatureC != null || vitals?.speedKmh != null || vitals?.respiratoryRate != null || vitals?.weightKg != null || vitals?.vitalsRecordedAt) && (
@@ -256,7 +257,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
             <div className="training-session-actions training-session-footer">
               {actions.map((item) => <button type="button" className="training-button" disabled={stale} key={item} onClick={() => setAction(item)}>{item === 'cancel' && inProgress ? 'Dừng và hủy buổi' : actionLabels[item]}</button>)}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(session.horseId)}>Xem thể trạng</button>}
-              {canReport && <a className="training-button" href={groomIncidentReportPath(session.horseId)}>Báo bác sĩ</a>}
+              {canReport && <a className="training-button" href={groomIncidentReportPath(session.horseId)}>Báo sự cố sức khỏe</a>}
             </div>
           )}
         </>
@@ -272,7 +273,7 @@ function CreateSession({ token, plan, onBack, onDone }) {
       <header className="training-session-heading">
         <div>
           <h2 id="training-new-session-title">Lên lịch cho {plan.horseName}</h2>
-          <HorseServicePackage token={token} horseId={plan.horseId} />
+          <HorseServicePackage full token={token} horseId={plan.horseId} />
           <p>{plan.name || plan.templateName} · {formatDate(plan.startDate)} đến {formatDate(plan.endDate)}</p>
         </div>
       </header>

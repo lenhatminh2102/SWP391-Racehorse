@@ -210,7 +210,7 @@ export default function SessionActionForm({ action, session, plan, token, onClos
   const booking = action === 'create' || action === 'edit'
   const horseId = session?.horseId ?? plan?.horseId
   const horse = useApiQuery(getHorse, token, { id: horseId, enabled: booking && Boolean(horseId) })
-  const basicPackage = horse.data?.servicePackage === 'BASIC'
+  const basicPackage = (horse.data ? horse.data.servicePackage : plan?.horseServicePackage) === 'BASIC'
   const [pending, setPending] = useState(false)
   const [review, setReview] = useState(null)
   const submitting = useRef(false)
@@ -268,7 +268,7 @@ export default function SessionActionForm({ action, session, plan, token, onClos
         <legend>{action === 'create' ? 'Thông tin buổi tập' : actionLabels[action]}</legend>
         {booking && plan?.sessionsPerWeek != null && <p className="training-session-feedback">
           {plan.goal && <strong>{plan.goal} · </strong>}
-          Gợi ý từ giáo án {plan.name} · {plan.sessionsPerWeek} buổi/tuần · {plan.minDistanceM}–{plan.maxDistanceM} m · Nhẹ {plan.lightPct}% · Vừa {plan.mediumPct}% · Nặng {plan.heavyPct}%
+          Gợi ý từ giáo án {plan.name || plan.templateName} · {plan.sessionsPerWeek} buổi/tuần · {plan.minDistanceM}–{plan.maxDistanceM} m · Nhẹ {plan.lightPct}% · Vừa {plan.mediumPct}% · Nặng {plan.heavyPct}%
         </p>}
         {booking && <SessionFields key={plan?.id} session={session} plan={plan} horse={horse.data} basicPackage={basicPackage}
           shiftError={shiftError} clearShiftError={() => setShiftError('')} />}

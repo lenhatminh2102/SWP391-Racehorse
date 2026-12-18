@@ -142,7 +142,7 @@ function Recording({ ref, token, session, run, samples, profile, blocked, onRelo
     </div>
     {saved === samples.at(-1)?.elapsedMs && <>
       <SimulationSummary points={samples} />
-      <p className="training-session-feedback">Buổi tập chưa được xác nhận hoàn thành.</p>
+      <p className="training-session-feedback">Đã lưu mô phỏng. Bấm “Xác nhận hoàn thành” để kết thúc buổi tập.</p>
     </>}
     <Suspense fallback={<p role="status">Đang dựng trường đua…</p>}>
       <TrainingTrack horseName={session.horseName} samples={samples} initialIndex={start} recording
@@ -205,14 +205,17 @@ function SimulationRun({ ref, run, session, fitness, token, userId, canWrite, bl
     return saved.concat(timeline.slice(saved.length))
   }, [profile, saved, writable, compatible])
   if (!samples.length || lock === 'other') {
+    const expectedPoints = canWrite && mine && compatible ? buildTimeline(profile).length : 0
     return <>
       {mine && canWrite && !profile?.stepMs && <p className="training-session-feedback" role="status">
         {saved.length ? 'Lượt cũ chỉ hỗ trợ phát lại vì chưa lưu thông số mô phỏng.' : 'Chưa có đủ dữ liệu để mô phỏng.'}
       </p>}
       <Replay run={run} session={session} onReload={onReload} />
+      {expectedPoints > 0 && saved.length === expectedPoints &&
+        <p className="training-session-feedback">Đã lưu mô phỏng. Bấm “Xác nhận hoàn thành” để kết thúc buổi tập.</p>}
       {run.status === 'EXPIRED' && canWrite && <div className="training-session-actions training-session-feedback">
         <span>Lượt ghi đã hết hạn.</span>
-        {mine && compatible && saved.length < buildTimeline(profile).length && !resumeExpired
+        {saved.length < expectedPoints && !resumeExpired
           ? <button type="button" className="training-button" onClick={() => setResumeExpired(true)}>Tiếp tục ghi</button>
           : <button type="button" className="training-button" disabled={starting} onClick={onStart}>Bắt đầu lượt mới</button>}
       </div>}
