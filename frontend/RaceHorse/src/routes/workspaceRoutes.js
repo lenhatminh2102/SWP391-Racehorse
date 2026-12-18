@@ -168,6 +168,7 @@ export function getLoginDestination(role, requested) {
   if (requested) {
     const path = requested.split('?')[0].replace(/\/$/, '')
     if (role && operationRole(path) === role) return requested
+    if (role === 'CLUB_MANAGER' && path === '/manager/settings/medical-care') return requested
     if (role && getAdmissionRoute(path)?.role === role) return requested
     if (role && getTrainingRole(path) === role) return requested
     if (role && getMedicalSupportRole(path) === role) return requested

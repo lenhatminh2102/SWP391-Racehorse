@@ -4,6 +4,7 @@ import LiveHorsesPage from './LiveHorsesPage.jsx'
 import LiveStaffPage from './LiveStaffPage.jsx'
 import ManagerDashboard from './ManagerDashboard.jsx'
 import VetShiftSchedule from './VetShiftSchedule.jsx'
+import MedicalCareSettings from './MedicalCareSettings.jsx'
 import StableBoard from './StableBoard.jsx'
 import GroomAssignments from './GroomAssignments.jsx'
 import { PageHeading, Panel, QueryFeedback } from './ManagerPanels.jsx'
@@ -32,6 +33,7 @@ export default function ManagerWorkspace({ page, session, initialHorseId, initia
   if (page === 'grooms') return <GroomAssignments token={token} />
   if (page === 'staff') return <LiveStaffPage token={token} roles={roles} />
   if (page === 'vet-shifts') return <VetShiftSchedule token={token} />
+  if (page === 'medical-care') return <MedicalCareSettings token={token} />
   if (page === 'access') {
     return (
       <>

@@ -103,7 +103,19 @@ export const trainingConflictMessages = {
   TRAINING_DAY_LOCKED: 'Ca tập đã bắt đầu. Không thể sửa, dời hoặc hủy buổi tập này.',
 }
 
-export function trainingRestriction(health, intensity, action) {
+export function vaccinationRestriction(health, date = getOwnerToday()) {
+  const until = health.restUntil ?? health.vaccinationRestUntil ?? health.postVaccinationRestUntil
+  const from = health.vaccinationRestFrom ?? health.lastVaccinationDate
+  if (until) {
+    if (date > until.slice(0, 10) || (from && date < from.slice(0, 10))) return ''
+    return 'Ngựa nghỉ tập sau tiêm đến hết ngày ' + until.slice(0, 10).split('-').reverse().join('/') + '.'
+  }
+  return health.vaccinationRestActive || health.postVaccinationRestActive ? 'Ngựa đang nghỉ tập sau tiêm.' : ''
+}
+
+export function trainingRestriction(health, intensity, action, date) {
+  const rest = action !== 'chooseDate' && (intensity || action) && vaccinationRestriction(health, date)
+  if (rest) return rest
   if (health.healthStatus === 'INJURED') return 'Ngựa đang chấn thương.'
   if (health.healthStatus === 'QUARANTINE') return 'Ngựa đang cách ly.'
   if (health.trainingLocked && intensity !== 'LIGHT') {
