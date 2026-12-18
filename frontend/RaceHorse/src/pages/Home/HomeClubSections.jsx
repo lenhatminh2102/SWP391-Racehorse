@@ -50,6 +50,20 @@ const packageIntroductions = {
   BASIC: { title: 'Chăm sóc và tập luyện đều đặn', text: 'Chuồng ở, chăm sóc hằng ngày và lịch tập cho ngựa.' },
   ADVANCED: { title: 'Theo sát từng buổi tập', text: 'Giáo án đa dạng hơn, kèm video và báo cáo tuần để bạn theo dõi tiến độ.' },
 }
+const pricingLoginPath = '/login?' + new URLSearchParams({ next: '/#bang-gia' })
+
+function PricingPackageBadge({ code, label }) {
+  if (code === 'ADVANCED') return <ServicePackageBadge code={code} label="Advanced" full />
+  return <ServicePackageBadge code={code} label={label} />
+}
+
+function PackageBenefits({ benefits }) {
+  if (!benefits.length) return null
+
+  return <ul className="home-price-benefits">
+    {benefits.map(benefit => <li key={benefit}><VetIcon name="check" /><span>{benefit}</span></li>)}
+  </ul>
+}
 
 export default function HomeClubSections({ workspacePath, token }) {
   const catalog = useServicePackageCatalog(token, true, { guest: true })
@@ -61,6 +75,9 @@ export default function HomeClubSections({ workspacePath, token }) {
   const displayedPackages = ['BASIC', 'ADVANCED']
     .map(code => pricing?.packages.find(plan => plan?.code === code))
     .filter(Boolean)
+    .map(plan => ({ ...plan, features: Array.isArray(plan.features) ? plan.features : [] }))
+  const [basic, advanced] = displayedPackages
+  const sharedBenefits = basic?.features.filter(benefit => advanced?.features.includes(benefit)) ?? []
   return <>
     <section id="dich-vu-cham-soc" className="home-club-section home-club-care" aria-labelledby="home-care-title">
       <div className="wrap home-shell">
@@ -79,39 +96,43 @@ export default function HomeClubSections({ workspacePath, token }) {
     </section>
 
     <section ref={pricingSection} id="bang-gia" className="home-club-section home-club-pricing" aria-labelledby="home-pricing-title">
-      <div className={`wrap home-shell home-pricing-inner${token ? '' : ' home-pricing-guest'}`}>
-        <div className="home-club-heading">
+      <div className="wrap home-shell home-pricing-inner">
+        <header className="home-pricing-heading">
           <h2 id="home-pricing-title">{token || pricing ? 'Bảng giá chăm sóc ngựa' : 'Chọn gói chăm sóc cho ngựa của bạn'}</h2>
           <p>{pricing ? 'Chi phí tính theo số ngày ngựa ở trung tâm và thanh toán theo tháng.'
             : catalog.loading ? 'Đang tải bảng giá…'
               : token ? 'Chưa tải được bảng giá.' : 'Từ chăm sóc hằng ngày đến huấn luyện theo giáo án, chọn gói phù hợp với nhịp tập của ngựa.'}</p>
-          {!token && <div className="home-price-guest-actions">
-            {pricing
-              ? <a className="home-action" href="/register">Đăng ký chủ ngựa <VetIcon name="arrowRight" /></a>
-              : <a className="home-action" href={'/login?' + new URLSearchParams({ next: '/#bang-gia' })}>Đăng nhập để xem giá <VetIcon name="arrowRight" /></a>}
-            {pricing
-              ? <a className="home-price-register" href={'/login?' + new URLSearchParams({ next: '/#bang-gia' })}>Đã có tài khoản? Đăng nhập</a>
-              : <a className="home-price-register" href="/register">Tạo tài khoản chủ ngựa</a>}
-          </div>}
-          {token && !pricing && !catalog.loading &&
-            <button className="home-action" type="button" onClick={catalog.reload}>Tải lại bảng giá</button>}
-        </div>
+        </header>
         {!token && !pricing && <ul className="home-price-list home-price-preview">
           {Object.entries(packageIntroductions).map(([code, { title, text }]) => <li key={code} data-package={code}>
-            <h3><ServicePackageBadge code={code} /></h3>
+            <h3><PricingPackageBadge code={code} /></h3>
             <strong>{title}</strong>
             <p>{text}</p>
           </li>)}
         </ul>}
         {displayedPackages.length > 0 && <ul className="home-price-list">
           {displayedPackages.map(({ code, label, monthlyFee, features }) => <li key={code} data-package={code}>
-            <h3><ServicePackageBadge code={code} label={label} /></h3>
-            <p className="home-price-amount"><strong>{formatPrice.format(Number(monthlyFee))}</strong> <span>/ ngựa / tháng</span></p>
-            <ul className="home-price-benefits">
-              {Array.isArray(features) && features.map((benefit) => <li key={benefit}><VetIcon name="check" /><span>{benefit}</span></li>)}
-            </ul>
+            <div className="home-price-card-header">
+              <h3><PricingPackageBadge code={code} label={label} /></h3>
+              <p className="home-price-amount"><strong>{formatPrice.format(Number(monthlyFee))}</strong> <span>/ ngựa / tháng</span></p>
+            </div>
+            <PackageBenefits benefits={features.filter(benefit => !sharedBenefits.includes(benefit))} />
           </li>)}
         </ul>}
+        {sharedBenefits.length > 0 && <details className="home-price-shared">
+          <summary>Quyền lợi chung của hai gói</summary>
+          <PackageBenefits benefits={sharedBenefits} />
+        </details>}
+        {!token && <div className="home-price-actions">
+          <a className="home-action" href={pricing ? '/register' : pricingLoginPath}>
+            {pricing ? 'Đăng ký chủ ngựa' : 'Đăng nhập để xem giá'}
+          </a>
+          <a className="home-price-register" href={pricing ? pricingLoginPath : '/register'}>
+            {pricing ? 'Đã có tài khoản? Đăng nhập' : 'Tạo tài khoản chủ ngựa'}
+          </a>
+        </div>}
+        {token && !pricing && !catalog.loading &&
+          <button className="home-action" type="button" onClick={catalog.reload}>Tải lại bảng giá</button>}
         {pricing && workspacePath && <a className="home-action" href={workspacePath}>Mở khu vực của tôi <VetIcon name="arrowRight" /></a>}
       </div>
     </section>
