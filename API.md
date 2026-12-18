@@ -142,6 +142,7 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 | POST | `/api/staff-accounts/{id}/reset-password` | `resetStaffPassword` |
 | GET | `/api/stalls/available` | `listHorseStalls` |
 | GET | `/api/stalls` | `listManagedStalls` đối chiếu danh sách ô trống để loại ô còn lượt xếp chưa kết thúc |
+| GET / PUT | `/api/stalls?areaId=…` và `/api/stalls/{id}` | `assignStallGroom` kiểm tra lại ô trước khi gửi `code`, `areaId` và `groomId` mới. Danh sách Groom đang hoạt động lấy từ `listStaffWorkload().grooms`. |
 | GET | `/api/stable-areas` | `listStableAreas` |
 | PATCH | `/api/stalls/{id}/status` | `updateStallStatus` chuyển ô trống sang bảo trì, đóng hoặc mở lại |
 | GET / POST | `/api/horses/{id}/stall-assignments` | `listStallAssignments` và `assignHorseToStall` cho ngựa đã nhập CLB |
@@ -161,6 +162,8 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 | GET | `/api/horses/{id}/review` | `getHorseReview` dùng trong chi tiết hồ sơ của Chủ ngựa và xét duyệt của Manager |
 | GET | `/api/admissions/waiting` | `listWaitingAdmissions` |
 | POST | `/api/admissions/{id}/{submit,return,schedule,reschedule,wait,cancel,stay-in-queue,admit,reject}` | `changeAdmission` |
+| POST | `/api/admissions/{id}/reschedule-request` | Chủ ngựa gửi `{ reason }` tối đa 500 ký tự qua `changeAdmission`. Nếu chọn ngày mong muốn, FE ghi ngày vào lý do. Lịch hiện tại vẫn có hiệu lực. |
+| POST | `/api/admissions/{id}/reschedule-request/decline` | Quản lý gửi `{ reason }` để giữ lịch. Để chấp thuận, dùng `reschedule` với ngày hoặc buổi mới. Hồ sơ trả về `rescheduleRequest` cho chủ ngựa và quản lý. |
 | GET | `/api/admissions/exam-queue?page={page}&size=100` | `listAdmissionExamQueue` tải các ca được giao, xếp theo cập nhật mới nhất rồi lọc và phân trang tại FE |
 | GET | `/api/admissions/{id}` | `getAdmission` |
 | GET | `/api/vet-shifts?weekOf={date}` | `listVetShifts`, lọc bác sĩ theo ngày và buổi khi đặt lịch |
@@ -171,6 +174,8 @@ Upload ảnh và giấy tờ dùng `FormData` với trường `file`.
 | GET | `/api/admissions/{id}/documents/{documentId}/file` | `downloadAdmissionDocument` |
 
 ID trong nhóm này là ID hồ sơ tiếp nhận. `downloadAdmissionDocument()` trả về `Blob` để màn hình tạo link tải file.
+
+Nút yêu cầu đổi ngày dành cho chủ ngựa có hồ sơ `SCHEDULED` đã hẹn, chưa có kết quả khám và chưa có yêu cầu `PENDING`. API hiện từ chối đổi lịch sau khi đối chiếu giấy tờ (`papersChecked: true`). Nếu nhận HTTP 409, giao diện hiển thị lý do và tải lại hồ sơ để kiểm tra trạng thái thực tế.
 
 ### Thông báo — [notificationService.js](./frontend/RaceHorse/api/notificationService.js)
 
@@ -216,6 +221,8 @@ Phiên đăng nhập lưu token và thời điểm hết hạn trong localStorag
 | --- | --- | --- |
 | Sự cố | `GET/POST /api/incidents`, `GET /api/incidents/reportable-horses`, `GET /api/incidents/{id}`, `POST /api/incidents/{id}/{acknowledge,exam,close}` | `incidentService.js` |
 | Khám và điều trị | `GET /api/treatment/{queue,injury-locations,health-map}`, `GET /api/routine-exams/schedule`, `POST /api/horses/{id}/{routine-exams,treatment-exams}` | `medicalRecordsService.js` |
+| Kế hoạch theo bệnh án | `GET /api/horses/{id}/monitoring-plan`, `monitoring` kèm phiếu sự cố hoặc điều trị, `followUpDate` ngoài kế hoạch khi hẹn tái khám | `getMonitoringPlan`, `recordTreatmentExam`, `updateIncident` |
+| Phiếu theo ca | `GET /api/horses/{id}/injury-checks?weekOf=YYYY-MM-DD`, `POST /api/horses/{id}/injury-checks?planId=...`, `POST /api/horses/{id}/injury-checks/plans` | `getCheckWeek`, `saveInjuryCheck`, `saveCheckTemplate` |
 | Lịch sử bệnh án | `GET /api/horses/{id}/medical-history`, `PATCH /api/medical-records/{id}`, `POST /api/medical-records/{id}/notes` | `horseService.js`, `medicalRecordsService.js` |
 | Thuốc và chi phí | `GET /api/supplies?category=MEDICINE`, `GET /api/supplies/stocks`, `GET /api/horses/{id}/costs?month=YYYY-MM` | `medicalInventoryService.js` |
 | Khóa tập | `GET/POST /api/horses/{id}/training-lock`, `POST /api/horses/{id}/training-lock/lift` | `trainingLockService.js` |

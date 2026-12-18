@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import HorseServicePackage from '../../components/ui/HorseServicePackage.jsx'
 import { useTrainingRefresh } from './useTrainingRefresh.js'
 import { getHorseFitness, getTrainingPlan, getTrainingSession, listTrainingSessions, listTrainingCancelRequests } from '../../../api/trainingService.js'
 import { getHorse } from '../../../api/horseService.js'
@@ -165,6 +166,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
         <div>
           <h2 id="training-session-title">{session?.horseName || 'Chi tiết buổi tập'}</h2>
           {session && <p>{session.horseCode} · {formatDate(session.sessionDate)} · {sessionTimeRange(session) || 'Chưa có giờ'}</p>}
+          {session && <HorseServicePackage token={token} horseId={session.horseId} />}
         </div>
         <button className="training-button" type="button" onClick={onBack}>Quay lại</button>
       </header>
@@ -173,7 +175,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
       {session && (
         <>
           {simulationAccess && !readOnly && (
-            <SessionSimulation key={session.id + session.status} ref={simulation} session={session} token={token} userId={userId}
+            <SessionSimulation key={session.id + session.status} ref={simulation} session={session} fitness={health.data} token={token} userId={userId}
               canWrite={(planned || inProgress) && (responsible || groom) && !blocked && !stale && !!health.data}
               autoStart={saved?.type === 'start'} blocked={Boolean(blocked || stale)} />
           )}
@@ -187,7 +189,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
             <div><dt>Mặt sân</dt><dd>{session.surfaceName || surfaceLabels[session.surface]}</dd></div>
             <div><dt>Khối lượng dự kiến</dt><dd>{load || '—'}</dd></div>
             {['HEAD_TRAINER', 'CLUB_MANAGER', 'GROOM'].includes(role) && <div><dt>Nhân viên chăm ngựa</dt><dd>{session.groomName || 'Chưa phân công'}</dd></div>}
-            {session.completedAt && <div><dt>Hoàn thành lúc</dt><dd>{dateTime(session.completedAt)}</dd></div>}
+            {session.completedAt && <div><dt>Xác nhận hoàn thành lúc</dt><dd>{dateTime(session.completedAt)}</dd></div>}
             {role !== 'HORSE_OWNER' && session.completedByName && <div><dt>Người xác nhận</dt><dd>{session.completedByName}</dd></div>}
             {role !== 'HORSE_OWNER' && session.completionNote && <div className="training-session-wide"><dt>Ghi chú thể trạng</dt><dd>{session.completionNote}</dd></div>}
             {done && showResults && vitalsLabels[vitalsStatus] && <div><dt>Sinh hiệu</dt><dd>{vitalsLabels[vitalsStatus]}</dd></div>}
@@ -203,7 +205,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
           </dl>
           {done && showResults && (vitals?.heartRateBpm != null || vitals?.temperatureC != null || vitals?.speedKmh != null || vitals?.respiratoryRate != null || vitals?.weightKg != null || vitals?.vitalsRecordedAt) && (
             <section className="training-distance" aria-label="Sinh hiệu sau buổi tập">
-              <h3>Sinh hiệu sau buổi tập</h3>
+              <h3>Sinh hiệu thực đo sau buổi tập</h3>
               {vitalsRecordedAt && <small>Ghi nhận lúc {dateTime(vitalsRecordedAt)}</small>}
               <p>{[
                 vitals.heartRateBpm != null && `Nhịp tim ${dateNumber.format(vitals.heartRateBpm)} bpm`,
@@ -270,6 +272,7 @@ function CreateSession({ token, plan, onBack, onDone }) {
       <header className="training-session-heading">
         <div>
           <h2 id="training-new-session-title">Lên lịch cho {plan.horseName}</h2>
+          <HorseServicePackage token={token} horseId={plan.horseId} />
           <p>{plan.name || plan.templateName} · {formatDate(plan.startDate)} đến {formatDate(plan.endDate)}</p>
         </div>
       </header>

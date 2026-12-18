@@ -1,23 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { horseHealthStatuses } from '../../../api/horseService.js'
-import { assignHorseToStall, listCheckedAdmissions, listManagedStalls, listStableAreas, listStallAssignments, updateStallStatus } from '../../../api/managerService.js'
+import { getHorse, horseHealthStatuses } from '../../../api/horseService.js'
+import { assignHorseToStall, listCheckedAdmissions, listManagedStalls, listStableAreas, listStaffWorkload, listStallAssignments, updateStallStatus } from '../../../api/managerService.js'
 import { listAllClubTrainingHorses } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
+import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
+import GroomAssignmentDialog from './GroomAssignmentDialog.jsx'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { PageHeading, QueryFeedback } from './ManagerPanels.jsx'
 import StableAdmission from './StableAdmission.jsx'
 import { StableAreaEditor, StableStallEditor } from './StableEditors.jsx'
-import { stallChoices } from './stallRules.js'
+import { filterStalls, groomLabel, stallChoices, stallStatuses as statuses } from './stallRules.js'
 import './StableBoard.css'
-
-const statuses = {
-  AVAILABLE: 'Trống',
-  RESERVED: 'Đã giữ chỗ',
-  OCCUPIED: 'Có ngựa',
-  MAINTENANCE: 'Bảo trì',
-  CLOSED: 'Đóng',
-  UNAVAILABLE: 'Chưa thể xếp',
-}
 
 const formatDateTime = new Intl.DateTimeFormat('vi-VN', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
@@ -124,6 +118,8 @@ export default function StableBoard({ token }) {
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState(null)
+  const [choosingGroom, setChoosingGroom] = useState(false)
+  const workload = useApiQuery(listStaffWorkload, token, { enabled: choosingGroom })
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [placementError, setPlacementError] = useState('')
@@ -134,14 +130,13 @@ export default function StableBoard({ token }) {
   const available = stallChoices(stalls)
   const disabled = busy || board.loading || Boolean(board.error)
   const selected = stalls.find((stall) => stall.id === selectedId)
+  const selectedHorse = useApiQuery(getHorse, token, { id: selected?.horse?.id, enabled: Boolean(selected?.horse?.id) })
   const visibleAreas = areas.data?.filter((area) => !area.medicineStore) ?? []
   const selectedArea = visibleAreas.find((area) => String(area.id) === areaId)
   const filters = Object.entries(statuses).filter(([value]) =>
     value !== 'UNAVAILABLE' || status === value || stalls.some((stall) => stall.status === value))
   const areaStalls = stalls.filter((stall) => !areaId || String(stall.area.id) === areaId)
-  const term = search.trim().toLocaleLowerCase('vi')
-  const visible = areaStalls.filter((stall) => (!status || stall.status === status)
-    && [stall.code, stall.horse?.name, stall.horse?.code].some((value) => value?.toLocaleLowerCase('vi').includes(term)))
+  const visible = filterStalls(areaStalls, { status, search })
   const groups = visible.reduce((byArea, stall) => {
     const group = byArea.get(stall.area.id)
     if (group) group.stalls.push(stall)
@@ -240,7 +235,7 @@ export default function StableBoard({ token }) {
             <option value="">Tất cả khu</option>
             {visibleAreas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
           </select></label>
-          <label>Tìm ô hoặc ngựa<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Mã ô, mã ngựa hoặc tên ngựa" /></label>
+          <label>Tìm ô, ngựa hoặc Groom<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Mã ô, tên ngựa hoặc tên Groom" /></label>
         </div>
         <QueryFeedback query={areas} loadingLabel="Đang tải các khu chuồng…" />
         <QueryFeedback query={board} loadingLabel="Đang tải ô chuồng…" />
@@ -286,6 +281,7 @@ export default function StableBoard({ token }) {
                       <strong>{stall.code}{selectedId === stall.id && <VetIcon name="check" />}</strong>
                       <span>{statuses[stall.status] ?? stall.status}</span>
                       {stall.horse && <small>{stall.horse.name}</small>}
+                      <small className="stable-groom"><ManagerIcon name="users" />{groomLabel(stall)}</small>
                     </button>
                   </li>
                 ))}
@@ -311,6 +307,7 @@ export default function StableBoard({ token }) {
             <dl className="stable-facts">
               <div><dt>Groom của ô chuồng</dt><dd>{selected.groomName || 'Chưa phân công'}</dd></div>
               <div><dt>Ngựa đang ở</dt><dd>{selected.horse ? <a className="mgr-link" href={`/manager/horses?horseId=${selected.horse.id}`}>{selected.horse.name}</a> : '—'}</dd></div>
+              {selectedHorse.data?.servicePackage && <div><dt>Gói dịch vụ</dt><dd><ServicePackageBadge code={selectedHorse.data.servicePackage} /></dd></div>}
               {selected.horse && <div><dt>Groom của ngựa</dt><dd>
                 <a className="mgr-link" href={`/manager/groom-leaves?horseId=${selected.horse.id}`}>Xem phân công</a>
               </dd></div>}
@@ -318,6 +315,19 @@ export default function StableBoard({ token }) {
             </dl>
             <StableStallEditor key={selected.id} token={token} stall={selected} areas={visibleAreas}
               disabled={disabled} onSaved={handleStallSaved} />
+            <button className="mgr-secondary-button" type="button" disabled={disabled}
+              onClick={() => { workload.reload(); setChoosingGroom(true) }}>
+              <ManagerIcon name="users" />{selected.groomId == null ? 'Chọn Groom' : 'Đổi Groom'}
+            </button>
+            {choosingGroom && <GroomAssignmentDialog token={token} stall={selected} stalls={stalls} workload={workload}
+              onClose={() => setChoosingGroom(false)}
+              onSaved={(message) => {
+                setChoosingGroom(false)
+                setPlacementError('')
+                setNotice(message)
+                board.reload()
+              }}
+              onConflict={(message) => { setChoosingGroom(false); handleConflict(message) }} />}
             {(selected.horse || available.includes(selected)) && <PlacementForm key={`${selected.id}-${selected.horse?.id ?? 'empty'}`} token={token}
               stall={selected} available={available} ready={!disabled}
               onBusy={setBusy} onSaved={handleSaved} onConflict={handleConflict} />}

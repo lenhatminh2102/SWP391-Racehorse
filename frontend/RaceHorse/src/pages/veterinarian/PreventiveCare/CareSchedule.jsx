@@ -8,7 +8,7 @@ import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { readMedicalId } from '../../../routes/workspaceRoutes.js'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import { MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
-import { careAreas, daysLabel, doseLabel, fixedInterval, schedulePayload } from './careRules.js'
+import { assignedCare, careAreas, daysLabel, doseLabel, fixedInterval, schedulePayload } from './careRules.js'
 import CareTemplate from './CareTemplate.jsx'
 import './CareSchedule.css'
 
@@ -152,7 +152,7 @@ function loadSchedules({ token, signal, id, search }) {
   return listPreventiveCare({ token, signal, horseId: id || undefined, status: search })
 }
 
-export default function CareSchedule({ token }) {
+export default function CareSchedule({ token, vetId }) {
   const noticeId = readMedicalId(new URLSearchParams(window.location.search).get('careId'))
   const [areaId, setAreaId] = useState('')
   const [horseFilter, setHorseFilter] = useState('')
@@ -168,22 +168,16 @@ export default function CareSchedule({ token }) {
     ? { id: horseFilter, search: status, keepPreviousData: true }
     : { keepPreviousData: true })
   const roster = useApiQuery(listAllClubTrainingHorses, token)
-  const byHorse = new Map(roster.data?.map((horse) => [horse.id, horse]))
-  for (const area of board.data?.areas ?? []) {
-    for (const horse of area.horses) {
-      byHorse.set(horse.horseId, { id: horse.horseId, name: horse.horseName, code: horse.horseCode })
-    }
-  }
-  const horses = [...byHorse.values()]
-  const all = query.data ?? []
+  const { horses, schedules: all, areas: assignedAreas } = assignedCare(vetId, roster.data, query.data, board.data?.areas)
   const records = all.filter((item) => (!horseFilter || String(item.horseId) === horseFilter) && (!type || item.type === type) && (!status || item.status === status) && (!date || item.dueDate === date))
   const filtering = Boolean(date || horseFilter || type || status)
   const today = getOwnerToday()
-  const areas = extendedCare ? board.data?.areas ?? [] : careAreas(horses, all, today)
-  const boardQuery = extendedCare ? board : {
-    loading: roster.loading || query.loading,
-    error: roster.error || query.error,
-    reload() { roster.reload(); query.reload() },
+  const areas = extendedCare ? assignedAreas : careAreas(horses, all, today)
+  const boardSource = extendedCare ? board : query
+  const boardQuery = {
+    loading: roster.loading || boardSource.loading,
+    error: roster.error || boardSource.error,
+    reload() { roster.reload(); query.reload(); board.reload() },
   }
 
   const detail = useRef(null)
@@ -242,12 +236,12 @@ export default function CareSchedule({ token }) {
 
   return (
     <div className="vet-live-care">
-      <DashboardHeading title="Chăm sóc dự phòng" description="Quản lý lịch tiêm phòng, tẩy giun và kiểm tra móng."
+      <DashboardHeading title="Chăm sóc dự phòng" description="Lịch tiêm phòng, tẩy giun và kiểm tra móng của ngựa bạn phụ trách."
         controls={<button className="vet-button vet-primary" type="button" onClick={() => start('create')} disabled={roster.loading || horses.length === 0}>
           <VetIcon name="plus" />Thêm lịch chăm sóc
         </button>} />
       {roster.error && <div className="vet-actions"><p className="vet-message vet-error" role="alert">{roster.error.message}</p><button className="vet-button" type="button" onClick={roster.reload}>Tải lại danh sách ngựa</button></div>}
-      {roster.data && !horses.length && <p className="vet-message vet-warning">Chưa có ngựa trong câu lạc bộ để lên lịch chăm sóc.</p>}
+      {roster.data && !horses.length && <p className="vet-message vet-warning">Bạn chưa được phân công phụ trách ngựa nào.</p>}
       <QueryNotice query={template} />
       {template.data?.configured === false && <p className="vet-message vet-warning">Chưa cấu hình mẫu chung. Hãy lưu mẫu trước khi nhận ngựa để tự động lên lịch tiêm và tẩy giun.</p>}
       <CareBoard onTemplate={template.data ? () => start('template') : undefined} areas={areas} query={boardQuery} areaId={areaId} horseId={horseFilter}
@@ -265,7 +259,7 @@ export default function CareSchedule({ token }) {
           {message && <p className="vet-message" role="status">{message}</p>}
           <div className="vet-live-care-filters">
             <label className="vet-field">Ngựa<select value={horseFilter} onChange={(event) => selectHorse(event.target.value)}>
-              <option value="">Tất cả các khu</option>
+              <option value="">Tất cả ngựa phụ trách</option>
               {horses.map((horse) => <option key={horse.id} value={horse.id}>{horse.name} · {horse.code}</option>)}
             </select></label>
             <label className="vet-field">Loại chăm sóc<select value={type} onChange={(event) => setType(event.target.value)}>
@@ -276,8 +270,8 @@ export default function CareSchedule({ token }) {
             </select></label>
             <label className="vet-field">Ngày xem lịch<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
           </div>
-          <QueryNotice query={query} empty={!records.length && (filtering ? 'Không có lịch phù hợp. Thử xóa bộ lọc.' : 'Chưa có lịch chăm sóc.')} />
-          {query.data && noticeId && highlight === noticeId && !all.some((item) => String(item.id) === noticeId) && <p>Không tìm thấy lịch trong thông báo.</p>}
+          <QueryNotice query={query} empty={horses.length > 0 && !records.length && (filtering ? 'Không có lịch phù hợp. Thử xóa bộ lọc.' : 'Chưa có lịch chăm sóc.')} />
+          {roster.data && query.data && noticeId && highlight === noticeId && !all.some((item) => String(item.id) === noticeId) && <p>Không tìm thấy lịch trong phạm vi bạn phụ trách.</p>}
           {Object.entries(statuses).map(([value, label]) => {
             const group = records.filter((record) => record.status === value)
             if (!group.length) return null

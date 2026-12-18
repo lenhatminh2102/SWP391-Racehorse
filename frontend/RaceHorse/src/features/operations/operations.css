@@ -54,6 +54,13 @@
   border: 0; border-bottom: 3px solid transparent; color: var(--muted);
 }
 .ops .op-tabs button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+.ops .op-payment-tabs a {
+  padding: 12px 4px;
+  border-bottom: 2px solid transparent;
+  color: inherit;
+  text-decoration: none;
+}
+.ops .op-payment-tabs a[aria-current=page] { color: var(--accent); border-color: var(--accent); }
 .ops :focus-visible { outline: 3px solid #ad724a; outline-offset: 2px; }
 .ops .op-list { display: grid; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; }
 .ops .op-list > :is(article,p,div) { padding: 18px clamp(14px,2vw,24px); }
@@ -115,9 +122,39 @@
 
 .ops .op-due { display: grid; gap: 12px; margin-bottom: 24px; }
 .ops .op-due h2 { margin: 0; }
-.ops .op-package-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
-.ops .op-package-option { display: grid; gap: 8px; align-content: start; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
-.ops .op-package-option[data-chosen] { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
-.ops .op-package-option h4 { margin: 0; }
-.ops .op-package-option ul, .ops .op-list ul { margin: 0; padding-left: 18px; }
+.ops .op-list ul { margin: 0; padding-left: 18px; }
+.ops .op-admission-cards { display: grid; gap: 12px; }
+.ops .op-admission-card {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start;
+  gap: clamp(16px, 3vw, 32px); padding: clamp(14px, 2.5vw, 24px);
+  background: #fffdfa; border: 1px solid var(--line); border-radius: 16px;
+}
+.ops .op-admission-horse {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 14px;
+}
+.ops .op-admission-photo {
+  display: grid; place-items: center; width: clamp(64px, 8vw, 112px); aspect-ratio: 1;
+  overflow: hidden; border-radius: 12px; background: #f1e7db; color: var(--accent);
+}
+.ops .op-admission-photo img { width: 100%; height: 100%; object-fit: cover; }
+.ops .op-admission-photo svg { width: 44%; height: 44%; }
+.ops .op-admission-identity, .ops .op-admission-checkout { display: grid; gap: 8px; min-width: 0; }
+.ops .op-admission-identity h3 { font-size: 1.08rem; }
+.ops .op-admission-identity h3 a { color: var(--ink); text-underline-offset: 3px; }
+.ops .op-admission-identity h3 a:hover { color: var(--accent); }
+.ops .op-admission-current { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ops .op-admission-checkout {
+  padding: 14px; background: #f8f1e8; border: 1px solid var(--line); border-radius: 12px;
+}
+.ops .op-admission-total {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding-block: 8px; border-block-end: 1px solid var(--line);
+}
+.ops .op-admission-total strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.ops .op-admission-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops .op-admission-actions > .op-primary { flex: 1 1 10rem; }
+.ops .op-admission-actions > p { flex-basis: 100%; }
+@media (max-width: 780px) {
+  .ops .op-admission-card { grid-template-columns: minmax(0, 1fr); }
+}
 .ops [data-tone="danger"] { color: #b42318; }

@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
+import { getHorse } from '../../../api/horseService.js'
+import { useApiQuery } from '../../hooks/useApiQuery.js'
+import HorsePortrait from '../../pages/horse-owner/HorsePortrait.jsx'
 import { saveOperation } from '../../../api/operationsService.js'
+import { announcePackageCatalogUpdate, hasPackagePrices } from '../../../api/packageCatalogUpdates.js'
+import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'
 import {
-  catalogPackages, changePackageRequest, chargeMonthPath, dueNotice, feeState, feeSummary, firstMonthSummary, packageCode,
+  catalogPackages, changePackageRequest, chargeMonthPath, dueNotice, feeState, feeSummary, firstMonthCheckout, firstMonthSummary, packageCode,
   paymentReturn, settingsRequest,
 } from '../../../api/packageFields.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
@@ -51,59 +57,86 @@ function FeeStatus({ fee }) {
 }
 
 function usePackageCatalog(token) {
-  const catalog = useResource(token, 'packages')
+  const catalog = useServicePackageCatalog(token)
   if (catalog.loading || catalog.error) return catalog
-  const options = catalog.data?.packages
-  const complete = Array.isArray(options) && ['BASIC', 'ADVANCED'].every(code =>
-    options.some(p => p.code === code && Number.isFinite(Number(p.monthlyFee)) && Number(p.monthlyFee) > 0))
-  return complete ? catalog : { ...catalog, error: new Error('Bảng giá gói dịch vụ chưa đầy đủ. Vui lòng tải lại.') }
+  return hasPackagePrices(catalog.data) ? catalog : { ...catalog, error: new Error('Bảng giá gói dịch vụ chưa đầy đủ. Vui lòng tải lại.') }
 }
 
-/** Ngựa vừa được nhận vào CLB: chủ chọn gói rồi thanh toán tháng đầu trước hạn, quá hạn thì ngựa bị hủy khỏi CLB. */
+function AdmissionPaymentCard({ item, packages, token, notify, onChanged, upgrade }) {
+  const profile = useApiQuery(getHorse, token, { id: item.horseId })
+  const [code, setCode] = useState(upgrade ? 'ADVANCED' : packageCode(item.servicePackage))
+  const card = useRef(null)
+  useEffect(() => {
+    if (!upgrade) return
+    card.current?.scrollIntoView({ block: 'center' })
+    card.current?.querySelector('select')?.focus({ preventScroll: true })
+  }, [upgrade])
+
+  const notice = dueNotice(item)
+  const plan = packages[code]
+  const { amount, checkoutUrl } = firstMonthCheckout(item, code, plan.price)
+  const pending = item.payment?.status === 'PENDING'
+  const switching = Boolean(item.feeId && code !== item.servicePackage)
+
+  return <article className="op-admission-card" ref={card}>
+    <div className="op-admission-horse">
+      <HorsePortrait photo={profile.data?.photoUrl} name={item.horseName} className="op-admission-photo" />
+      <div className="op-admission-identity">
+        <h3><a href={`/owner/horses?horseId=${item.horseId}`}>{item.horseName}</a></h3>
+        <small>{item.horseCode}{profile.data?.stallCode && ` · Ô ${profile.data.stallCode}`}</small>
+        {item.admittedAt && <small>Ngày vào CLB {dateLabel(item.admittedAt)}</small>}
+        {item.feeId && <div className="op-admission-current">Gói đã chọn <ServicePackageBadge code={item.servicePackage} /></div>}
+        <small>Hạn thanh toán {dateLabel(item.dueDate)}{notice.text && <> · <strong data-tone={notice.tone}>{notice.text}</strong></>}</small>
+      </div>
+    </div>
+    <div className="op-admission-checkout">
+      <label>Gói thanh toán
+        <select value={code} onChange={event => setCode(event.target.value)}>
+          {Object.entries(packages).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
+        </select>
+      </label>
+      <div className="op-admission-total">
+        <span>Phí tháng đầu <ServicePackageBadge code={code} /></span>
+        <strong>{money.format(amount)}</strong>
+      </div>
+      {switching && <small>Gói mới được ghi nhận khi bạn xác nhận thanh toán.</small>}
+      <div className="op-admission-actions">
+        {checkoutUrl
+          ? <button type="button" className="op-primary" onClick={() => window.location.assign(checkoutUrl)}>Tiếp tục thanh toán</button>
+          : <Action primary label="Thanh toán QR" title={plan.label + ' · ' + item.horseName} confirm="Mở trang PayOS"
+              disabled={Number(item.daysLeft) < 0}
+              submit={async () => {
+                const order = await saveOperation(token, 'packages/due/' + item.horseId, 'POST', { servicePackage: code })
+                if (!order?.checkoutUrl) throw new Error('Chưa nhận được liên kết thanh toán. Vui lòng thử lại.')
+                return order
+              }}
+              onSaved={order => window.location.assign(order.checkoutUrl)}>
+              <p>Phí tháng đầu: <strong>{money.format(amount)}</strong>. Hạn thanh toán {dateLabel(item.dueDate)}.</p>
+              <p>{switching && pending ? 'Đổi gói sẽ thay lệnh QR đang chờ bằng lệnh mới. ' : ''}Bạn sẽ được chuyển sang PayOS để thanh toán.</p>
+            </Action>}
+        {pending && item.payment.orderCode && <SyncButton token={token} orderCode={item.payment.orderCode} onDone={order => {
+          onChanged()
+          notify(order.status === 'PAID' ? 'Đã thanh toán phí tháng đầu cho ' + item.horseName + '.' : 'PayOS chưa ghi nhận thanh toán cho mã này.')
+        }} />}
+      </div>
+    </div>
+  </article>
+}
+
 function AdmissionDue({ token, notify, due, onChanged }) {
   const catalog = usePackageCatalog(token)
+  const upgradeHorse = new URLSearchParams(window.location.search).get('upgradeHorse')
   if (due.loading || due.error) return <Notice query={due} />
   if (!due.data?.length) return null
   if (catalog.loading || catalog.error) return <Notice query={catalog} />
   const packages = catalogPackages(catalog.data)
   return <section className="op-due" aria-label="Ngựa chờ chọn gói">
-    <h2>Chọn gói và thanh toán cho ngựa vừa được nhận</h2>
-    <p className="op-muted">Ngựa đã được duyệt vào CLB. Hãy chọn gói và thanh toán phí tháng đầu trước hạn
-      {catalog.data?.paymentDueDays ? ' (' + catalog.data.paymentDueDays + ' ngày kể từ ngày nhận)' : ''}.
-      Quá hạn chưa thanh toán, ngựa sẽ bị hủy khỏi CLB.</p>
-    <div className="op-list">{due.data.map(item => {
-      const notice = dueNotice(item)
-      const pending = item.payment?.status === 'PENDING' && item.payment.checkoutUrl
-      return <article key={item.horseId}>
-        <div>
-          <h3>{item.horseName} · {item.horseCode}</h3>
-          <small>Nhận ngày {dateLabel(item.admittedAt)} · Hạn thanh toán {dateLabel(item.dueDate)} · <strong data-tone={notice.tone}>{notice.text}</strong></small>
-          {item.feeId && <p>Đã chọn {item.servicePackageLabel}: <strong>{money.format(item.amount)}</strong> cho tháng đầu.</p>}
-        </div>
-        <div className="op-package-options">{Object.entries(packages).map(([code, pkg]) => {
-          const chosen = item.feeId && item.servicePackage === code
-          return <div key={code} className="op-package-option" data-chosen={chosen || undefined}>
-            <h4>{pkg.label} · {money.format(pkg.price)}/tháng</h4>
-            <ul>{pkg.features.map(text => <li key={text}>{text}</li>)}</ul>
-            {chosen && pending
-              ? <div className="op-tools">
-                <button type="button" className="op-primary" onClick={() => window.location.assign(item.payment.checkoutUrl)}>Tiếp tục thanh toán</button>
-                <SyncButton token={token} orderCode={item.payment.orderCode} onDone={order => {
-                  onChanged()
-                  notify(order.status === 'PAID' ? 'Đã thanh toán. ' + item.horseName + ' chính thức ở lại CLB.' : 'PayOS chưa ghi nhận thanh toán cho mã này.')
-                }} />
-              </div>
-              : <Action primary={!item.feeId || chosen} label={chosen ? 'Thanh toán QR' : item.feeId ? 'Đổi sang gói này' : 'Chọn gói và thanh toán'}
-                title={pkg.label + ' · ' + item.horseName} confirm="Mở trang PayOS"
-                submit={() => saveOperation(token, 'packages/due/' + item.horseId, 'POST', { servicePackage: code })}
-                onSaved={order => order?.checkoutUrl ? window.location.assign(order.checkoutUrl) : onChanged()}>
-                <p>Phí tháng đầu: <strong>{money.format(pkg.price)}</strong>. Hạn thanh toán {dateLabel(item.dueDate)}.</p>
-                <p>Bạn sẽ được chuyển sang trang PayOS để quét mã QR. Chọn lại gói khác thì lệnh cũ bị hủy và tạo lệnh mới theo giá gói mới.</p>
-              </Action>}
-          </div>
-        })}</div>
-      </article>
-    })}</div>
+    <h2>Thanh toán phí tháng đầu</h2>
+    <p className="op-muted">Chọn gói cho từng ngựa và thanh toán trước hạn để giữ chỗ trong CLB.</p>
+    <div className="op-admission-cards">{due.data.map(item =>
+      <AdmissionPaymentCard key={`${item.horseId}:${item.servicePackage}`} item={item} packages={packages} token={token}
+        notify={notify} onChanged={onChanged} upgrade={String(item.horseId) === upgradeHorse && item.servicePackage === 'BASIC'} />
+    )}</div>
   </section>
 }
 
@@ -142,16 +175,16 @@ function OwnerFees({ token, notify }) {
     notify(order.status === 'PAID' ? 'Khoản phí đã được thanh toán.' : 'PayOS chưa ghi nhận thanh toán cho mã này.')
   }
 
+  const unpaidFees = fees.data?.filter(fee => feeState(fee) !== 'PAID')
   return <>
     <AdmissionDue token={token} notify={notify} due={due} onChanged={refresh} />
-    <h2>Phí gói theo tháng</h2>
-    {fees.data?.length > 0 && <Balance fees={fees.data} />}
-    <Records query={fees} empty="Chưa phát sinh phí gói theo tháng. Phí được ghi vào ngày 1 tháng sau, dựa trên số ngày ngựa ở trung tâm.">{fee => {
+    <h2>Khoản phí còn phải thanh toán</h2>
+    <Records query={fees} rows={unpaidFees} empty="Bạn không có khoản phí gói nào cần thanh toán.">{fee => {
       const state = feeState(fee)
       return <article key={fee.costEntryId}>
         <div><h3>{fee.horseName} · {fee.description}</h3><FeeStatus fee={fee} /></div>
         <strong>{money.format(fee.amount)}</strong>
-        {state !== 'PAID' && <div className="op-tools">
+        <div className="op-tools">
           {state === 'PENDING' && <>
             <button type="button" className="op-primary" onClick={() => window.location.assign(fee.pendingCheckoutUrl)}>Tiếp tục thanh toán</button>
             <SyncButton token={token} orderCode={fee.pendingOrderCode} onDone={refreshed} />
@@ -162,7 +195,7 @@ function OwnerFees({ token, notify }) {
             <p>{fee.description}: <strong>{money.format(fee.amount)}</strong>.</p>
             <p>Bạn sẽ được chuyển sang trang PayOS để quét mã QR. Mã có hiệu lực 30 phút.</p>
           </Action>}
-        </div>}
+        </div>
       </article>
     }}</Records>
   </>
@@ -211,7 +244,7 @@ function PackageSettings({ token, catalog, notify }) {
   return <div className="op-tools">
     <Action label="Sửa giá và quy định gói" title="Giá và quy định gói dịch vụ" confirm="Lưu"
       submit={fields => saveOperation(token, 'packages/settings', 'PUT', settingsRequest(fields))}
-      onSaved={() => { catalog.reload(); notify('Đã lưu giá và quy định gói.') }}>
+      onSaved={() => { announcePackageCatalogUpdate(); catalog.reload(); notify('Đã lưu giá và quy định gói.') }}>
       <Field label="Giá Gói cơ bản (đ/tháng)" name="basicMonthlyFee" type="number" min="2000" step="1000" defaultValue={basic.monthlyFee} />
       <Field label="Giá Gói nâng cao (đ/tháng)" name="advancedMonthlyFee" type="number" min="2000" step="1000" defaultValue={advanced.monthlyFee} />
       <Field label="Gói cơ bản: số buổi tập tối đa mỗi tuần" name="basicMaxSessionsPerWeek" type="number" min="1" max="14" defaultValue={basic.maxSessionsPerWeek} />
@@ -242,7 +275,7 @@ function HorsePackages({ token, manager, notify }) {
       return <article key={horse.id}>
         <div><h3>{horse.name} · {horse.code}</h3>
           <small>{horse.lifeStatus === 'ACTIVE' ? 'Đang ở trung tâm' : 'Không còn ở trung tâm'}{horse.ownerName && ' · ' + horse.ownerName}</small></div>
-        <strong>{horse.servicePackageLabel || servicePackages[current].label}</strong>
+        <ServicePackageBadge code={horse.servicePackage} />
         {manager && horse.lifeStatus === 'ACTIVE' && <div className="op-tools">
           <Action label="Đổi gói" title={'Đổi gói · ' + horse.name} confirm="Lưu"
             submit={fields => saveOperation(token, 'horses/' + horse.id + '/service-package', 'PUT', changePackageRequest(fields, current))}

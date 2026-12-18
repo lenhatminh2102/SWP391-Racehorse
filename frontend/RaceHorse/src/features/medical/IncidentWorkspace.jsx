@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import HorseServicePackage from '../../components/ui/HorseServicePackage.jsx'
 import { apiAssetUrl } from '../../../api/apiClient.js'
 import { getIncident, listIncidents, listReportableHorses, reportHorseCondition, reportIncident, updateIncident } from '../../../api/incidentService.js'
 import { VetDialog, VetIcon, VetPagination } from '../../components/ui/VetControls.jsx'
@@ -33,6 +34,7 @@ const photoHelp = 'Chọn 1–5 ảnh JPG hoặc PNG, mỗi ảnh tối đa 5 MB
 function ReportForm({ token, onClose, onSaved, onRefresh, horseId: initialHorse }) {
   const horses = useApiQuery(listReportableHorses, token)
   const selected = horses.data?.find((horse) => String(horse.id) === initialHorse)
+  const [chosenHorseId, setChosenHorseId] = useState(null)
   const [type, setType] = useState('')
   const [photos, setPhotos] = useState([])
   const [photoError, setPhotoError] = useState('')
@@ -102,11 +104,12 @@ function ReportForm({ token, onClose, onSaved, onRefresh, horseId: initialHorse 
       {initialHorse && horses.data && !selected &&
         <p className="vet-message" role="status">Bạn chỉ có thể báo trực tiếp cho ngựa mình đang chăm, kể cả khi trực thay.</p>}
       <fieldset className="vet-medical-form" disabled={pending || uncertain || !horses.data?.length}>
-        <label className="vet-field">Ngựa<select name="horseId" key={horses.data ? 'ready' : 'loading'} defaultValue={selected?.id ?? ''} required>
+        <label className="vet-field">Ngựa<select name="horseId" value={chosenHorseId ?? selected?.id ?? ''} onChange={(event) => setChosenHorseId(event.target.value)} required>
           <option value="">Chọn ngựa</option>{horses.data?.map((horse) => <option key={horse.id} value={horse.id}>
             {horse.name} · {horse.code} · Ô {horse.stallCode}
           </option>)}
         </select></label>
+        <HorseServicePackage token={token} horseId={chosenHorseId ?? selected?.id} />
         <label className="vet-field">Loại sự cố<select value={type} required={photos.length > 0} onChange={(event) => setType(event.target.value)}>
           <option value="">Chọn loại</option>{Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
@@ -193,6 +196,7 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
         {(vet || user.role === 'GROOM') && String(incident.id) === new URLSearchParams(window.location.search).get('incidentId') && <OpenedNotice token={token} />}
         <dl className="vet-medical-entry-facts">
           <div><dt>Mã ngựa</dt><dd>{incident.horseCode || 'Chưa cấp mã'}</dd></div>
+          <div><dt>Gói dịch vụ</dt><dd><HorseServicePackage token={token} horseId={incident.horseId} /></dd></div>
           {incident.stallCode && <div><dt>Ô chuồng</dt><dd>{incident.stallCode}</dd></div>}
           <div><dt>Người báo</dt><dd>{incident.reportedByName}<small>{medicalDate(incident.reportedAt)}</small></dd></div>
           {incident.handledByName && <div><dt>Tiếp nhận</dt><dd>{incident.handledByName}<small>{medicalDate(incident.handledAt)}</small></dd></div>}
@@ -239,10 +243,10 @@ export default function IncidentWorkspace({ user, token }) {
   const [selected, setSelected] = useState(() => readMedicalId(new URLSearchParams(window.location.search).get('incidentId')))
   const [reportHorse, setReportHorse] = useState(() => user.role === 'GROOM'
     ? readMedicalId(new URLSearchParams(window.location.search).get('reportHorse')) : null)
-  const [creating, setCreating] = useState(Boolean(reportHorse))
+  const [creating, setCreating] = useState(() => Boolean(reportHorse) || (user.role === 'GROOM' && new URLSearchParams(window.location.search).get('report') === 'new'))
   function closeReport() {
     setCreating(false)
-    if (reportHorse) {
+    if (reportHorse || new URLSearchParams(window.location.search).get('report') === 'new') {
       setReportHorse(null)
       window.history.replaceState(null, '', '/groom/incidents')
     }
@@ -256,7 +260,9 @@ export default function IncidentWorkspace({ user, token }) {
       ? 'Báo sự cố kèm ảnh và theo dõi phản hồi của bác sĩ thú y.'
       : 'Theo dõi báo cáo từ chuồng trại và tình trạng xử lý của từng ca.'}
       controls={user.role === 'GROOM' &&
-      <button className="vet-button vet-primary" type="button" onClick={() => { setSavedId(null); setCreating(true) }}><VetIcon name="plus" />Báo sự cố</button>} />
+      <button className="vet-button vet-primary" type="button" onClick={() => { setSavedId(null); setCreating(true) }}><VetIcon name="plus" />Báo sự cố</button>}>
+      {user.role === 'GROOM' && <a className="vet-button" href="/groom/schedule"><VetIcon name="calendar" />Xem thời khóa biểu</a>}
+    </DashboardHeading>
     {savedId && selected === savedId && <p className="vet-message" role="status">Đã gửi báo cáo sự cố #{savedId}.</p>}
     {['VETERINARIAN', 'GROOM'].includes(user.role) && <MedicalNotices token={token} role={user.role} />}
     <div className="vet-medical-columns" data-detail={!!selected}>

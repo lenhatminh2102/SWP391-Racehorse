@@ -9,9 +9,13 @@ import { getEditableOwnerHorse, submitOwnerHorse, updateOwnerHorse, uploadOwnerH
 
 import FilePreview from '../../../components/ui/FilePreview.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
-import { servicePackages } from '../../../../api/packageFields.js'
+import { catalogPackages } from '../../../../api/packageFields.js'
+import { hasPackagePrices } from '../../../../api/packageCatalogUpdates.js'
+import ServicePackageBadge from '../../../components/ui/ServicePackageBadge.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
+import { canRequestReschedule } from '../../../features/horses/admissionReschedule.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
+import useServicePackageCatalog from '../../../hooks/useServicePackageCatalog.js'
 import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
 import { RegistrationBadge } from '../OwnerLayout.jsx'
 import { useDashboardNavigation } from '../../../routes/dashboardNavigation.js'
@@ -52,6 +56,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const [limits, setLimits] = useState(photoDefaults)
   const [startNew] = useState(() => new URLSearchParams(window.location.search).get('new') === '1' && initialHorseId == null)
   const [openRegistration, setOpenRegistration] = useState(null)
+  const [rescheduleOpen, setRescheduleOpen] = useState(false)
   const [detailId, setDetailId] = useState(() => initialHorseId ?? linkedHorseId())
   const [detailRevision, setDetailRevision] = useState(0)
   const [originalHorse, setOriginalHorse] = useState(() => startNew ? {} : null)
@@ -75,6 +80,9 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const age = calculateHorseAge(form?.dateOfBirth)
   const isNewHorse = originalHorse?.id == null
   const isAdmissionForm = isNewHorse || originalHorse?.admissionId != null
+  const packageCatalog = useServicePackageCatalog(token, Boolean(form && isAdmissionForm))
+  const plans = catalogPackages(packageCatalog.data)
+  const pricesAvailable = hasPackagePrices(packageCatalog.data)
   const hasPhoto = Boolean(form?.photo || form?.file)
   const hasRegistration = Object.values(uploadedDocuments).some(Boolean) || Object.values(documentFiles).some(file => file?.size)
   const term = search.trim().toLocaleLowerCase('vi')
@@ -124,7 +132,10 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
       url.searchParams.delete('new')
       window.history.replaceState(window.history.state, '', url)
     }
-    function syncDetail() { setDetailId(initialHorseId ?? linkedHorseId()) }
+    function syncDetail() {
+      setRescheduleOpen(false)
+      setDetailId(initialHorseId ?? linkedHorseId())
+    }
     window.addEventListener('popstate', syncDetail)
     return () => window.removeEventListener('popstate', syncDetail)
   }, [startNew, initialHorseId])
@@ -267,7 +278,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
       refresh().catch(() => {})
       closeHorseForm()
       if (detailId === target.horseId) setDetailRevision((revision) => revision + 1)
-      if (shouldSubmit) selectHorseDetails(target.horseId, true)
+      if (shouldSubmit) selectHorseDetails(target.horseId, 'documents')
       setNotice(shouldSubmit ? 'Đã nộp hồ sơ. Câu lạc bộ sẽ xem xét hồ sơ này.'
         : originalHorse.id == null ? 'Đã lưu bản nháp. Bạn có thể chỉnh sửa và nộp sau.' : 'Đã cập nhật bản nháp.')
     } catch (error) {
@@ -285,10 +296,11 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
     }
   }
 
-  function selectHorseDetails(id, showDocuments = false, submit = false) {
-    setFocusSubmission(submit)
+  function selectHorseDetails(id, panel = '') {
+    setFocusSubmission(panel === 'submit')
+    setRescheduleOpen(panel === 'reschedule')
     setNotice('')
-    setOpenRegistration(showDocuments ? id : null)
+    setOpenRegistration(panel === 'documents' || panel === 'submit' ? id : null)
     setActionError('')
     if (initialAdmissionId == null) {
       const url = new URL(window.location.href)
@@ -327,6 +339,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
       {detailId != null && <HorseDetails key={`${detailId}:${detailRevision}`} id={detailId} admissionId={detailId === initialHorseId ? initialAdmissionId : undefined} token={token} user={user} horses={horses}
         onEdit={openEditHorse} editPending={pendingEdit !== null}
         maxFileBytes={limits.maxFileBytes} documentsOpen={openRegistration === detailId}
+        rescheduleOpen={rescheduleOpen} onRescheduleOpenChange={setRescheduleOpen}
         onToggleDocuments={() => { setFocusSubmission(false); setOpenRegistration(openRegistration === detailId ? null : detailId) }}
         focusSubmission={openRegistration === detailId && focusSubmission}
         onOpenSubmission={() => { setFocusSubmission(true); setOpenRegistration(detailId) }}
@@ -366,11 +379,12 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
           <div className="owner-empty-state"><p role="alert">{listError}</p><button className="owner-secondary-button" type="button" onClick={() => refresh().catch(() => {})}>Tải lại danh sách</button></div>
         ) : total > 0 ? (
           <div className="owner-horse-collection">
-            {visibleHorses.slice(currentPage * 20, (currentPage + 1) * 20).map((horse) => (
-              <article className="owner-horse-tile" key={horse.apiId}>
+            {visibleHorses.slice(currentPage * 20, (currentPage + 1) * 20).map((horse) => {
+              const admission = latestAdmissions.get(horse.apiId)
+              return <article className="owner-horse-tile" key={horse.apiId}>
                 <div className="owner-horse-thumbnail">
                   <HorseCardImage key={horse.photo} photo={apiAssetUrl(horse.photo)} name={horse.name} />
-                  <RegistrationBadge status={horse.registrationStatus} admission={latestAdmissions.get(horse.apiId)} />
+                  <RegistrationBadge status={horse.registrationStatus} admission={admission} />
                 </div>
                 <div className="owner-horse-tile-body">
                   <div className="owner-horse-tile-heading">
@@ -381,36 +395,46 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                       detailsTrigger.current = horse.apiId
                       selectHorseDetails(horse.apiId)
                     }}>{horse.name}<VetIcon name="arrowRight" /></a></h3>
+                    {horse.lifeStatus === 'ACTIVE' && <ServicePackageBadge code={horse.servicePackage} />}
                     <p className="owner-horse-description">{[horse.breed, horse.age].filter((value) => value && value !== 'Chưa cập nhật').join(' · ')}</p>
                   </div>
                   <dl className="owner-horse-tile-facts">
                     <div><dt>Sức khỏe</dt><dd>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</dd></div>
                     <div><dt>Ô chuồng</dt><dd>{horse.stallCode || 'Chưa xếp chuồng'}</dd></div>
                   </dl>
-                  {!admissions.loading && !admissions.error && canAmendOwnerHorse(horse, user, latestAdmissions.get(horse.apiId)) && (
+                  {canRequestReschedule(admission, user, horse) && (
+                    <div className="owner-horse-controls owner-tile-draft-actions">
+                      <button className="owner-primary-button" type="button" onClick={() => {
+                        detailsTrigger.current = horse.apiId
+                        selectHorseDetails(horse.apiId, 'reschedule')
+                      }}><VetIcon name="calendar" />Yêu cầu đổi ngày</button>
+                    </div>
+                  )}
+                  {admission?.rescheduleRequest?.status === 'PENDING' && <p className="owner-horse-description">Đang chờ duyệt đổi lịch khám</p>}
+                  {!admissions.loading && !admissions.error && canAmendOwnerHorse(horse, user, admission) && (
                     <div className="owner-horse-controls owner-tile-draft-actions">
                       <button className="owner-secondary-button" type="button" disabled={pendingEdit !== null} onClick={() => openEditHorse(horse.apiId)}><VetIcon name="edit" />Chỉnh sửa</button>
                       <button className="owner-primary-button" type="button" onClick={() => {
                         detailsTrigger.current = horse.apiId
-                        selectHorseDetails(horse.apiId, true, true)
-                      }}>{horse.registrationStatus === 'REJECTED' && latestAdmissions.get(horse.apiId)?.status !== 'RETURNED' ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>
+                        selectHorseDetails(horse.apiId, 'submit')
+                      }}>{horse.registrationStatus === 'REJECTED' && admission?.status !== 'RETURNED' ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>
                     </div>
                   )}
                   <div className="owner-horse-shortcuts">
-                    {admissions.data && isAdmittedOwnerHorse(horse, latestAdmissions.get(horse.apiId)) && <>
+                    {admissions.data && isAdmittedOwnerHorse(horse, admission) && <>
                       <a href={`/owner/health?horseId=${horse.apiId}`}>Sức khỏe</a>
                       <a href={`/owner/training?horse=${horse.apiId}&view=plans`}>Huấn luyện</a>
                     </>}
                     <button type="button" aria-label={`Giấy tờ của ${horse.name}`} onClick={() => {
                       detailsTrigger.current = horse.apiId
-                      selectHorseDetails(horse.apiId, true)
+                      selectHorseDetails(horse.apiId, 'documents')
                     }}><VetIcon name="clipboard" />Giấy tờ</button>
-                    {!admissions.loading && !admissions.error && canDeleteOwnerHorse(horse, user, latestAdmissions.get(horse.apiId)) &&
+                    {!admissions.loading && !admissions.error && canDeleteOwnerHorse(horse, user, admission) &&
                       <DraftDelete id={horse.apiId} name={horse.name} token={token} user={user} onDeleted={handleDeleted} />}
                   </div>
                 </div>
               </article>
-            ))}
+            })}
           </div>
         ) : (
           <div className="owner-empty-state">
@@ -481,10 +505,16 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                 <label className="owner-form-field owner-form-field-wide"><span>Gói dịch vụ</span>
                   <select name="servicePackage" value={form.servicePackage} disabled={isSaving}
                     onChange={(event) => setForm({ ...form, servicePackage: event.target.value })}>
-                    {Object.entries(servicePackages).map(([code, item]) =>
-                      <option key={code} value={code}>{item.label} · {item.price.toLocaleString('vi-VN')} đ/tháng</option>)}
+                    {Object.entries(plans).map(([code, item]) =>
+                      <option key={code} value={code}>{item.label}{pricesAvailable && ` · ${item.price.toLocaleString('vi-VN')} đ/tháng`}</option>)}
                   </select></label>
-                <p className="owner-photo-help owner-form-field-wide">{servicePackages[form.servicePackage]?.summary} Phí tính theo số ngày ngựa ở trung tâm, thanh toán bằng QR PayOS mỗi tháng.</p>
+                {pricesAvailable ? <ul className="owner-photo-help owner-form-field-wide">
+                  {plans[form.servicePackage]?.features.map((feature) => <li key={feature}>{feature}</li>)}
+                </ul> : <p className="owner-photo-help owner-form-field-wide" role="status">
+                  {packageCatalog.loading ? 'Đang tải giá và quyền lợi gói…' : 'Chưa tải được giá và quyền lợi gói.'}
+                  {!packageCatalog.loading && <> <button type="button" onClick={packageCatalog.reload}>Thử lại</button></>}
+                </p>}
+                <p className="owner-photo-help owner-form-field-wide">Phí tính theo số ngày ngựa ở trung tâm, thanh toán bằng QR PayOS mỗi tháng.</p>
               </>}
               {isAdmissionForm && <PreviousRacesFields
                 races={form.previousRaces ?? originalHorse.previousRaces ?? []}

@@ -76,7 +76,10 @@ export function Costs({ token }) {
     {costs.data && <>
       <div className="op-balance"><span>{costs.data.horseName} · Tổng chi phí tháng {month}</span><strong>{money.format(costs.data.total)}</strong></div>
       <Records query={costs} rows={costs.data.entries} empty="Tháng này chưa phát sinh chi phí.">{entry => <article key={entry.id}>
-        <div><h3>{entry.categoryName}</h3><small>{dateLabel(entry.costDate)} · {entry.billed ? 'Đã lập hóa đơn' : 'Chưa lập hóa đơn'}</small><p>{entry.description}</p></div>
+        <div><h3>{entry.category === 'TRAINING' ? 'Phí vào CLB' : entry.categoryName}</h3>
+          <small>{dateLabel(entry.costDate)} · {entry.billed ? 'Đã lập hóa đơn' : 'Chưa lập hóa đơn'}</small>
+          <p>{entry.description}</p>
+        </div>
         <strong>{money.format(entry.amount)}</strong>
       </article>}</Records>
     </>}

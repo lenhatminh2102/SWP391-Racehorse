@@ -16,8 +16,7 @@ const navigation = [
   { key: 'health', href: '/owner/health', label: 'Sức khỏe', icon: 'cross' },
   { key: 'training', href: '/owner/training', label: 'Huấn luyện', icon: 'calendar' },
   { key: 'races', href: '/owner/races', label: 'Giải đua', icon: 'horse' },
-  { key: 'finance', href: '/owner/finance', label: 'Chi phí', icon: 'calendar' },
-  { key: 'package-fees', href: '/owner/package-fees', label: 'Phí gói', icon: 'clipboard' },
+  { key: 'package-fees', href: '/owner/package-fees', label: 'Thanh toán', icon: 'clipboard' },
   { key: 'profile', href: '/owner/profile', label: 'Hồ sơ cá nhân', icon: 'clipboard' },
 ]
 
@@ -84,7 +83,7 @@ export default function OwnerLayout({ user, page, children }) {
   useEffect(() => { document.title = `${title} | HorseMaster` }, [title])
 
   return (
-    <DashboardShell className="owner-dashboard owner-site" role="Chủ ngựa" home={home} navigation={navigation} page={page}
+    <DashboardShell className="owner-dashboard owner-site" role="Chủ ngựa" home={home} navigation={navigation} page={page === 'finance' ? 'package-fees' : page}
       mainId="owner-main" actions={<OwnerAccount user={user} page={page} />}>
       {children}
     </DashboardShell>

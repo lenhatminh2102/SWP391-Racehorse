@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from 'react'
+import { lazy, useEffect, useRef, useState } from 'react'
 import { restoreSession } from '../api/accountSessionService.js'
 import { getAdmission } from '../api/admissionService.js'
 import { getCurrentSession, SESSION_INVALIDATED_EVENT } from '../api/sessionStore.js'
@@ -44,13 +44,17 @@ const managerPages = {
   '/manager/dashboard': 'dashboard',
   '/manager/horses': 'horses',
   '/manager/stalls': 'stalls',
+  '/manager/grooms': 'grooms',
   '/manager/staff': 'staff',
   '/manager/vet-shifts': 'vet-shifts',
   '/manager/audit': 'audit',
   '/manager/access': 'access',
 }
 
+const StaffSchedule = lazy(() => import('./features/schedule/StaffSchedule.jsx'))
+
 const groomNavigation = [
+  { key: 'schedule', label: 'Thời khóa biểu', href: '/groom/schedule', icon: 'calendar' },
   { key: 'daily', label: 'Công việc hôm nay', href: '/groom/daily', icon: 'clipboard' },
   { key: 'horses', label: 'Ngựa đang chăm', href: groomHorsesPath, icon: 'horse' },
   { key: 'inventory', label: 'Vật tư', href: '/groom/inventory', icon: 'farrier' },
@@ -115,7 +119,12 @@ export default function App() {
   const { path } = route
   const [session, setSession] = useState(getCurrentSession)
   const [sessionError, setSessionError] = useState(null)
+  const pendingRegistration = useRef(null)
   const { user, token } = session ?? {}
+
+  useEffect(() => {
+    if (path !== '/register' && path !== '/verify-email') pendingRegistration.current = null
+  }, [path])
 
   function syncRoute({ fromHistory = false } = {}) {
     const path = getPathname()
@@ -198,11 +207,18 @@ export default function App() {
   }
 
   if (path === '/register') {
-    return <GuestRoute user={user}><Register /></GuestRoute>
+    return <GuestRoute user={user}><Register onVerificationRequired={(credentials) => {
+      pendingRegistration.current = credentials
+      navigate('/verify-email', { replace: true })
+    }} /></GuestRoute>
   }
 
   if (path === '/verify-email' || path === '/forgot-password') {
-    return <GuestRoute user={user}><AuthPage key={path} mode={path.slice(1)} /></GuestRoute>
+    return <GuestRoute user={user}><AuthPage key={path} mode={path.slice(1)} consumeRegistration={() => {
+      const credentials = pendingRegistration.current
+      pendingRegistration.current = null
+      return credentials
+    }} /></GuestRoute>
   }
 
   if (path === '/') {
@@ -259,7 +275,8 @@ function DashboardRoutes({ path, session, onUserChange }) {
     const allowed = operation ? user.role === operation : medicalRole ? user.role === medicalRole : ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(user.role)
     if (!allowed) return <Redirect to={getLoginDestination(user.role) || '/'} />
     const page = raceEntryId ? 'races' : path.split('/').at(-1)
-    const content = operation || raceEntryId
+    const content = page === 'schedule' ? <StaffSchedule key={user.id} user={user} token={token} />
+      : operation || raceEntryId
       ? <Operations page={page} user={user} token={token} entryId={raceEntryId} />
       : page === 'incidents' ? <IncidentWorkspace user={user} token={token} />
         : <MedicalReadWorkspace token={token} role={user.role} />

@@ -1,8 +1,9 @@
 import { horseBreeds, horseSexes } from '../../../api/horseService.js'
-import { catalogPackages, servicePackages } from '../../../api/packageFields.js'
-import { readOperations } from '../../../api/operationsService.js'
+import { useEffect, useRef } from 'react'
+import { hasPackagePrices } from '../../../api/packageCatalogUpdates.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
-import { useApiQuery } from '../../hooks/useApiQuery.js'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
+import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'
 import HorsePortrait from '../horse-owner/HorsePortrait.jsx'
 import './HomeClubSections.css'
 
@@ -45,12 +46,21 @@ const featuredHorses = [
 ]
 
 const formatPrice = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
+const packageIntroductions = {
+  BASIC: { title: 'Chăm sóc và tập luyện đều đặn', text: 'Chuồng ở, chăm sóc hằng ngày và lịch tập cho ngựa.' },
+  ADVANCED: { title: 'Theo sát từng buổi tập', text: 'Giáo án đa dạng hơn, kèm video và báo cáo tuần để bạn theo dõi tiến độ.' },
+}
 
 export default function HomeClubSections({ workspacePath, token }) {
-  const catalog = useApiQuery(readOperations, token, { id: 'packages', enabled: Boolean(token) })
-  const prices = catalogPackages(catalog.data)
-  const hasLivePrices = Object.values(prices).every((plan) => Number(plan.monthlyFee) > 0 && Number.isFinite(plan.price))
-  const displayedPackages = hasLivePrices ? prices : servicePackages
+  const catalog = useServicePackageCatalog(token, true, { guest: true })
+  const pricingSection = useRef(null)
+  useEffect(() => {
+    if (window.location.hash === '#bang-gia') pricingSection.current?.scrollIntoView()
+  }, [])
+  const pricing = hasPackagePrices(catalog.data) ? catalog.data : null
+  const displayedPackages = ['BASIC', 'ADVANCED']
+    .map(code => pricing?.packages.find(plan => plan?.code === code))
+    .filter(Boolean)
   return <>
     <section id="dich-vu-cham-soc" className="home-club-section home-club-care" aria-labelledby="home-care-title">
       <div className="wrap home-shell">
@@ -68,25 +78,41 @@ export default function HomeClubSections({ workspacePath, token }) {
       </div>
     </section>
 
-    <section id="bang-gia" className="home-club-section home-club-pricing" aria-labelledby="home-pricing-title">
-      <div className="wrap home-shell home-pricing-inner">
+    <section ref={pricingSection} id="bang-gia" className="home-club-section home-club-pricing" aria-labelledby="home-pricing-title">
+      <div className={`wrap home-shell home-pricing-inner${token ? '' : ' home-pricing-guest'}`}>
         <div className="home-club-heading">
-          <h2 id="home-pricing-title">Bảng giá</h2>
-          <p>{hasLivePrices ? 'Chi phí tính theo số ngày ngựa ở trung tâm và thanh toán theo tháng.'
-            : 'Mức phí tham khảo. Xem giá hiện hành trong mục Phí gói dịch vụ sau khi đăng nhập.'}</p>
-          <a className="home-action" href={workspacePath || '/register'}>
-            {workspacePath ? 'Mở khu vực của tôi' : 'Đăng ký chủ ngựa'}
-          </a>
+          <h2 id="home-pricing-title">{token || pricing ? 'Bảng giá chăm sóc ngựa' : 'Chọn gói chăm sóc cho ngựa của bạn'}</h2>
+          <p>{pricing ? 'Chi phí tính theo số ngày ngựa ở trung tâm và thanh toán theo tháng.'
+            : catalog.loading ? 'Đang tải bảng giá…'
+              : token ? 'Chưa tải được bảng giá.' : 'Từ chăm sóc hằng ngày đến huấn luyện theo giáo án, chọn gói phù hợp với nhịp tập của ngựa.'}</p>
+          {!token && <div className="home-price-guest-actions">
+            {pricing
+              ? <a className="home-action" href="/register">Đăng ký chủ ngựa <VetIcon name="arrowRight" /></a>
+              : <a className="home-action" href={'/login?' + new URLSearchParams({ next: '/#bang-gia' })}>Đăng nhập để xem giá <VetIcon name="arrowRight" /></a>}
+            {pricing
+              ? <a className="home-price-register" href={'/login?' + new URLSearchParams({ next: '/#bang-gia' })}>Đã có tài khoản? Đăng nhập</a>
+              : <a className="home-price-register" href="/register">Tạo tài khoản chủ ngựa</a>}
+          </div>}
+          {token && !pricing && !catalog.loading &&
+            <button className="home-action" type="button" onClick={catalog.reload}>Tải lại bảng giá</button>}
         </div>
-        <ul className="home-price-list">
-          {Object.entries(displayedPackages).map(([code, plan]) => <li key={code}>
-            <h3>{plan.label}</h3>
-            <p className="home-price-amount"><strong>{formatPrice.format(plan.price)}</strong> <span>/ ngựa / tháng</span></p>
-            <p>{hasLivePrices && code === 'BASIC'
-              ? `Ô chuồng, chăm sóc hằng ngày, huấn luyện Nhẹ hoặc Vừa tối đa ${plan.maxSessionsPerWeek} buổi mỗi tuần và đăng ký tối đa ${plan.maxRacesPerMonth} giải đua mỗi tháng.`
-              : plan.summary}</p>
+        {!token && !pricing && <ul className="home-price-list home-price-preview">
+          {Object.entries(packageIntroductions).map(([code, { title, text }]) => <li key={code} data-package={code}>
+            <h3><ServicePackageBadge code={code} /></h3>
+            <strong>{title}</strong>
+            <p>{text}</p>
           </li>)}
-        </ul>
+        </ul>}
+        {displayedPackages.length > 0 && <ul className="home-price-list">
+          {displayedPackages.map(({ code, label, monthlyFee, features }) => <li key={code} data-package={code}>
+            <h3><ServicePackageBadge code={code} label={label} /></h3>
+            <p className="home-price-amount"><strong>{formatPrice.format(Number(monthlyFee))}</strong> <span>/ ngựa / tháng</span></p>
+            <ul className="home-price-benefits">
+              {Array.isArray(features) && features.map((benefit) => <li key={benefit}><VetIcon name="check" /><span>{benefit}</span></li>)}
+            </ul>
+          </li>)}
+        </ul>}
+        {pricing && workspacePath && <a className="home-action" href={workspacePath}>Mở khu vực của tôi <VetIcon name="arrowRight" /></a>}
       </div>
     </section>
 

@@ -164,6 +164,7 @@ export function getAdmissionRoute(path) {
 }
 
 export function getLoginDestination(role, requested) {
+  if (role && requested === '/#bang-gia') return requested
   if (requested) {
     const path = requested.split('?')[0].replace(/\/$/, '')
     if (role && operationRole(path) === role) return requested
@@ -182,6 +183,9 @@ export function getLoginDestination(role, requested) {
 }
 
 const medicalSupportRoles = {
+  '/medical/schedule': 'VETERINARIAN',
+  '/vet/schedule': 'VETERINARIAN',
+  '/groom/schedule': 'GROOM',
   '/groom/incidents': 'GROOM',
   '/training/incidents': 'HEAD_TRAINER',
   '/training/health': 'HEAD_TRAINER',

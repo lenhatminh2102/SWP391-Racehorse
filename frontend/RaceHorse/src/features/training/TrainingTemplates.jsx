@@ -3,12 +3,14 @@ import { createTrainingTemplate, listTrainingTemplates, updateTrainingPlan, upda
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { compareTemplates, phases, readTargets } from './planTargets.js'
 import { PlanControl, PlanForm, PlanError, TargetFields, TargetSummary } from './PlanFields.jsx'
+import { formatDate } from './sessionFormat.js'
 import { getEarliestTrainingPlanEndDate } from './trainingRules.js'
 
 export function PlanEditor({ token, initial, editingPlan = false, onCancel, onSaved, onReload, onDraft }) {
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   const editing = initial.id != null
+  const [endDate, setEndDate] = useState(initial.endDate)
   async function submit(event) {
     event.preventDefault()
     if (pending) return
@@ -38,7 +40,7 @@ export function PlanEditor({ token, initial, editingPlan = false, onCancel, onSa
     <header className="training-plans-heading">
       <div>
         <h2>{editingPlan ? 'Sửa giáo án của ' + initial.horseName : editing ? 'Sửa mẫu giáo án' : 'Tạo mẫu giáo án'}</h2>
-        {editingPlan && <p>{phases[initial.phase]} · Bắt đầu {initial.startDate.split('-').reverse().join('/')} · Các buổi đã xếp được giữ nguyên.</p>}
+        {editingPlan && <p>{phases[initial.phase]} · {formatDate(initial.startDate)} – {formatDate(endDate)} · Các buổi đã xếp được giữ nguyên.</p>}
         {!editingPlan && editing && <p>Thay đổi mẫu chỉ áp dụng cho giáo án tạo sau khi lưu.</p>}
       </div>
     </header>
@@ -46,7 +48,7 @@ export function PlanEditor({ token, initial, editingPlan = false, onCancel, onSa
       <TargetFields initial={initial} template={!editingPlan} editingPlan={editingPlan} />
       {editingPlan && <>
         <label className="training-field">Ngày kết thúc
-          <PlanControl type="date" name="endDate" min={getEarliestTrainingPlanEndDate(initial.startDate)} defaultValue={initial.endDate} required />
+          <PlanControl type="date" name="endDate" min={getEarliestTrainingPlanEndDate(initial.startDate)} value={endDate} onChange={event => setEndDate(event.target.value)} required />
         </label>
         <label className="training-field training-plans-wide">Mục tiêu
           <PlanControl as="textarea" name="goal" rows="3" maxLength={500} defaultValue={initial.goal || ''} />

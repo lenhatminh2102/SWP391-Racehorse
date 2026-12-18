@@ -1,0 +1,28 @@
+{
+  "paceKmh": {
+    "LIGHT": 18,
+    "MEDIUM": 31,
+    "HEAVY": 44
+  },
+  "referenceKg": 500,
+  "weightSensitivity": 0.25,
+  "monitoringFactor": 0.85,
+  "historyShare": 0.35,
+  "maxAdjustment": 0.2,
+  "curve": {
+    "stepMs": 500,
+    "startBpm": 72,
+    "baseBpm": 61,
+    "bpmPerKmh": 2.45,
+    "heartResponse": 0.075,
+    "warmup": 0.22,
+    "cooldown": 0.18,
+    "accelerationEnd": 0.42,
+    "startEffort": 0.46,
+    "speedWave": 0.22,
+    "trialWave": 0.36,
+    "enduranceWave": 0.04,
+    "speedCycles": 3,
+    "enduranceCycles": 2
+  }
+}

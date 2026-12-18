@@ -2,10 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   catalogPackages, changePackageRequest, firstMonthSummary, chargeMonthPath, dueNotice, feeState, feeSummary, packageCode, paymentReturn, previousMonth,
-  settingsRequest,
+  firstMonthCheckout, settingsRequest,
 } from '../api/packageFields.js'
 import { horseToForm, toDossierRequest } from '../api/horseForm.js'
 import { getMedicalNotificationPath, getLoginDestination } from '../src/routes/workspaceRoutes.js'
+
+test('first month uses the issued PayOS amount only when keeping the pending order’s package', () => {
+  const payment = { status: 'PENDING', amount: 12000, checkoutUrl: 'https://pay.payos.vn/example' }
+  const item = { servicePackage: 'BASIC', amount: 12000, payment }
+  assert.deepEqual(firstMonthCheckout(item, 'BASIC', 10000), { checkoutUrl: payment.checkoutUrl, amount: 12000 })
+  assert.deepEqual(firstMonthCheckout(item, 'ADVANCED', 20000), { checkoutUrl: null, amount: 20000 })
+  assert.deepEqual(firstMonthCheckout({ ...item, payment: null }, 'BASIC', 10000), { checkoutUrl: null, amount: 10000 })
+})
 
 test('dossier sends the chosen package and falls back to the basic one', () => {
   assert.equal(horseToForm().servicePackage, 'BASIC')

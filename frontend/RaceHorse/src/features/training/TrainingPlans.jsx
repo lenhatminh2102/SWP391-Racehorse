@@ -1,4 +1,6 @@
 import { getTrainingLockHistory } from '../../../api/trainingLockService.js'
+import { getHorse } from '../../../api/horseService.js'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { clinicalDateTime } from '../medical/medicalRules.js'
 import { useCallback, useRef, useState } from 'react'
 import {
@@ -61,6 +63,7 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
   const [templateId, setTemplateId] = useState(initialTemplateId)
   const [custom, setCustom] = useState(false)
   const [startDate, setStartDate] = useState(getOwnerToday)
+  const [endDate, setEndDate] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const posting = useRef(false)
@@ -75,7 +78,6 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
     event.preventDefault()
     if (posting.current) return
     const fields = new FormData(event.currentTarget)
-    const endDate = fields.get('endDate')
     if (!selectedHorse || !validTemplate || !earliestEndDate || !endDate) {
       setError('Chọn ngựa, mẫu giáo án, ngày bắt đầu và ngày kết thúc.')
       return
@@ -139,19 +141,23 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
           </label>
           <label className="training-field">
             Ngày kết thúc
-            <PlanControl name="endDate" type="date" required min={earliestEndDate || undefined} aria-describedby="training-plan-duration-hint" />
+            <PlanControl name="endDate" type="date" required value={endDate} onChange={event => setEndDate(event.target.value)} min={earliestEndDate || undefined} aria-describedby="training-plan-duration-hint" />
             <small id="training-plan-duration-hint">{durationHint}</small>
           </label>
+          {startDate && endDate && <output className="training-plans-wide">Thời gian đã chọn · {dateLabel(startDate)} – {dateLabel(endDate)}</output>}
           <label className="training-field training-plans-wide">Mục tiêu <PlanControl as="textarea" name="goal" rows="3" maxLength="500" /></label>
         </fieldset>
         <QueryMessage query={recovery} loading="Đang kiểm tra lần gỡ khóa…" />
         {recovery.data && <p>Giáo án đầu tiên sau khi gỡ khóa phải chọn mẫu Hồi phục.</p>}
         {validTemplate && (
           <aside className="training-plans-template" aria-label="Thông tin mẫu">
-            <h3>{template.phaseName || phases[template.phase]}</h3>
+            <h3>Mẫu gốc · {template.name}{template.name !== (template.phaseName || phases[template.phase]) && ' · ' + (template.phaseName || phases[template.phase])}</h3>
             <TargetSummary data={template} />
             <div><button type="button" className="training-button" disabled={pending} onClick={() => setCustom(!custom)}>{custom ? 'Khôi phục mẫu' : 'Tùy chỉnh riêng'}</button></div>
-            {custom && <fieldset disabled={pending} key={template.id}><TargetFields initial={template} /></fieldset>}
+            {custom && <fieldset disabled={pending} key={template.id}>
+              <legend>Tùy chỉnh cho {selectedHorse?.name || 'ngựa được chọn'}</legend>
+              <TargetFields initial={template} />
+            </fieldset>}
           </aside>
         )}
         {templates.data?.length === 0 && <p className="training-plans-empty">Hiện chưa có mẫu giáo án.</p>}
@@ -190,7 +196,7 @@ function PlanSessions({ title, sessions, empty, onSession }) {
   )
 }
 
-function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, onClosed, onUpdated, onHorse }) {
+function PlanDetail({ id, token, role, userId, ownerHorse, onBack, onSession, onAddSession, onClosed, onUpdated, onHorse }) {
   const [editing, setEditing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [pending, setPending] = useState(false)
@@ -198,6 +204,13 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const posting = useRef(false)
   const detail = useApiQuery(getTrainingPlan, token, { id })
   const plan = detail.data
+  const planName = plan?.name || plan?.templateName
+  const phaseName = plan?.phaseName || phases[plan?.phase]
+  const templates = useApiQuery(listTrainingTemplates, token, {
+    enabled: Boolean(plan?.customized && plan.templateId && ['HEAD_TRAINER', 'VETERINARIAN', 'CLUB_MANAGER'].includes(role)),
+  })
+  const source = templates.data?.find(item => sameTrainingId(item.id, plan.templateId))
+  const horseProfile = useApiQuery(getHorse, token, { id: plan?.horseId, enabled: Boolean(plan?.horseId && !ownerHorse) })
   const responsible = role === 'HEAD_TRAINER' && sameTrainingId(plan?.trainerId, userId)
   const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
   const today = getOwnerToday()
@@ -243,7 +256,10 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
       <header className="training-plans-heading">
         <div>
           <h2 id="plan-detail-title">{plan?.horseName || 'Chi tiết giáo án'}</h2>
-          {plan && <p>{plan.name || plan.templateName} · {plan.phaseName || phases[plan.phase]}</p>}
+          {plan && <ServicePackageBadge code={(ownerHorse ?? horseProfile.data)?.servicePackage} fallback={<small>
+            {horseProfile.loading ? 'Đang tải gói dịch vụ…' : horseProfile.error ? 'Không tải được gói dịch vụ' : 'Chưa có thông tin gói'}
+          </small>} />}
+          {plan && <p>{planName}{phaseName && phaseName !== planName && ' · ' + phaseName}</p>}
         </div>
         <button type="button" className="training-button" onClick={onBack} disabled={pending}>Quay lại danh sách</button>
       </header>
@@ -256,10 +272,18 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
               <div><dt>HLV phụ trách</dt><dd>{plan.trainerName || '—'}</dd></div>
               <div><dt>Trạng thái</dt><dd><PlanStatus plan={plan} /></dd></div>
               <div><dt>Tiến độ</dt><dd>{completedCount} / {plannedCount} buổi hoàn thành</dd></div>
-              {plan.customized && <div><dt>Mẫu nguồn</dt><dd>{plan.templateName} · Đã tùy chỉnh</dd></div>}
               {plan.goal && <div className="training-plans-wide"><dt>Mục tiêu</dt><dd>{plan.goal}</dd></div>}
             </dl>
+            {plan.customized && <h3>Tùy chỉnh cho {plan.horseName}</h3>}
             <TargetSummary data={plan} />
+            {plan.customized && plan.templateName && (source ? (
+              <details className="training-source-template">
+                <summary>Mẫu gốc · {plan.templateName}</summary>
+                <p>Thông số hiện tại của mẫu</p>
+                <TargetSummary data={source} />
+              </details>
+            ) : <p>Mẫu gốc · {plan.templateName}</p>)}
+            <QueryMessage query={templates} loading="Đang tải mẫu gốc…" />
             <div className="training-plans-actions">
               {responsible && canClose && plan.endDate >= today && plan.version != null && !confirmClose &&
                 <button type="button" className="training-button" onClick={() => setEditing(true)}>Sửa giáo án</button>}
@@ -342,6 +366,7 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
           token={token}
           role={role}
           userId={userId}
+          ownerHorse={ownerHorse}
           onBack={back}
           onSession={onSession}
           onAddSession={onAddSession}
@@ -354,7 +379,9 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
       ) : (
         <section className="training-panel training-plans-surface" aria-labelledby="training-plans-title">
           <header className="training-plans-heading">
-            <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Danh sách giáo án'}</h2>{!owner && <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}</div>
+            <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Danh sách giáo án'}</h2>
+              {owner ? <ServicePackageBadge code={ownerHorse.servicePackage} /> : <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}
+            </div>
             {trainer && <button type="button" className="training-button training-button-primary" onClick={() => { setInitialTemplateId(''); setCreating(true) }}>Tạo giáo án</button>}
           </header>
           <div className="training-plans-filters">

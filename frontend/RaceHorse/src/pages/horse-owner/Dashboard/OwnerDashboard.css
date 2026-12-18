@@ -55,8 +55,9 @@
 .owner-admitted-table :is(th,td) { padding: .7rem .75rem; text-align: start; overflow-wrap: anywhere; }
 .owner-admitted-table thead { background: var(--owner-paper); color: var(--owner-muted); }
 .owner-admitted-table thead th { font-size: .8rem; font-weight: 600; }
-.owner-admitted-table thead th:first-child { width: 32%; padding-inline-start: var(--owner-padding); }
-.owner-admitted-table thead th:last-child { width: 29%; }
+.owner-admitted-table thead th:first-child { width: 27%; padding-inline-start: var(--owner-padding); }
+.owner-admitted-table thead th:nth-child(2) { width: 20%; }
+.owner-admitted-table thead th:last-child { width: 25%; }
 .owner-admitted-table tbody tr { border-top: 1px solid var(--owner-rule); }
 .owner-admitted-table tbody th { padding: 0; font-weight: 400; }
 .owner-admitted-table td small { display: block; color: var(--owner-muted); }
@@ -87,7 +88,8 @@
   .owner-admitted-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .owner-admitted-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 1rem .5rem; }
   .owner-admitted-table tbody tr:first-child { border-top: 0; }
-  .owner-admitted-table tbody th, .owner-admitted-table tbody td:last-child { grid-column: 1 / -1; }
+  .owner-admitted-table tbody th, .owner-admitted-table tbody td:last-child,
+  .owner-admitted-table .owner-admitted-package { grid-column: 1 / -1; }
   .owner-admitted-table tbody td { padding: .25rem 0; }
   .owner-admitted-table .owner-admitted-horse { padding-inline: 0; }
   .owner-cell-label { display: block; font-size: .77rem; color: var(--owner-muted); margin-bottom: .2rem; }

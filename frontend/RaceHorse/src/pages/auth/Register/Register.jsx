@@ -1,5 +1,5 @@
 import AuthPage from '../AuthPage.jsx'
 
-export default function Register() {
-  return <AuthPage mode="register" />
+export default function Register({ onVerificationRequired }) {
+  return <AuthPage mode="register" onVerificationRequired={onVerificationRequired} />
 }

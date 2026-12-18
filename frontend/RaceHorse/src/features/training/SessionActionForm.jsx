@@ -4,7 +4,7 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getHorse, getUploadLimits } from '../../../api/horseService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { firstTrainingDate, sessionShift, shiftLabels, hasTrainingShiftStarted, buildTrainingSessionRequest, exerciseLabels, readSessionVolume, trainingRestriction, videoError, trainingConflictMessages } from './trainingRules.js'
-import { surfaceLabels, intensityLabels, actionLabels, formatDate } from './sessionFormat.js'
+import { surfaceLabels, intensityLabels, actionLabels, dateNumber, formatDate } from './sessionFormat.js'
 import { QueryFeedback } from './SessionFeedback.jsx'
 import EvaluationFields from './EvaluationFields.jsx'
 
@@ -101,13 +101,13 @@ function SessionFields({ session, plan, basicPackage, shiftError, clearShiftErro
 function VitalsFields() {
   return (
     <div className="training-session-fields">
-      <label className="training-field"><span>Nhịp tim (bpm)</span><input name="heartRateBpm" type="number" min="20" max="250" step="1" required /></label>
-      <label className="training-field"><span>Thân nhiệt (°C)</span><input name="temperatureC" type="number" min="35" max="42" step="0.1" required /></label>
-      <label className="training-field"><span>Nhịp thở (lần/phút)</span><input name="respiratoryRate" type="number" min="4" max="150" step="1" /></label>
+      <label className="training-field"><span>Nhịp tim (bpm) <small>(bắt buộc)</small></span><input name="heartRateBpm" type="number" min="20" max="250" step="1" required /></label>
+      <label className="training-field"><span>Thân nhiệt (°C) <small>(bắt buộc)</small></span><input name="temperatureC" type="number" min="35" max="42" step="0.1" required /></label>
+      <label className="training-field"><span>Nhịp thở (lần/phút) <small>(tùy chọn)</small></span><input name="respiratoryRate" type="number" min="4" max="150" step="1" /></label>
       <details><summary>Vận tốc đo thực tế (tùy chọn)</summary>
         <label className="training-field"><span>Vận tốc (km/h)</span><input name="speedKmh" type="number" min="0" max="90" step="any" /></label>
       </details>
-      <label className="training-field"><span>Cân nặng (kg)</span><input name="weightKg" type="number" min="0" max="1500" step="any" /></label>
+      <label className="training-field"><span>Cân nặng (kg) <small>(tùy chọn)</small></span><input name="weightKg" type="number" min="0" max="1500" step="any" /></label>
     </div>
   )
 }
@@ -280,15 +280,20 @@ export default function SessionActionForm({ action, session, plan, token, onClos
         {action === 'evaluate' && <EvaluationFields files={files} limits={limits.data}
           onFiles={next => { setFiles(next); setError('') }} />}
         {action === 'vitals' && <>
-          <div hidden={Boolean(review)}><VitalsFields /></div>
+          <div hidden={Boolean(review)}>
+            <p className="training-measurement-note">Nhập số đo thực tế sau tập. Không dùng số liệu mô phỏng.</p>
+            <VitalsFields />
+          </div>
           {review && <section className="training-distance">
             <h3>Kiểm tra sinh hiệu · {session.horseName} ({session.horseCode})</h3>
-            <p>{[
-              'Nhịp tim ' + review.heartRateBpm + ' bpm', 'Thân nhiệt ' + review.temperatureC + ' °C',
-              review.respiratoryRate && 'Nhịp thở ' + review.respiratoryRate + ' lần/phút',
-              review.weightKg && 'Cân nặng ' + review.weightKg + ' kg',
-              review.speedKmh && 'Vận tốc ' + review.speedKmh + ' km/h',
-            ].filter(Boolean).join(' · ')}</p>
+            <p role="status"><strong>Chưa lưu.</strong> Mỗi buổi chỉ ghi nhận sinh hiệu một lần. Vui lòng kiểm tra số đo trước khi lưu.</p>
+            <dl className="training-readings">
+              <div><dt>Nhịp tim</dt><dd>{dateNumber.format(review.heartRateBpm)} bpm</dd></div>
+              <div><dt>Thân nhiệt</dt><dd>{dateNumber.format(review.temperatureC)} °C</dd></div>
+              {review.respiratoryRate && <div><dt>Nhịp thở</dt><dd>{dateNumber.format(review.respiratoryRate)} lần/phút</dd></div>}
+              {review.weightKg && <div><dt>Cân nặng</dt><dd>{dateNumber.format(review.weightKg)} kg</dd></div>}
+              {review.speedKmh && <div><dt>Vận tốc đo thực tế</dt><dd>{dateNumber.format(review.speedKmh)} km/h</dd></div>}
+            </dl>
             <button type="button" className="training-button" onClick={() => setReview(null)}>Sửa số đo</button>
           </section>}
         </>}

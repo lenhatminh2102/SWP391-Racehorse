@@ -4,6 +4,7 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { OwnerPagination, QueryFeedback } from './SessionFeedback.jsx'
 import { formatDate } from './sessionFormat.js'
 import { clock, savedTimeline } from './trainingTimeline.js'
+import SimulationSummary from './SimulationSummary.jsx'
 
 const TrainingTrack = lazy(() => import('./TrainingTrack.jsx'))
 
@@ -14,11 +15,18 @@ function HistoricalReplay({ token, item, horseName }) {
   if (!run) return <QueryFeedback query={query} loadingText="Đang mở lượt mô phỏng…" />
   // Older servers ignore runId and return the current run.
   if (run.runId !== item.runId) return <p role="status">Máy chủ chưa trả về đúng lượt đã chọn. Chưa thể phát lại lượt này.</p>
+  if (!run.points?.length) return <div className="training-row-actions">
+    <span role="status">{run.status === 'ACTIVE' ? 'Đang chờ mốc đầu tiên.' : 'Lượt này chưa lưu mốc nào.'}</span>
+    {run.status === 'ACTIVE' && <button type="button" className="training-button" onClick={query.reload}>Cập nhật</button>}
+  </div>
   const samples = savedTimeline(run.points)
-  if (!samples.length || samples.length !== run.points.length) return <p role="status">Lượt này chưa có đủ dữ liệu để phát lại.</p>
-  return <Suspense fallback={<p role="status">Đang dựng trường đua…</p>}>
-    <TrainingTrack horseName={horseName} samples={samples} />
-  </Suspense>
+  return <>
+    <SimulationSummary points={run.points} />
+    {samples.length !== run.points.length ? <p role="status">Lượt này chưa có đủ dữ liệu để phát lại.</p> :
+      <Suspense fallback={<p role="status">Đang dựng trường đua…</p>}>
+        <TrainingTrack horseName={horseName} samples={samples} />
+      </Suspense>}
+  </>
 }
 
 export default function SimulationHistory({ token, horseId, horseName, onSession }) {
@@ -46,7 +54,7 @@ export default function SimulationHistory({ token, horseId, horseName, onSession
     {rows?.length === 0 && <p>Chưa có lượt mô phỏng trong khoảng này.</p>}
     <ul>{rows?.map(item => <li key={item.runId}>
       <span>{formatDate(item.sessionDate)} {item.startedAt?.slice(11, 19)}</span>
-      <span>{clock(item.lastSavedElapsedMs / 1000)} · {item.pointCount} mốc</span>
+      <span>{item.lastSavedElapsedMs != null && clock(item.lastSavedElapsedMs / 1000) + ' · '}{item.pointCount} mốc</span>
       <div className="training-row-actions">
         <button type="button" className="training-button" aria-expanded={item === replay}
           onClick={() => setSelected(item === replay ? null : item.runId)}>{item === replay ? 'Thu gọn' : 'Phát lại lượt này'}</button>

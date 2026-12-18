@@ -9,6 +9,9 @@ import { medicalPaths } from '../../../routes/workspaceRoutes.js'
 import { HorsePhoto, LockImpact, MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
 import { LockHistoryRows } from '../../../features/medical/MedicalReadViews.jsx'
 import { canLiftTrainingLock } from '../../../features/medical/medicalRules.js'
+import { clearanceRecorded } from '../../../features/medical/monitoring.js'
+import { getCheckWeek } from '../../../../api/medicalRecordsService.js'
+import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import './TrainingLocks.css'
 
 function LockDetails({ token, horseId }) {
@@ -24,7 +27,9 @@ function LockDetails({ token, horseId }) {
   const activeLocks = history.data?.filter((entry) => !entry.liftedAt) ?? []
   const locked = activeLocks.length > 0 || horse?.trainingLocked
   const ready = !!query.data && !query.loading && !!history.data && !history.loading
-  const readyToLift = ready && !!exams.data && !exams.loading && activeLocks.length > 0
+  const checks = useApiQuery(getCheckWeek, token, { id: horseId, search: getOwnerToday(), enabled: Boolean(locked) })
+  const cleared = clearanceRecorded(checks.data, activeLocks)
+  const readyToLift = ready && cleared && !!exams.data && !exams.loading && activeLocks.length > 0
     && activeLocks.every((entry) => canLiftTrainingLock(horse, entry, exams.data.items[0]))
   const placing = action === 'place'
   const actionLabel = placing ? 'Khóa khẩn cấp' : 'Gỡ khóa tập'
@@ -39,6 +44,11 @@ function LockDetails({ token, horseId }) {
   async function save(event) {
     event.preventDefault()
     if (submitting.current || !allowed) return
+    if (!placing && !clearanceRecorded(checks.data, activeLocks)) {
+      setError(new Error('Đã chuyển ngày hoặc ca. Kiểm tra lại phiếu theo dõi.'))
+      checks.reload()
+      return
+    }
     const reason = new FormData(event.currentTarget).get('reason').trim()
     if (!reason) {
       setError(new Error('Vui lòng nhập lý do.'))
@@ -98,7 +108,12 @@ function LockDetails({ token, horseId }) {
             </div>
           </>
         )}
-        {locked && !readyToLift && <p className="vet-message vet-warning">Để gỡ khóa, phiếu mới nhất phải xác nhận hồi phục sau lần đặt khóa hiện tại.</p>}
+        {locked && <QueryNotice query={checks} />}
+        {locked && !readyToLift && <div className="vet-message vet-warning">
+          <p>Cần xác nhận hồi phục sau lần đặt khóa hiện tại và phiếu kiểm tra mới nhất hôm nay đề nghị gỡ khóa.</p>
+          <a className="vet-button" href={`${medicalPaths.health}?horseId=${horseId}#monitoring`}>Xem phiếu theo dõi</a>
+          <button type="button" className="vet-button" disabled={checks.loading} onClick={() => { checks.reload(); exams.reload(); query.reload(); history.reload() }}>Kiểm tra lại</button>
+        </div>}
         {locked && <QueryNotice query={exams} />}
         {result?.trainingLocked === false && <p className="vet-message" role="status">Đã gỡ khóa tập.</p>}
         <LockImpact result={result} />

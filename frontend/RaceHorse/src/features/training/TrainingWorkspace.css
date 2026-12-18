@@ -59,7 +59,7 @@
 .training-panel-heading { padding-bottom:1rem; border-bottom:1px solid var(--training-line); }
 .training-list > li:first-child { border-top:0; }
 .training-distance { display: grid; gap: 10px; padding: 14px; border-radius: 9px; background: #f4f6f1; }
-.training-distance li { display: grid; grid-template-columns: 88px minmax(10px, 1fr) max-content; align-items: center; gap: 10px; padding: 3px 0; }
+.training-distance li { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; align-items: center; gap: 10px; padding: 3px 0; }
 .training-distance meter { width: 100%; accent-color: var(--training-green); }
 @media (max-width: 44rem) {
   .training-staff .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -67,5 +67,22 @@
 }
 @media (max-width: 34rem) {
   .training-staff .dashboard-navigation:has(a:only-child) { grid-template-columns: minmax(0, 1fr); }
+  .training-distance li { grid-template-columns: auto 1fr auto; overflow-wrap: anywhere; }
   .training-list > li { align-items: flex-start; flex-direction: column; }
 }
+
+.training-list > li > .training-button { flex: none; white-space: nowrap; }
+.training-distance li > strong:last-child { grid-column: 3; }
+.training-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.training-readings dt, .simulation-summary small { color: var(--training-muted); font-size: .9rem; }
+.training-readings dd { margin: .25rem 0 0; font-weight: 700; font-size: 1.125rem; }
+.training-session-form .training-measurement-note { margin-bottom: 1rem; }
+.training-session-form summary { cursor: pointer; padding-block: .75rem; }
+.training-session-panel .simulation-summary { margin: 1rem; }
+.simulation-summary h3 { margin: 0; font-size: 1rem; }

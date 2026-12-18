@@ -29,7 +29,7 @@ export function reportLines(r, format = (n) => String(n)) {
     ['Buổi đã tập', `${r.sessionsDone}${intensity ? ` (${intensity})` : ''}`],
     ['Buổi còn lại trong tuần', r.sessionsPlanned ? String(r.sessionsPlanned) : null],
     ['Buổi hủy / vắng', r.sessionsCanceled || r.sessionsMissed ? `${r.sessionsCanceled} hủy · ${r.sessionsMissed} vắng` : null],
-    ['Tổng cự ly đã tập', r.sessionsDone ? `${format(r.distanceDoneM)} m` : null],
+    ['Tổng cự ly dự kiến của các buổi đã tập', r.sessionsDone ? `${format(r.distanceDoneM)} m` : null],
     ['Điểm trung bình', r.averageRating != null ? `${format(Math.round(r.averageRating * 10) / 10)} / 5` : null],
     ['Lần đo sinh hiệu', String(r.vitalsRecorded)],
     ['Nhịp tim cao nhất', r.maxHeartRateBpm != null ? `${format(r.maxHeartRateBpm)} bpm` : null],
