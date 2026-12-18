@@ -286,7 +286,6 @@ export default function Home({ user = null, token }) {
         </div>
         <div className="wrap home-shell home-footer-bottom">
           <small>© {new Date().getFullYear()} HorseMaster</small>
-          <a href="https://www.pexels.com/photo/1996333/">Ảnh từ Pexels</a>
         </div>
       </footer>
     </div>

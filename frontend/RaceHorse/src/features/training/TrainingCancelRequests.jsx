@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { approveTrainingCancellation, listTrainingCancelRequests, rejectTrainingCancellation } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { QueryFeedback } from './SessionFeedback.jsx'
 import { formatDate } from './sessionFormat.js'
-import { hasTrainingShiftStarted, shiftLabels } from './trainingRules.js'
+import { hasTrainingShiftStarted, shiftLabels, trainingConflictMessages } from './trainingRules.js'
+import { useTrainingRefresh } from './useTrainingRefresh.js'
 
 const statuses = {
   PENDING: 'Chờ xử lý',
@@ -12,18 +13,24 @@ const statuses = {
   EXPIRED: 'Hết hiệu lực',
 }
 
-function RequestDecision({ token, request, onDecision }) {
+function RequestDecision({ token, request, onDecision, stale }) {
   const [action, setAction] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const submitting = useRef(false)
   const approving = action === 'approve'
-  const canApprove = ['PLANNED', 'BLOCKED'].includes(request.sessionStatus)
-    && (!request.shift || !hasTrainingShiftStarted(request))
+  const cancelable = ['PLANNED', 'BLOCKED'].includes(request.sessionStatus)
+  // Legacy requests have no start time or shift. Only the server knows their exact cutoff.
+  const started = request.shift && hasTrainingShiftStarted(request)
 
   async function submit(event) {
     event.preventDefault()
-    if (submitting.current) return
+    if (submitting.current || stale) return
+    if (approving && request.shift && hasTrainingShiftStarted(request)) {
+      setAction('')
+      onDecision(trainingConflictMessages.SESSION_STARTED, true)
+      return
+    }
     const value = new FormData(event.currentTarget).get('decision').trim()
     if (!approving && !value) {
       setError('Vui lòng nhập lý do từ chối.')
@@ -38,9 +45,9 @@ function RequestDecision({ token, request, onDecision }) {
       setAction('')
       onDecision(approving ? 'Đã duyệt yêu cầu và hủy buổi tập.' : 'Đã từ chối yêu cầu.')
     } catch (requestError) {
-      if (['CANCEL_REQUEST_CLOSED', 'SESSION_STARTED', 'SESSION_NOT_CANCELABLE'].includes(requestError.code)) {
+      if (Object.hasOwn(trainingConflictMessages, requestError.code) || requestError.status === 403) {
         setAction('')
-        onDecision(requestError.message, true)
+        onDecision(trainingConflictMessages[requestError.code] || requestError.message, true)
       } else setError(requestError.message)
     } finally {
       submitting.current = false
@@ -48,16 +55,18 @@ function RequestDecision({ token, request, onDecision }) {
     }
   }
 
-  if (!action) return (
+  if (!cancelable) return <small>{trainingConflictMessages.SESSION_NOT_CANCELABLE}</small>
+  if (!action || (approving && started)) return (
     <div className="training-session-actions">
-      <button type="button" className="training-button training-button-primary" disabled={!canApprove} onClick={() => setAction('approve')}>Duyệt</button>
+      {started ? <small>Ca đã bắt đầu, không thể duyệt hủy.</small> :
+        <button type="button" className="training-button training-button-primary" onClick={() => setAction('approve')}>Duyệt</button>}
       <button type="button" className="training-button" onClick={() => setAction('reject')}>Từ chối</button>
     </div>
   )
 
   return (
     <form className="training-session-form" onSubmit={submit}>
-      <fieldset disabled={pending}>
+      <fieldset disabled={pending || stale}>
         <legend>{approving ? 'Duyệt yêu cầu hủy buổi tập' : 'Từ chối yêu cầu hủy'}</legend>
         <label className="training-field">
           {approving ? 'Ghi chú (không bắt buộc)' : 'Lý do từ chối'}
@@ -78,15 +87,12 @@ function RequestDecision({ token, request, onDecision }) {
 export default function TrainingCancelRequests({ token, role, onSession }) {
   const [status, setStatus] = useState(role === 'HEAD_TRAINER' ? 'PENDING' : '')
   const [result, setResult] = useState(null)
-  const query = useApiQuery(listTrainingCancelRequests, token, { search: status })
+  const query = useApiQuery(listTrainingCancelRequests, token, { search: status, keepPreviousData: true, retainOnFailure: true })
   const { reload } = query
-  useEffect(() => {
-    window.addEventListener('focus', reload)
-    return () => window.removeEventListener('focus', reload)
-  }, [reload])
+  useTrainingRefresh(() => { if (!query.loading) reload() }, !status || status === 'PENDING')
 
-  function onDecision(message, error = false) {
-    setResult({ message, error })
+  function onDecision(id, message, error = false) {
+    setResult({ id, message, error })
     reload()
   }
 
@@ -97,7 +103,7 @@ export default function TrainingCancelRequests({ token, role, onSession }) {
         <div className="training-session-actions">
           <label className="training-field">
             Trạng thái
-            <select value={status} onChange={(event) => setStatus(event.currentTarget.value)}>
+            <select value={status} onChange={(event) => { setResult(null); setStatus(event.currentTarget.value) }}>
               <option value="">Tất cả</option>
               {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
@@ -117,10 +123,12 @@ export default function TrainingCancelRequests({ token, role, onSession }) {
               <p>Lý do xin hủy: {request.reason}</p>
               {request.handledByName && <small>Người xử lý: {request.handledByName}</small>}
               {request.handleNote && <p>Phản hồi: {request.handleNote}</p>}
-              {onSession && <div><button type="button" className="training-button" onClick={() => onSession(request.sessionId)}>Xem buổi tập</button></div>}
+              {onSession && (role !== 'GROOM' || request.status === 'REJECTED') && <div>
+                <button type="button" className="training-button" onClick={() => onSession(request.sessionId, '', request.sessionDate)}>Xem buổi tập</button>
+              </div>}
             </div>
-            {role === 'HEAD_TRAINER' && request.status === 'PENDING' && (
-              <RequestDecision token={token} request={request} onDecision={onDecision} />
+            {role === 'HEAD_TRAINER' && request.status === 'PENDING' && !(query.loading && result?.id === request.id) && (
+              <RequestDecision stale={query.stale} token={token} request={request} onDecision={(message, error) => onDecision(request.id, message, error)} />
             )}
           </li>
         ))}

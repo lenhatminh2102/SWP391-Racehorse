@@ -1,12 +1,19 @@
 export const surfaceLabels = { TURF: 'Cỏ', DIRT: 'Đất', SYNTHETIC: 'Tổng hợp', SAND: 'Cát' }
 export const intensityLabels = { LIGHT: 'Nhẹ', MEDIUM: 'Vừa', HEAVY: 'Nặng' }
 
+export const vitalsLabels = {
+  NOT_REQUIRED: 'Không bắt buộc',
+  PENDING: 'Chờ nhập',
+  RECORDED: 'Đã ghi nhận',
+  OVERDUE: 'Quá hạn',
+}
+
 export const actionLabels = {
   edit: 'Dời hoặc sửa lịch',
-  requestCancel: 'Xin hủy buổi tập',
+  requestCancel: 'Báo vấn đề / xin hủy',
   cancel: 'Hủy buổi tập',
   start: 'Bắt đầu buổi tập',
-  complete: 'Xác nhận đã tập',
+  complete: 'Xác nhận hoàn thành',
   evaluate: 'Ghi đánh giá',
   vitals: 'Nhập sinh hiệu',
 }

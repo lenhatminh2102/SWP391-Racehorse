@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import ServicePackageBadge from '../../../components/ui/ServicePackageBadge.jsx'
 import { getHorse, horseHealthStatuses } from '../../../../api/horseService.js'
 import { getRoutineExamSchedule, listInjuryLocations, listMedicalHorses, listTreatmentQueue, recordRoutineExam } from '../../../../api/medicalRecordsService.js'
 import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
@@ -38,7 +39,11 @@ function HorseRows({ horses, selected, onSelect }) {
     <li key={horse.id}>
       <button type="button" className="vet-medical-row" aria-pressed={String(horse.id) === selected} onClick={() => onSelect(horse.id)}>
         <HorsePhoto horse={horse} />
-        <span className="vet-row-main"><strong>{horse.name}</strong><small>{[horse.code, horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ')}</small></span>
+        <span className="vet-row-main">
+          <strong>{horse.name}</strong>
+          <small>{[horse.code, horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ')}</small>
+          <ServicePackageBadge code={horse.servicePackage} fallback={<small>Chưa có thông tin gói</small>} />
+        </span>
         <span className="vet-status-group">
           <HealthBadge status={horse.healthStatus} />
           {horse.trainingLocked && <span className="vet-badge" data-tone="injured"><VetIcon name="lock" />Đang khóa tập</span>}
@@ -136,6 +141,7 @@ function RoutineForm({ horse, slot, token, needsFollowUp, onClose, onSaved, onRe
       <div className="tw:flex tw:items-center tw:gap-3"><HorsePhoto horse={horse} />
         <strong>{horse.name} · {horse.code}{slot && ` · ${shortDate(slot.scheduledFor)} · Ô ${slot.stallCode}`}</strong>
       </div>
+      <ServicePackageBadge code={horse.servicePackage} />
       {needsFollowUp && <div className="vet-message vet-warning">
         <p>Ngựa đang điều trị nên phiếu này không chọn được "Đủ điều kiện". Để xác nhận hồi phục và gỡ khóa,
           dùng <strong>Ghi khám điều trị</strong> và chọn kết quả <strong>Hồi phục</strong>.</p>
@@ -195,7 +201,7 @@ function HorseMedicalDetail({ user, token, selection, queue, onEdit, onClose, on
           <QueryNotice query={query} />
           {horse && <>
             <div className="tw:flex tw:items-center tw:gap-3"><HorsePhoto horse={horse} />
-              <div><strong>{horse.code}</strong><p className="vet-medical-muted">{[horse.stallCode, horse.stableAreaName, horse.weightKg != null && `${horse.weightKg} kg`].filter(Boolean).join(' · ')}</p></div>
+              <div><strong>{horse.code}</strong><p className="vet-medical-muted">{[horse.stallCode, horse.stableAreaName, horse.weightKg != null && `${horse.weightKg} kg`].filter(Boolean).join(' · ')}</p><ServicePackageBadge code={horse.servicePackage} fallback={<small>Chưa có thông tin gói</small>} /></div>
             </div>
             {followUp && <p className="vet-message vet-warning">Ngựa đang được theo dõi điều trị. Xác nhận hồi phục bằng phiếu điều trị.</p>}
             <div className="vet-actions">

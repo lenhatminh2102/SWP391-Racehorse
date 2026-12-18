@@ -20,12 +20,17 @@ const screens = {
 
 export default function Operations({ page, ...props }) {
   const [title, Screen] = screens[page]
+  const ownerPayments = props.user?.role === 'HORSE_OWNER' && (page === 'finance' || page === 'package-fees')
   const [notice, setNotice] = useState(null)
   function notify(message) {
     setNotice({ message })
   }
   return <section className="ops">
-    <h1>{title}</h1>
+    <h1>{ownerPayments ? 'Thanh toán' : title}</h1>
+    {ownerPayments && <nav className="op-tabs op-payment-tabs" aria-label="Nội dung thanh toán">
+      <a href="/owner/package-fees" aria-current={page === 'package-fees' ? 'page' : undefined}>Phí gói</a>
+      <a href="/owner/finance" aria-current={page === 'finance' ? 'page' : undefined}>Chi phí theo ngựa</a>
+    </nav>}
     {notice && <div role="status" className="op-success">{notice.message}
       <button type="button" onClick={() => setNotice(null)}>Đóng</button>
     </div>}

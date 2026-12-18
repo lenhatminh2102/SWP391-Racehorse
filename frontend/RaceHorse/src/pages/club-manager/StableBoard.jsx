@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { horseHealthStatuses } from '../../../api/horseService.js'
+import { getHorse, horseHealthStatuses } from '../../../api/horseService.js'
 import { assignHorseToStall, listCheckedAdmissions, listManagedStalls, listStableAreas, listStaffWorkload, listStallAssignments, updateStallStatus } from '../../../api/managerService.js'
 import { listAllClubTrainingHorses } from '../../../api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
 import GroomAssignmentDialog from './GroomAssignmentDialog.jsx'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { PageHeading, QueryFeedback } from './ManagerPanels.jsx'
 import StableAdmission from './StableAdmission.jsx'
 import { StableAreaEditor, StableStallEditor } from './StableEditors.jsx'
@@ -129,6 +130,7 @@ export default function StableBoard({ token }) {
   const available = stallChoices(stalls)
   const disabled = busy || board.loading || Boolean(board.error)
   const selected = stalls.find((stall) => stall.id === selectedId)
+  const selectedHorse = useApiQuery(getHorse, token, { id: selected?.horse?.id, enabled: Boolean(selected?.horse?.id) })
   const visibleAreas = areas.data?.filter((area) => !area.medicineStore) ?? []
   const selectedArea = visibleAreas.find((area) => String(area.id) === areaId)
   const filters = Object.entries(statuses).filter(([value]) =>
@@ -305,6 +307,7 @@ export default function StableBoard({ token }) {
             <dl className="stable-facts">
               <div><dt>Groom của ô chuồng</dt><dd>{selected.groomName || 'Chưa phân công'}</dd></div>
               <div><dt>Ngựa đang ở</dt><dd>{selected.horse ? <a className="mgr-link" href={`/manager/horses?horseId=${selected.horse.id}`}>{selected.horse.name}</a> : '—'}</dd></div>
+              {selectedHorse.data?.servicePackage && <div><dt>Gói dịch vụ</dt><dd><ServicePackageBadge code={selectedHorse.data.servicePackage} /></dd></div>}
               {selected.horse && <div><dt>Groom của ngựa</dt><dd>
                 <a className="mgr-link" href={`/manager/groom-leaves?horseId=${selected.horse.id}`}>Xem phân công</a>
               </dd></div>}

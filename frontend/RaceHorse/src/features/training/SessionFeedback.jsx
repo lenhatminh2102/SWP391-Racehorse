@@ -1,7 +1,7 @@
 const statusLabels = { PLANNED: 'Đã lên lịch', BLOCKED: 'Tạm chặn', IN_PROGRESS: 'Đang thực hiện', DONE: 'Đã hoàn thành', CANCELED: 'Đã hủy', MISSED: 'Bỏ lỡ' }
 
 export function QueryFeedback({ query, loadingText, errorText }) {
-  if (query.loading) return <p className="training-session-feedback" role="status">{loadingText}</p>
+  if (query.loading && query.data == null) return <p className="training-session-feedback" role="status">{loadingText}</p>
   if (!query.error) return null
   return (
     <div className="training-session-feedback">

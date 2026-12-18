@@ -9,10 +9,13 @@ import { getEditableOwnerHorse, submitOwnerHorse, updateOwnerHorse, uploadOwnerH
 
 import FilePreview from '../../../components/ui/FilePreview.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
-import { servicePackages } from '../../../../api/packageFields.js'
+import { catalogPackages } from '../../../../api/packageFields.js'
+import { hasPackagePrices } from '../../../../api/packageCatalogUpdates.js'
+import ServicePackageBadge from '../../../components/ui/ServicePackageBadge.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { canRequestReschedule } from '../../../features/horses/admissionReschedule.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
+import useServicePackageCatalog from '../../../hooks/useServicePackageCatalog.js'
 import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
 import { RegistrationBadge } from '../OwnerLayout.jsx'
 import { useDashboardNavigation } from '../../../routes/dashboardNavigation.js'
@@ -77,6 +80,9 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const age = calculateHorseAge(form?.dateOfBirth)
   const isNewHorse = originalHorse?.id == null
   const isAdmissionForm = isNewHorse || originalHorse?.admissionId != null
+  const packageCatalog = useServicePackageCatalog(token, Boolean(form && isAdmissionForm))
+  const plans = catalogPackages(packageCatalog.data)
+  const pricesAvailable = hasPackagePrices(packageCatalog.data)
   const hasPhoto = Boolean(form?.photo || form?.file)
   const hasRegistration = Object.values(uploadedDocuments).some(Boolean) || Object.values(documentFiles).some(file => file?.size)
   const term = search.trim().toLocaleLowerCase('vi')
@@ -389,6 +395,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                       detailsTrigger.current = horse.apiId
                       selectHorseDetails(horse.apiId)
                     }}>{horse.name}<VetIcon name="arrowRight" /></a></h3>
+                    {horse.lifeStatus === 'ACTIVE' && <ServicePackageBadge code={horse.servicePackage} />}
                     <p className="owner-horse-description">{[horse.breed, horse.age].filter((value) => value && value !== 'Chưa cập nhật').join(' · ')}</p>
                   </div>
                   <dl className="owner-horse-tile-facts">
@@ -498,10 +505,16 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                 <label className="owner-form-field owner-form-field-wide"><span>Gói dịch vụ</span>
                   <select name="servicePackage" value={form.servicePackage} disabled={isSaving}
                     onChange={(event) => setForm({ ...form, servicePackage: event.target.value })}>
-                    {Object.entries(servicePackages).map(([code, item]) =>
-                      <option key={code} value={code}>{item.label} · {item.price.toLocaleString('vi-VN')} đ/tháng</option>)}
+                    {Object.entries(plans).map(([code, item]) =>
+                      <option key={code} value={code}>{item.label}{pricesAvailable && ` · ${item.price.toLocaleString('vi-VN')} đ/tháng`}</option>)}
                   </select></label>
-                <p className="owner-photo-help owner-form-field-wide">{servicePackages[form.servicePackage]?.summary} Phí tính theo số ngày ngựa ở trung tâm, thanh toán bằng QR PayOS mỗi tháng.</p>
+                {pricesAvailable ? <ul className="owner-photo-help owner-form-field-wide">
+                  {plans[form.servicePackage]?.features.map((feature) => <li key={feature}>{feature}</li>)}
+                </ul> : <p className="owner-photo-help owner-form-field-wide" role="status">
+                  {packageCatalog.loading ? 'Đang tải giá và quyền lợi gói…' : 'Chưa tải được giá và quyền lợi gói.'}
+                  {!packageCatalog.loading && <> <button type="button" onClick={packageCatalog.reload}>Thử lại</button></>}
+                </p>}
+                <p className="owner-photo-help owner-form-field-wide">Phí tính theo số ngày ngựa ở trung tâm, thanh toán bằng QR PayOS mỗi tháng.</p>
               </>}
               {isAdmissionForm && <PreviousRacesFields
                 races={form.previousRaces ?? originalHorse.previousRaces ?? []}

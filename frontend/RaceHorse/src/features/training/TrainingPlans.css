@@ -91,6 +91,18 @@
   margin-top: 8px;
 }
 
+.training-plans .training-field .plan-field-error { color: #962e20; font-weight: 600; }
+.training-plans .training-field [aria-invalid="true"] { border-color: #962e20; }
+.training-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: 16px;
+}
+.training-template-grid article { overflow-wrap: anywhere; align-content: space-between; }
+.training-template-grid small, .training-ratio { color: var(--training-muted); }
+.training-ratio { align-self: end; padding-block: .75rem; font-weight: 650; }
+.training-ratio[data-valid="true"] { color: #285842; }
+
 .training-plans-template,
 .training-plans-confirm,
 .training-plans-summary {
@@ -200,3 +212,8 @@
 .training-plans-filters .training-field { flex: 1 1 12rem; }
 .training-plans dd { overflow-wrap:anywhere; }
 .training-plans-form fieldset { padding-block: .75rem; border-top: 1px solid var(--training-line); }
+
+.training-plans-template legend { font-weight: 700; padding: 0 0 1rem; }
+.training-ratio-help { margin: 0; color: var(--training-muted); line-height: 1.55; }
+.training-source-template { border-top: 1px solid var(--training-line); }
+.training-source-template summary { cursor: pointer; padding-block: .8rem; font-weight: 600; }

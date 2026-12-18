@@ -20,7 +20,7 @@ test('weekly report lists only lines with data', () => {
     sessionsCanceled: 1, sessionsMissed: 0, distanceDoneM: 2800, averageRating: 3, vitalsRecorded: 0,
     maxHeartRateBpm: null, maxTemperatureC: null, maxSpeedKmh: null, thresholdAlerts: 0, weightKg: 450 })
   assert.deepEqual(Object.fromEntries(lines), {
-    'Buổi đã tập': '2 (1 Nhẹ, 1 Vừa)', 'Buổi hủy / vắng': '1 hủy · 0 vắng', 'Tổng cự ly đã tập': '2800 m',
+    'Buổi đã tập': '2 (1 Nhẹ, 1 Vừa)', 'Buổi hủy / vắng': '1 hủy · 0 vắng', 'Tổng cự ly dự kiến của các buổi đã tập': '2800 m',
     'Điểm trung bình': '3 / 5', 'Lần đo sinh hiệu': '0', 'Cảnh báo vượt ngưỡng': '0', 'Cân nặng': '450 kg',
   })
   assert.deepEqual(reportLines(null), [])

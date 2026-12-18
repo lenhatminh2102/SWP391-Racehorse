@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
+import { getHorse } from '../../../api/horseService.js'
 import StaffProfile from '../../pages/account/StaffProfile.jsx'
 import stablePhoto from '../../assets/images/pexels-1996333.jpg'
 import { listOwnerClubHorses } from '../../../api/ownerService.js'
@@ -11,6 +13,8 @@ import { useDashboardNavigation } from '../../routes/dashboardNavigation.js'
 import DashboardShell, { DashboardHeading, DashboardMetrics } from '../../layouts/DashboardShell.jsx'
 import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath, readMedicalId, medicalPaths } from '../../routes/workspaceRoutes.js'
 import ManagerTraining from '../../pages/club-manager/ManagerTraining.jsx'
+import { vitalsLabels } from './sessionFormat.js'
+import SimulationHistory from './SimulationHistory.jsx'
 import TrainingPlans from './TrainingPlans.jsx'
 import { OwnerPagination } from './SessionFeedback.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
@@ -92,7 +96,7 @@ function ClubHorseProgress({ token, onHorse, assignedHorses }) {
       {items?.length === 0 && <p className="training-placeholder">{assignedHorses && !term ? 'Bạn chưa có ngựa được phân công.' : 'Không tìm thấy ngựa phù hợp.'}</p>}
       <ul className="training-list">{items?.map((horse) => (
         <li key={horse.id}>
-          <div><strong>{horse.name}</strong><small>{horse.code} · {horse.trainingLocked ? 'Đang khóa huấn luyện' : healthLabels[horse.healthStatus] || 'Chưa cập nhật sức khỏe'}</small></div>
+          <div><strong>{horse.name}</strong><small>{horse.code} · {horse.trainingLocked ? 'Đang khóa huấn luyện' : healthLabels[horse.healthStatus] || 'Chưa cập nhật sức khỏe'}</small><ServicePackageBadge code={horse.servicePackage} /></div>
           <button type="button" className="training-button" onClick={() => onHorse(horse.id)} aria-label={`Xem tiến độ của ${horse.name}`}>Xem tiến độ</button>
         </li>
       ))}</ul>
@@ -303,6 +307,7 @@ function WeeklyReport({ token, horse }) {
     <section className="training-distance" aria-label="Báo cáo tuần">
       <h3>Báo cáo tuần</h3>
       {locked ? <p>Báo cáo tuần dành cho gói Nâng cao. Hãy nâng gói tại mục Phí gói để xem tổng hợp buổi tập, sinh hiệu và cảnh báo mỗi tuần.</p> : <>
+        <p>Chỉ tổng hợp kết quả các buổi HLV đã đánh giá. Nhịp tim và thân nhiệt lấy từ phiếu sinh hiệu của bác sĩ.</p>
         <p className="training-week-nav">
           <button className="training-button" type="button" onClick={() => setWeek(shiftWeek(week, -1))}>Tuần trước</button>
           <strong>{localDate(data?.weekStart ?? week)} – {localDate(data?.weekEnd ?? shiftWeek(week, 0, 6))}</strong>
@@ -317,10 +322,11 @@ function WeeklyReport({ token, horse }) {
   )
 }
 
-function FitnessView({ page, setPage, token, horseId, onSession, onBack, ownerHorse }) {
+function FitnessView({ canViewSimulations, page, setPage, token, horseId, onSession, onBack, ownerHorse }) {
   const owner = Boolean(ownerHorse)
   const history = useApiQuery(listOwnerTrainingSessions, token, { enabled: owner && Boolean(horseId), id: horseId, page, size: 20 })
   const fitness = useApiQuery(getHorseFitness, token, { id: horseId, enabled: Boolean(horseId) })
+  const horseProfile = useApiQuery(getHorse, token, { id: horseId, enabled: Boolean(horseId && !owner) })
   const { reload: reloadFitness } = fitness
   const { reload: reloadHistory } = history
   useEffect(() => {
@@ -347,6 +353,7 @@ function FitnessView({ page, setPage, token, horseId, onSession, onBack, ownerHo
     <section className="training-panel">
       <div className="training-panel-heading">
         <h2>{data ? `Thể trạng · ${data.horseName}` : 'Thể trạng và tiến độ'}</h2>
+        <ServicePackageBadge code={(ownerHorse ?? horseProfile.data)?.servicePackage} />
         {onBack && <button className="training-button" type="button" onClick={onBack}>Quay lại</button>}
       </div>
       <QueryNotice query={fitness} text="Đang tải thể trạng…" />
@@ -359,26 +366,32 @@ function FitnessView({ page, setPage, token, horseId, onSession, onBack, ownerHo
         {data.currentWeightKg != null && <section className="training-distance" aria-label="Cân nặng">
           <h3>Cân nặng</h3>
           <p><strong>{number.format(data.currentWeightKg)} kg</strong>{data.currentWeightDate && ` · ${localDate(data.currentWeightDate)}`}{data.currentWeightSourceName && ` · ${data.currentWeightSourceName}`}</p>
-          {data.weightChangeKg != null && <p>So với lần cân trước: {data.weightChangeKg > 0 ? '+' : ''}{number.format(data.weightChangeKg)} kg
-            {data.weightChangePct != null && ` (${number.format(data.weightChangePct)}%)`}</p>}
-          {data.weightHistory?.length > 0 && <ul>{data.weightHistory.map((reading, index) => (
+          {data.weightChangeKg != null && <p>{data.weightChangeKg === 0 ? 'Không đổi' : <>
+            {data.weightChangeKg > 0 ? 'Tăng' : 'Giảm'} {number.format(Math.abs(data.weightChangeKg))} kg
+            {data.weightChangePct != null && ` (${number.format(Math.abs(data.weightChangePct))}%)`}
+          </>} so với lần cân trước</p>}
+          {data.weightHistory?.length > 1 && <ul aria-label="Các lần cân trước">{data.weightHistory.slice(1).map((reading, index) => (
             <li key={`${reading.date}-${reading.source}-${index}`}><span>{localDate(reading.date)}</span><span>{reading.sourceName}</span><strong>{number.format(reading.weightKg)} kg</strong></li>
           ))}</ul>}
         </section>}
         {metrics.map(([key, label, unit, limit]) => {
           const values = recent.filter((item) => item[key] != null).toReversed()
           if (!values.length) return null
-          const max = limit ?? Math.max(1, ...values.map((item) => item[key]))
           return (
             <section key={key} className="training-distance" aria-label={label}>
               <h3>{label}</h3>
               <ul>{values.map((item) => (
-                <li key={item.sessionId}><span>{localDate(item.sessionDate)}</span><meter min="0" max={max} value={item[key]} aria-label={`${label} ngày ${localDate(item.sessionDate)}`} /><strong>{number.format(item[key])} {unit}</strong></li>
+                <li key={item.sessionId}>
+                  <span>{localDate(item.sessionDate)}</span>
+                  {limit && <meter min="0" max={limit} value={item[key]} aria-label={label + ' ngày ' + localDate(item.sessionDate)} />}
+                  <strong>{number.format(item[key])} {unit}</strong>
+                </li>
               ))}</ul>
             </section>
           )
         })}
       </>}
+      {canViewSimulations && horseId && <SimulationHistory horseName={data?.horseName} key={horseId} token={token} horseId={horseId} onSession={onSession} />}
       {owner && <WeeklyReport token={token} horse={ownerHorse} />}
       {owner && <QueryNotice query={history} text="Đang tải kết quả tập luyện…" />}
       {(owner ? history.data : data) && <>
@@ -391,6 +404,7 @@ function FitnessView({ page, setPage, token, horseId, onSession, onBack, ownerHo
             <div>
               <strong>{localDate(item.sessionDate)}{item.intensityName && ` · ${item.intensityName}`}</strong>
               <small>{[item.rating != null && `Đánh giá ${item.rating}/5`, item.heartRateBpm != null && `${item.heartRateBpm} bpm`, item.temperatureC != null && `${number.format(item.temperatureC)} °C`].filter(Boolean).join(' · ')}</small>
+              {vitalsLabels[item.vitalsStatus] && <small>Sinh hiệu · {vitalsLabels[item.vitalsStatus]}</small>}
               {item.trainerComment && <p>{item.trainerComment}</p>}
             </div>
             <button type="button" className="training-button" onClick={() => onSession(item.sessionId)}>Xem buổi tập</button>
@@ -422,12 +436,12 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   const personal = trainer && !showClub
   const assignedHorses = roster.data?.filter((item) => sameTrainingId(item.trainerId, userId))
   const assignedHorseIds = assignedHorses && new Set(assignedHorses.map((item) => String(item.id)))
-  const [sessionId, setSessionId] = useState(() => role === 'VETERINARIAN'
+  const [sessionId, setSessionId] = useState(() => !owner && !medicalPage && !profile
     ? readMedicalId(new URLSearchParams(window.location.search).get('sessionId')) : null)
   // The trainer's top-level tab follows the URL. Only drill-downs override it locally.
   const [localView, setView] = useState(() => sessionId ? 'session' : trainer ? null : requestedView(tabs, false))
   const view = localView ?? requestedView(tabs, trainer)
-  const [sessionBackView, setSessionBackView] = useState(tabs[0][0])
+  const [sessionBackView, setSessionBackView] = useState(() => sessionId ? 'schedule' : tabs[0][0])
   const [fitnessBackView, setFitnessBackView] = useState(tabs[0][0])
   const [sessionAction, setSessionAction] = useState('')
   const [ownerPage, setOwnerPage] = useState(0)
@@ -578,7 +592,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
       {view === 'cancel-requests' && <TrainingCancelRequests token={token} role={role} onSession={openSession} />}
       {view === 'alerts' && <TrainingAlerts token={token} role={role} horses={roster.data} assignedHorseIds={assignedHorseIds} onSession={openSession} onHorse={openFitness} />}
       {view === 'pending' && role === 'VETERINARIAN' && <PendingVitals token={token} onSession={openSession} />}
-      {view === 'fitness' && (!owner || horse) && <FitnessView page={ownerPage} setPage={setOwnerPage} ownerHorse={horse} token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
+      {view === 'fitness' && (!owner || horse) && <FitnessView canViewSimulations={role === 'CLUB_MANAGER' || role === 'VETERINARIAN' || (trainer && assignedHorseIds?.has(String(displayedHorseId)))} page={ownerPage} setPage={setOwnerPage} ownerHorse={horse} token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
     </div>
   )
 

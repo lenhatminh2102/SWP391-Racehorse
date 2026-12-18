@@ -1,4 +1,4 @@
-import { getAdmissionExamQueue } from '../../../../api/admissionService.js'
+import { listAdmissionExamQueue } from '../../../../api/admissionService.js'
 import { listTreatmentQueue } from '../../../../api/medicalRecordsService.js'
 import { horseHealthStatuses } from '../../../../api/horseService.js'
 import MedicalNotices from '../../../features/medical/MedicalNotices.jsx'
@@ -13,10 +13,6 @@ import { medicalPaths } from '../../../routes/workspaceRoutes.js'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import { formatExamDay, getExamStatus } from '../AdmissionExams/examStatus.js'
 
-function loadQueue({ token, signal }) {
-  return getAdmissionExamQueue(0, { token, signal })
-}
-
 function PanelNotice({ query, loading, empty }) {
   if (query.loading) return <p className="dashboard-panel-note" role="status">{loading}</p>
   if (query.error) return <div className="dashboard-panel-note">
@@ -27,10 +23,10 @@ function PanelNotice({ query, loading, empty }) {
 }
 
 export default function VetDashboard({ token }) {
-  const queue = useApiQuery(loadQueue, token)
+  const queue = useApiQuery(listAdmissionExamQueue, token)
   const training = useApiQuery(getTrainingDashboard, token)
   const treatment = useApiQuery(listTreatmentQueue, token)
-  const cases = queue.data?.items ?? []
+  const cases = queue.data ?? []
   const alerts = training.data?.openAlerts ?? []
   const today = getOwnerToday()
 
@@ -44,7 +40,7 @@ export default function VetDashboard({ token }) {
         <a className="vet-button" href={medicalPaths.incidents}><VetIcon name="bell" />Sự cố chuồng trại</a>
       </DashboardHeading>
       <DashboardMetrics label="Tổng hợp công việc thú y" items={[
-        { title: 'Chờ khám nhập chuồng', value: queue.data?.totalItems, icon: 'clipboard' },
+        { title: 'Chờ khám nhập chuồng', value: queue.data?.length, icon: 'clipboard' },
         { title: 'Ngựa chờ điều trị', value: treatment.data?.length, icon: 'cross' },
         { title: 'Cảnh báo chưa xử lý', value: training.data?.openAlertCount, icon: 'bell', tone: 'attention' },
       ]} />

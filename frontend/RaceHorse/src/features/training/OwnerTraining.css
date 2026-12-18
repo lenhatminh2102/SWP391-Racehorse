@@ -38,6 +38,16 @@
 .owner-training .training-distance meter { accent-color: var(--training-green); }
 .owner-training-link { display: inline-flex; align-items: center; min-height: 44px; justify-self: start; color: var(--training-brand); text-underline-offset: 3px; }
 
+.owner-training .training-distance .training-session-details {
+  margin: 0;
+  padding: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+@media (max-width: 34rem) {
+  .training-week-nav strong { order: -1; width: 100%; }
+}
+
 .training-week-nav {
   display: flex;
   flex-wrap: wrap;

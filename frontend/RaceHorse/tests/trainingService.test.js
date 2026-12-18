@@ -48,10 +48,14 @@ const cases = [
   ['listTrainingTemplates', 'GET', '/api/training-templates', {}],
   ['listUncoveredHorses', 'GET', '/api/training-plans/uncovered-horses', {}],
   ['listTrainingSessions', 'GET', '/api/training-sessions?date=2026-12-07', { date: '2026-12-07' }],
+  ['listOwnerTrainingSessions', 'GET', '/api/owner/horses/11/training-sessions?page=0&size=20', { id: 11 }],
   ['listPendingTrainingVitals', 'GET', '/api/training-sessions/pending-vitals', {}],
   ['listClubTrainingHorses', 'GET', '/api/horses?status=ACTIVE&registrationStatus=APPROVED&search=Moon&page=0&size=12',
     { search: 'Moon', page: 0, size: 12 }],
   ['getTrainingSession', 'GET', '/api/training-sessions/15', { id: 15 }],
+  ['getTrainingSimulation', 'GET', '/api/training-sessions/15/simulation', { id: 15 }],
+  ['getTrainingSimulation', 'GET', '/api/training-sessions/15/simulation?runId=bc780263-60a3-4428-aef8-35ece1919abc',
+    { id: 15, runId: 'bc780263-60a3-4428-aef8-35ece1919abc' }],
   ['createTrainingSession', 'POST', '/api/training-plans/12/sessions', { planId: 12, body: sessionBody }, sessionBody],
   ['updateTrainingSession', 'PUT', '/api/training-sessions/15', { id: 15, body: sessionBody }, sessionBody],
   ['requestTrainingCancellation', 'POST', '/api/training-sessions/15/cancel-requests', { id: 15, body: cancellation }, cancellation],
@@ -59,6 +63,7 @@ const cases = [
   ['listTrainingCancelRequests', 'GET', '/api/training-session-cancel-requests', { search: '' }],
   ['approveTrainingCancellation', 'POST', '/api/training-session-cancel-requests/3/approve', { id: 3, body: { note: null } }, { note: null }],
   ['rejectTrainingCancellation', 'POST', '/api/training-session-cancel-requests/3/reject', { id: 3, body: cancellation }, cancellation],
+  ['startTrainingSession', 'POST', '/api/training-sessions/15/start', { id: 15 }],
   ['completeTrainingSession', 'POST', '/api/training-sessions/15/complete', { id: 15 }],
   ['evaluateTrainingSession', 'POST', '/api/training-sessions/15/evaluate', { id: 15, body: evaluation }, evaluation],
   ['cancelTrainingSession', 'POST', '/api/training-sessions/15/cancel', { id: 15, body: cancellation }, cancellation],
@@ -87,6 +92,19 @@ for (const [name, method, path, options, body] of cases) {
     assert.equal(request.body, body === undefined ? undefined : JSON.stringify(body))
   })
 }
+
+test('video reviews preserve the file order and let the browser supply the multipart boundary', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ id: 15 }))
+  const body = new FormData()
+  body.set('rating', '5')
+  body.append('videos', new File(['one'], 'a.mp4', { type: 'video/mp4' }))
+  body.append('videos', new File(['two'], 'b.webm', { type: 'video/webm' }))
+  await training.evaluateTrainingSession({ id: 15, body, token: 'trainer' })
+  const [url, request] = fetch.mock.calls[0].arguments
+  assert.equal(url, baseUrl + '/api/training-sessions/15/evaluate')
+  assert.equal(request.headers.get('content-type'), null)
+  assert.deepEqual(request.body.getAll('videos').map(file => file.name), ['a.mp4', 'b.webm'])
+})
 
 test('place and lift send the reason to the matching training lock endpoint', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ horseId: 11 }))

@@ -3,6 +3,7 @@ import { horseHealthStatuses } from '../../../../api/horseService.js'
 import { listOwnerClubHorses } from '../../../../api/ownerService.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
+import ServicePackageBadge from '../../../components/ui/ServicePackageBadge.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { ownerClubHorsesPath } from '../../../routes/workspaceRoutes.js'
 import { HealthBadge } from '../OwnerLayout.jsx'
@@ -52,6 +53,7 @@ export default function HealthTracking({ session }) {
             <div>
               <p className="owner-care-code">{horse.id}</p>
               <h2 id="owner-care-name">{horse.name}</h2>
+              <ServicePackageBadge code={horse.servicePackage} />
               <p>{[horse.breed, horse.age].filter((value) => value && value !== 'Chưa cập nhật').join(' · ')}</p>
             </div>
             <a className="owner-care-profile-link" href={'/owner/horses?horseId=' + encodeURIComponent(horse.apiId)}>Xem hồ sơ ngựa <VetIcon name="arrowRight" /></a>

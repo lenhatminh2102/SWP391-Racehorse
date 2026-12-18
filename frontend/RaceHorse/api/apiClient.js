@@ -48,6 +48,7 @@ export async function apiRequest(path, { token, body, responseType, ...options }
     error.status = response.status
     error.code = data?.code
     error.fields = data?.errors
+    error.details = data?.details
     throw error
   }
 

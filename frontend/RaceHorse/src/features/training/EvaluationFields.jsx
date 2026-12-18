@@ -49,8 +49,8 @@ export default function EvaluationFields({ files, onFiles, limits }) {
         <span>Nhận xét</span>
         <textarea name="comment" rows="3" maxLength="1000" />
       </label>
-      <div className="training-field training-session-wide">
-        <span>Video buổi tập (không bắt buộc)</span>
+      <details className="training-session-wide">
+        <summary>Đính kèm video thực tế (tùy chọn)</summary>
         <label className="training-video-picker">
           <input ref={picker} type="file" accept={types.join(',')} disabled={!limits} multiple onChange={chooseFiles}
             aria-label="Chọn video buổi tập" aria-describedby="training-video-hint" />
@@ -67,7 +67,7 @@ export default function EvaluationFields({ files, onFiles, limits }) {
           {files.map(file => <VideoPreview key={JSON.stringify([file.name, file.size, file.lastModified])} file={file}
             onRemove={() => { reportSelection(''); onFiles(files.filter(item => item !== file)) }} />)}
         </ul>}
-      </div>
+      </details>
     </div>
   )
 }

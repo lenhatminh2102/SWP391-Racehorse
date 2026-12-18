@@ -3,6 +3,7 @@ import { admissionShiftLabels, assignAdmissionVet, changeAdmission, checkAdmissi
 import { apiAssetUrl } from '../../../api/apiClient.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import RescheduleSummary from '../../components/common/RescheduleSummary.jsx'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import {
   getHorse, getHorseReview, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseLifeStatuses,
   horseRegistrationStatuses, horseSexes, listHorseDocuments,
@@ -21,6 +22,7 @@ import { useDashboardNavigation } from '../../routes/dashboardNavigation.js'
 
 const declineReschedule = 'reschedule-request/decline'
 const reviewActions = {
+  retrySchedule: ['Hẹn lại khi có ô', 'Đã xử lý yêu cầu hẹn khám.'],
   'refer-to-vet': ['Hẹn khám nhập chuồng', 'Đã xử lý yêu cầu chuyển thú y. Kiểm tra trạng thái nhập chuồng để xem kết quả.'],
   'papers-check': ['Xác nhận giấy tờ', 'Đã xác nhận giấy tờ gốc.'],
   wait: ['Đưa vào hàng chờ', 'Đã đưa hồ sơ vào hàng chờ và thông báo cho chủ ngựa.'],
@@ -33,8 +35,8 @@ const reviewActions = {
   'assigned-vet': ['Đổi bác sĩ khám', 'Đã cập nhật bác sĩ khám nhập chuồng.'],
 }
 
-const arrivalActions = ['schedule', 'reschedule', 'refer-to-vet']
-const rosterActions = ['refer-to-vet', 'schedule', 'reschedule', declineReschedule, 'assigned-vet', 'papers-check', 'admit', 'wait', 'reject']
+const arrivalActions = ['schedule', 'retrySchedule', 'reschedule', 'refer-to-vet']
+const rosterActions = ['refer-to-vet', 'schedule', 'retrySchedule', 'reschedule', declineReschedule, 'assigned-vet', 'papers-check', 'admit', 'wait', 'reject']
 const statusUnavailable = 'Chỉ hồ sơ đang được xử lý mới có thao tác chỉnh sửa trạng thái.'
 
 function canReviewAdmission(horse) {
@@ -72,7 +74,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   const dossier = savedReview && ((review.loading && review.data === savedReview.previous) || review.error)
     ? savedReview.result : review.data
   const reservedStall = dossier?.reservedStall
-  const sendingForExam = action === 'schedule' || action === 'refer-to-vet'
+  const sendingForExam = ['schedule', 'retrySchedule', 'refer-to-vet'].includes(action)
   const [stallId, setStallId] = useState('')
   const requestPending = dossier?.status === 'SCHEDULED' && dossier.rescheduleRequest?.status === 'PENDING'
   const approvingRequest = requestPending && action === 'reschedule'
@@ -121,7 +123,11 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   if ((dossier || !review.loading) && !review.error) {
     if (!dossier && horse.registrationStatus === 'SUBMITTED' && !horse.external) actions.push('refer-to-vet', 'reject')
     if (dossier?.status === 'SUBMITTED') actions.push('schedule', 'wait', 'return', 'reject')
-    if (dossier?.status === 'WAITING_STALL') actions.push(examApproved ? 'admit' : 'schedule', 'reject')
+    if (dossier?.status === 'WAITING_STALL') {
+      if (examApproved) actions.push('admit')
+      else if (dossier.queue?.reason !== 'NO_STAFF') actions.push(waitingForStall ? 'retrySchedule' : 'schedule')
+      actions.push('reject')
+    }
     if (dossier?.status === 'SCHEDULED') {
       if (requestPending) actions.push(declineReschedule)
       if (arrived && !dossier.papersChecked) actions.push('papers-check')
@@ -191,7 +197,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
       const result = action === 'papers-check'
         ? await checkAdmissionPapers({ token, id: dossier.id, body })
         : changesVet ? await assignAdmissionVet({ token, id: dossier.id, body })
-          : dossier ? await changeAdmission({ token, id: dossier.id, action, body })
+          : dossier ? await changeAdmission({ token, id: dossier.id, action: action === 'retrySchedule' ? 'schedule' : action, body })
         : await reviewHorse({ token, id: horse.id, action, body })
       const message = sendingForExam && result?.status === 'WAITING_STALL'
         ? 'Hồ sơ vẫn đang chờ ô chuồng. Bác sĩ chưa được giao ca khám.'
@@ -224,7 +230,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
       {(!dossier || review.error) && <QueryFeedback query={review} loadingLabel="Đang tải thông tin xét duyệt…" />}
       <div className="mgr-live-content">
         {!action && waitingForStall
-          ? <p className="mgr-error" role="status">Chưa gửi lịch khám cho bác sĩ vì hồ sơ đang chờ ô chuồng.</p>
+          ? <p className="mgr-live-message" role="status">Hồ sơ đang chờ ô chuồng và chưa được giao cho bác sĩ. Hẹn lại khi đã có ô phù hợp.</p>
           : confirmation && <p className="mgr-live-message" role="status">{confirmation}</p>}
         {!dossier && availableActions.includes('refer-to-vet') && <p>Hồ sơ ngựa này chưa có mã nhập chuồng. Chọn ngày ngựa đến để chuyển thú y.</p>}
         {registrationOnly && !dossier && (
@@ -376,6 +382,7 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
   }
   const fields = horse && [
     ['Mã ngựa', horse.code], ['Giống', horseBreeds[horse.breed]], ['Giới tính', horseSexes[horse.sex]],
+    ['Gói dịch vụ', horse.lifeStatus === 'ACTIVE' && horse.servicePackage && <ServicePackageBadge code={horse.servicePackage} />],
     ['Ngày sinh', dateLabel(horse.birthDate)], ['Màu lông', horse.color],
     ['Cân nặng', horse.weightKg != null && `${horse.weightKg} kg`], ['Mã microchip', horse.microchipId],
     ['Số đăng ký', horse.registrationNo], ['Chủ ngựa', horse.ownerName ?? (horse.ownerId != null ? `Chủ #${horse.ownerId}` : null)],
@@ -565,7 +572,7 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
                       <td><div className="mgr-horse-summary">
                         {horse.photo ? <img className="mgr-horse-thumb" src={apiAssetUrl(horse.photo)} alt={`Ảnh của ${horse.name}`} loading="lazy" />
                           : <span className="mgr-horse-thumb"><VetIcon name="horse" /></span>}
-                        <div><b>{horse.name}</b> <span className="mgr-horse-code">{horse.id}</span><small>{horse.breed} · {horse.age} · {horse.gender}</small></div>
+                        <div><b>{horse.name}</b> <span className="mgr-horse-code">{horse.id}</span><small>{horse.breed} · {horse.age} · {horse.gender}</small>{horse.lifeStatus === 'ACTIVE' && <ServicePackageBadge code={horse.servicePackage} />}</div>
                       </div></td>
                       <td data-label="Chủ và ô"><span>{horse.ownerName ?? (horse.ownerId == null ? 'Chưa có chủ' : `Chủ #${horse.ownerId}`)}</span><small>{horse.stallCode ?? (horse.stallId == null ? 'Chưa xếp chuồng' : `Ô #${horse.stallId}`)}{horse.stableAreaName && ` · ${horse.stableAreaName}`}</small></td>
                       <td data-label="Sức khỏe"><Status tone={horse.healthStatus === 'ELIGIBLE' ? 'green' : horse.healthStatus === 'INJURED' ? 'red' : 'amber'}>{horseHealthStatuses[horse.healthStatus] || 'Chưa đánh giá'}</Status>{horse.trainingLocked && <small>Đang khóa tập</small>}</td>

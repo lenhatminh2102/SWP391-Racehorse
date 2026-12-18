@@ -21,7 +21,7 @@ Form giữ nguyên microchip, số đăng ký và cha/mẹ của hồ sơ khi s�
 
 ## Kết nối Swagger API
 
-Tra cứu [endpoint nằm ở file nào, danh sách method/URL và quy ước thêm API](./api/README.md) trước khi sửa code gọi backend.
+Tra cứu [endpoint nằm ở file nào, danh sách method/URL và quy ước thêm API](../../API.md) trước khi sửa code gọi backend.
 
 Phần còn thiếu của Flow 1 được ghi trong [ghi chú FE bàn giao cho BE](./docs/FLOW_1_ENDPOINT_GAPS.md#việc-cần-sửa-ở-be).
 

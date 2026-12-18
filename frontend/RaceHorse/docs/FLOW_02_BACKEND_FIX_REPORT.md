@@ -2,7 +2,7 @@
 
 **Phạm vi** · Manager phân công HLV → HLV lập/đóng giáo án → xếp lịch buổi tập theo ca → phân công Groom → bắt đầu/hoàn thành buổi tập → HLV đánh giá (kèm video) → Bác sĩ thú y nhập sinh hiệu & xử lý cảnh báo vượt ngưỡng → Chủ ngựa theo dõi tiến độ. Bao gồm liên thông khóa huấn luyện và trạng thái sức khỏe từ Flow 3.
 
-**Căn cứ** · Đối chiếu mã nguồn FE (`api/trainingService.js`, `src/features/training/*`), tài liệu hợp đồng video ([FLOW_02_TRAINING_VIDEO_UPLOAD.md](./FLOW_02_TRAINING_VIDEO_UPLOAD.md)) và `api/README.md`. **P0** là hạng mục bắt buộc chốt/sửa trước khi nghiệm thu tích hợp; **P1** là hạng mục siết validate và xử lý nhánh biên.
+**Căn cứ** · Đối chiếu mã nguồn FE (`api/trainingService.js`, `src/features/training/*`), tài liệu hợp đồng video ([FLOW_02_TRAINING_VIDEO_UPLOAD.md](./FLOW_02_TRAINING_VIDEO_UPLOAD.md)) và [API.md](../../../API.md). **P0** là hạng mục bắt buộc chốt/sửa trước khi nghiệm thu tích hợp; **P1** là hạng mục siết validate và xử lý nhánh biên.
 
 ---
 

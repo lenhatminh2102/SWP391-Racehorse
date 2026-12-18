@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import HorseServicePackage from '../../components/ui/HorseServicePackage.jsx'
+import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
+import { getHorse } from '../../../api/horseService.js'
+import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { careConfirmation, dietRequest } from '../../../api/operationFields.js'
 import { saveOperation } from '../../../api/operationsService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
@@ -9,10 +13,25 @@ import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath } fro
 
 const meals = [['MORNING', 'Bữa sáng'], ['NOON', 'Bữa trưa'], ['EVENING', 'Bữa tối']]
 
-function ConfirmTask({ task }) {
+async function loadTaskHorsePackages({ token, id, signal }) {
+  const ids = id.split(',')
+  const packages = new Map()
+  // A horse can have several tasks in a day. Fetch its profile once per list.
+  for (let offset = 0; offset < ids.length && !signal.aborted; offset += 6) {
+    const batch = ids.slice(offset, offset + 6)
+    const results = await Promise.allSettled(batch.map(horseId => getHorse({ token, id: horseId, signal })))
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') packages.set(batch[index], result.value?.servicePackage)
+    })
+  }
+  return packages
+}
+
+function ConfirmTask({ task, token }) {
   const [abnormal, setAbnormal] = useState(false)
   return <>
     <p className="op-wide">{task.stallCode} · {task.mealName || task.taskTypeName} · {task.dueTime?.slice(0, 5)}</p>
+    <div className="op-wide"><HorseServicePackage token={token} horseId={task.horseId} /></div>
     {task.taskType === 'MEDICATION' && <p className="op-wide op-muted">Chỉ ghi lượng thực tế của liều này. Kho thuốc đã được trừ khi bác sĩ kê đơn.</p>}
     {task.items.map(item => <Field key={item.supplyId} name={'quantity-' + item.supplyId}
       label={item.supplyName + ' thực tế (' + item.unit + ') · Dự kiến ' + item.plannedQuantity} type="number" step={task.taskType === 'MEDICATION' ? '0.01' : 'any'} min="0" defaultValue={item.plannedQuantity} />)}
@@ -59,6 +78,8 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
   const requestedTask = groom && new URLSearchParams(window.location.search).get('taskId')
   const visible = filterTasks(assigned, filter, '', '')
   if (requestedTask) visible.sort((a, b) => Number(String(b.id) === requestedTask) - Number(String(a.id) === requestedTask))
+  const horseIds = [...new Set((tasks.data ?? []).map(task => String(task.horseId)).filter(id => /^[1-9]\d*$/.test(id)))].sort().join(',')
+  const packages = useApiQuery(loadTaskHorsePackages, token, { id: horseIds, enabled: Boolean(horseIds) })
   function clearFilters() {
     setFilter('')
     setHorse('')
@@ -74,6 +95,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
       {groom ? <strong>Hôm nay · {dateLabel(today)}</strong> : <Field type="date" label="Ngày thực hiện" value={day}
         onChange={e => { if (e.target.value) { setDay(e.target.value); clearFilters() } }} />}
       <Select label="Ngựa" required={false} placeholder="Tất cả ngựa" options={[...horseChoices]} value={horse} onChange={e => setHorse(e.target.value)} />
+      {horse && <HorseServicePackage token={token} horseId={horse} />}
       {!groom && <Select label="Nhân viên" required={false} placeholder="Tất cả nhân viên"
         options={[['unassigned', 'Chưa giao'], ...people]} value={employee} onChange={e => setEmployee(e.target.value)} />}
       {create && <Action primary label="Thêm công việc" onSaved={result => { setDay(result.taskDate); clearFilters(); saved(result) }}
@@ -87,7 +109,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
         <Field label="Giờ làm" name="dueTime" type="time" required={false} />
         <Text />
       </Action>}
-      <button onClick={tasks.reload}>Làm mới</button>
+      <button type="button" onClick={() => { tasks.reload(); packages.reload() }}>Làm mới</button>
       {groom && <a className="op-link" href="/groom/inventory?tab=requests">Yêu cầu vật tư</a>}
     </div>
     {tasks.data && <TaskProgress tasks={assigned} value={filter} onFilter={setFilter} />}
@@ -95,6 +117,9 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
       <article key={task.id} data-overdue={task.overdue}>
         {requestedTask === String(task.id) && <strong>Đã chọn từ thời khóa biểu</strong>}
         <div><h3>{task.dueTime?.slice(0, 5) || 'Trong ngày'} · {task.taskTypeName} {task.mealName} · {task.horseName}</h3>
+          <ServicePackageBadge code={packages.data?.get(String(task.horseId))} fallback={<small>
+            {packages.loading ? 'Đang tải gói dịch vụ…' : 'Chưa có thông tin gói'}
+          </small>} />
           <small>{[task.stallCode, task.groomName || 'Chưa giao', task.statusName, task.overdue && 'Quá giờ'].filter(Boolean).join(' · ')}</small>
           {task.taskType === 'MEDICATION' && task.status === 'PENDING' && <strong className="op-dose">Liều theo đơn</strong>}
           <Quantities items={task.items} />
@@ -104,13 +129,13 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
         </div>
         <div className="op-tools">
           {(!groom || reportable.data?.some(h => h.id === task.horseId)) && <>
-            <button onClick={() => onHistory(String(task.horseId))}>Nhật ký ngựa</button>
-            {groom && task.meal && <button onClick={() => onDiet(String(task.horseId))}>Xem khẩu phần</button>}
+            <button type="button" className={groom ? 'op-link op-task-reference' : undefined} onClick={() => onHistory(String(task.horseId))}>Nhật ký ngựa</button>
+            {groom && task.meal && <button type="button" className="op-link op-task-reference" onClick={() => onDiet(String(task.horseId))}>Xem khẩu phần</button>}
             {groom && <a className="op-link" href={groomIncidentReportPath(task.horseId)}>Báo sự cố</a>}
           </>}
           {task.status === 'PENDING' && groom && <Action primary label={task.taskType === 'MEDICATION' ? 'Xác nhận cho thuốc' : 'Xác nhận đã làm'} title={task.horseName + ' · ' + task.taskTypeName}
             onSaved={saved} submit={fields => saveOperation(token, 'care-tasks/' + task.id + '/confirm', 'POST', careConfirmation(task, fields))}>
-            <ConfirmTask task={task} />
+            <ConfirmTask task={task} token={token} />
           </Action>}
         </div>
       </article>}
@@ -170,6 +195,7 @@ export function Diets({ user, token, notify }) {
       const path = 'diet-plans/' + plan.id
       return <article key={plan.id}>
         <div><h3>{plan.horseName} · {plan.statusName}</h3><small>{plan.proposedByName} · {dateLabel(plan.createdAt)} {plan.validFrom && ' · Áp dụng từ ' + dateLabel(plan.validFrom)}</small>
+          {single && <HorseServicePackage token={token} horseId={plan.horseId} />}
           {single && <Quantities items={plan.items} />}
           {single && plan.approvedByName && <p>Người duyệt · {plan.approvedByName}</p>}
           {plan.vetNote && <p>{plan.vetNote}</p>}
@@ -199,6 +225,7 @@ function ActiveDiet({ token, horse, setHorse }) {
   return <>
     <div className="op-tools">
       <HorseSelect query={horses} value={horse} onChange={e => setHorse(e.target.value)} />
+      {allowed && <HorseServicePackage token={token} horseId={horse} />}
       {allowed && <button onClick={diet.reload}>Làm mới</button>}
     </div>
     {!horse && <p className="op-muted">Chọn ngựa để xem khẩu phần đang áp dụng.</p>}
@@ -228,6 +255,7 @@ function History({ token, user, horse, setHorse }) {
   return <>
     <div className="op-tools">
       <HorseSelect query={horses} value={horse} onChange={e => { setHorse(e.target.value); setPage(0) }} />
+      {allowed && <HorseServicePackage token={token} horseId={horse} />}
       {allowed && costs && <a className="op-link" href={costs}>Xem chi phí theo tháng</a>}
     </div>
     {horse && horses.data && !allowed && <p role="alert">Ngựa này không thuộc danh sách bạn được xem.</p>}

@@ -164,6 +164,7 @@ export function getAdmissionRoute(path) {
 }
 
 export function getLoginDestination(role, requested) {
+  if (role && requested === '/#bang-gia') return requested
   if (requested) {
     const path = requested.split('?')[0].replace(/\/$/, '')
     if (role && operationRole(path) === role) return requested

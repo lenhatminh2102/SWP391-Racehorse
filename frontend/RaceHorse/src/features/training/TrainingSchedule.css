@@ -73,6 +73,8 @@
 }
 
 .training-session-row + .training-session-row { border-top: 1px solid var(--training-line, #dfd7cb); }
+.training-session-row .training-row-actions { justify-content: flex-end; max-width: 22rem; }
+.training-session-row .training-row-actions .training-session-status { background: #f5ebcc; color: #655019; }
 
 .training-session-row time {
   font-size: 1.1rem;
