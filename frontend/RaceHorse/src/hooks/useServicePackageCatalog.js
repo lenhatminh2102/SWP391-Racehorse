@@ -3,8 +3,9 @@ import { packageCatalogUpdateKey } from '../../api/packageCatalogUpdates.js'
 import { readOperations } from '../../api/operationsService.js'
 import { useApiQuery } from './useApiQuery.js'
 
-export default function useServicePackageCatalog(token, enabled = true) {
-  const active = Boolean(token && enabled)
+/** guest: bảng giá công khai (GET /api/packages không cần đăng nhập), dùng ở trang chủ. */
+export default function useServicePackageCatalog(token, enabled = true, { guest = false } = {}) {
+  const active = Boolean((token || guest) && enabled)
   const query = useApiQuery(readOperations, token, { id: 'packages', enabled: active })
   const { reload } = query
   useEffect(() => {

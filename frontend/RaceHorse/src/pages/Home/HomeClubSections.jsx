@@ -52,12 +52,12 @@ const packageIntroductions = {
 }
 
 export default function HomeClubSections({ workspacePath, token }) {
-  const catalog = useServicePackageCatalog(token)
+  const catalog = useServicePackageCatalog(token, true, { guest: true })
   const pricingSection = useRef(null)
   useEffect(() => {
     if (window.location.hash === '#bang-gia') pricingSection.current?.scrollIntoView()
   }, [])
-  const pricing = token && hasPackagePrices(catalog.data) ? catalog.data : null
+  const pricing = hasPackagePrices(catalog.data) ? catalog.data : null
   const displayedPackages = ['BASIC', 'ADVANCED']
     .map(code => pricing?.packages.find(plan => plan?.code === code))
     .filter(Boolean)
@@ -81,18 +81,22 @@ export default function HomeClubSections({ workspacePath, token }) {
     <section ref={pricingSection} id="bang-gia" className="home-club-section home-club-pricing" aria-labelledby="home-pricing-title">
       <div className={`wrap home-shell home-pricing-inner${token ? '' : ' home-pricing-guest'}`}>
         <div className="home-club-heading">
-          <h2 id="home-pricing-title">{token ? 'Bảng giá chăm sóc ngựa' : 'Chọn gói chăm sóc cho ngựa của bạn'}</h2>
+          <h2 id="home-pricing-title">{token || pricing ? 'Bảng giá chăm sóc ngựa' : 'Chọn gói chăm sóc cho ngựa của bạn'}</h2>
           <p>{pricing ? 'Chi phí tính theo số ngày ngựa ở trung tâm và thanh toán theo tháng.'
             : catalog.loading ? 'Đang tải bảng giá…'
               : token ? 'Chưa tải được bảng giá.' : 'Từ chăm sóc hằng ngày đến huấn luyện theo giáo án, chọn gói phù hợp với nhịp tập của ngựa.'}</p>
           {!token && <div className="home-price-guest-actions">
-            <a className="home-action" href={'/login?' + new URLSearchParams({ next: '/#bang-gia' })}>Đăng nhập để xem giá <VetIcon name="arrowRight" /></a>
-            <a className="home-price-register" href="/register">Tạo tài khoản chủ ngựa</a>
+            {pricing
+              ? <a className="home-action" href="/register">Đăng ký chủ ngựa <VetIcon name="arrowRight" /></a>
+              : <a className="home-action" href={'/login?' + new URLSearchParams({ next: '/#bang-gia' })}>Đăng nhập để xem giá <VetIcon name="arrowRight" /></a>}
+            {pricing
+              ? <a className="home-price-register" href={'/login?' + new URLSearchParams({ next: '/#bang-gia' })}>Đã có tài khoản? Đăng nhập</a>
+              : <a className="home-price-register" href="/register">Tạo tài khoản chủ ngựa</a>}
           </div>}
           {token && !pricing && !catalog.loading &&
             <button className="home-action" type="button" onClick={catalog.reload}>Tải lại bảng giá</button>}
         </div>
-        {!token && <ul className="home-price-list home-price-preview">
+        {!token && !pricing && <ul className="home-price-list home-price-preview">
           {Object.entries(packageIntroductions).map(([code, { title, text }]) => <li key={code} data-package={code}>
             <h3><ServicePackageBadge code={code} /></h3>
             <strong>{title}</strong>
