@@ -57,7 +57,7 @@ export function Text({ label = 'Ghi chú', name = 'note', ...props }) {
   return <label className="op-wide">{label}<textarea rows="3" maxLength={500} name={name} {...props} /></label>
 }
 
-function Editor({ title, submit, close, children, confirm, danger }) {
+function Editor({ title, submit, close, children, confirm, danger, renderError }) {
   const id = useId()
   const ref = useRef(null)
   const sending = useRef(false)
@@ -86,7 +86,7 @@ function Editor({ title, submit, close, children, confirm, danger }) {
       const result = await submit(fields)
       close(true, result)
     } catch (err) {
-      setError(err.message)
+      setError(renderError?.(err) ?? err.message)
       sending.current = false
       setPending(false)
     }
@@ -95,10 +95,10 @@ function Editor({ title, submit, close, children, confirm, danger }) {
     event.preventDefault()
     if (!sending.current) close(false)
   }}>
-    <form onSubmit={save}>
+    <form onSubmit={save} onChange={() => { if (renderError && error) setError('') }}>
       <h2 id={id}>{title}</h2>
       <fieldset disabled={pending}>{children}</fieldset>
-      {error && <p role="alert">{error}</p>}
+      {error && (renderError ? <div role="alert">{error}</div> : <p role="alert">{error}</p>)}
       <footer>
         <button disabled={pending} type="button" onClick={() => close(false)}>Quay lại</button>
         <button className={danger ? 'op-danger' : 'op-primary'} disabled={pending}>{pending ? 'Đang lưu…' : confirm || 'Xác nhận'}</button>

@@ -256,6 +256,18 @@ function PackageSettings({ token, catalog, notify }) {
   </div>
 }
 
+function packageChangeError(error) {
+  if (error.code !== 'PACKAGE_PLAN_CONFLICT') return error.message
+  return <>
+    <p>{error.message}</p>
+    {Array.isArray(error.details) && <ul>{error.details.map(plan => <li key={plan.planId}>
+      <strong>{plan.name || plan.templateName || `Giáo án #${plan.planId}`}</strong>
+      {' · '}{dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}
+      {plan.reasons?.map(reason => <p key={reason}>{reason}</p>)}
+    </li>)}</ul>}
+  </>
+}
+
 function HorsePackages({ token, manager, notify }) {
   const horses = useApprovedHorses(token)
   const catalog = usePackageCatalog(token)
@@ -271,13 +283,14 @@ function HorsePackages({ token, manager, notify }) {
     <h2>{manager ? 'Gói của từng ngựa' : 'Gói của ngựa tôi'}</h2>
     {!manager && <p className="op-muted">Muốn đổi gói, vui lòng liên hệ quản lý câu lạc bộ.</p>}
     <Records query={horses} empty="Chưa có ngựa nào.">{horse => {
-      const current = packageCode(horse.servicePackage)
+      const current = horse.servicePackage ?? ''
       return <article key={horse.id}>
         <div><h3>{horse.name} · {horse.code}</h3>
           <small>{horse.lifeStatus === 'ACTIVE' ? 'Đang ở trung tâm' : 'Không còn ở trung tâm'}{horse.ownerName && ' · ' + horse.ownerName}</small></div>
-        <ServicePackageBadge code={horse.servicePackage} />
+        <ServicePackageBadge full code={horse.servicePackage} fallback="Chưa rõ gói" />
         {manager && horse.lifeStatus === 'ACTIVE' && <div className="op-tools">
           <Action label="Đổi gói" title={'Đổi gói · ' + horse.name} confirm="Lưu"
+            renderError={packageChangeError}
             submit={fields => saveOperation(token, 'horses/' + horse.id + '/service-package', 'PUT', changePackageRequest(fields, current))}
             onSaved={result => {
               horses.reload()
