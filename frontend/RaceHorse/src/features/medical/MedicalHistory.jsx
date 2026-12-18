@@ -1,4 +1,5 @@
 import InjuryMap from './InjuryMap.jsx'
+import MedicationSchedule from './MedicationSchedule.jsx'
 import { readInjuries } from './injuryLocations.js'
 import { useEffect, useRef, useState } from 'react'
 import { getHorseMedicalHistory, horseHealthStatuses } from '../../../api/horseService.js'
@@ -107,7 +108,7 @@ function RecordDialog({ token, user, entry, action, latest, onClose, onSaved }) 
   </VetDialog>
 }
 
-function ExamFacts({ entry, injuries }) {
+function ExamFacts({ entry, injuries, horseId, token }) {
   const health = entry.admissionHealth
   const facts = [
     ['Sức khỏe', horseHealthStatuses[entry.healthStatus]], ['Triệu chứng', injuries.symptoms],
@@ -128,6 +129,7 @@ function ExamFacts({ entry, injuries }) {
     {entry.medicines?.length > 0 && <section><h4>Thuốc đã kê</h4><ul>{entry.medicines.map((medicine) => <li key={medicine.supplyId}>
       {medicine.name} · {medicine.quantity} {medicine.unit} · {medicine.dosage} · {medicine.durationDays} ngày
       {medicine.instructions && <p>{medicine.instructions}</p>}
+      <MedicationSchedule horseId={horseId} token={token} medicine={medicine} />
     </li>)}</ul></section>}
     {entry.notes?.length > 0 && <section><h4>Ghi chú theo dõi</h4><ul>{entry.notes.map((note) => <li key={note.id}>
       <strong>{note.vetName}</strong><small>{medicalDate(note.createdAt)}</small><p className="tw:whitespace-pre-wrap">{note.note}</p>
@@ -180,7 +182,7 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
         </dl>
         <details className="vet-medical-entry">
           <summary><strong>Xem đầy đủ phiếu đầu tiên</strong><VetIcon name="chevronDown" /></summary>
-          <ExamFacts entry={first} injuries={readInjuries(first)} />
+          <ExamFacts entry={first} injuries={readInjuries(first)} horseId={horseId} token={token} />
         </details>
       </div>}
       {showFirstExam && items.length > 0 && <h4>Tất cả phiếu khám · Mới nhất trước</h4>}
@@ -199,7 +201,7 @@ export default function MedicalHistory({ horseId, token, user, incidentId, onCha
             {entry.weightKg != null && <span className="vet-badge">{entry.weightKg} kg</span>}
             <VetIcon name="chevronDown" />
           </summary>
-          <ExamFacts entry={entry} injuries={injuries} />
+          <ExamFacts entry={entry} injuries={injuries} horseId={horseId} token={token} />
           {vet && <div className="vet-actions">
             {canEdit && <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'edit', latest })}><VetIcon name="edit" />Sửa phiếu</button>}
             <button type="button" className="vet-button" onClick={() => setDialog({ entry, action: 'note', latest })}><VetIcon name="plus" />Thêm ghi chú</button>
