@@ -11,10 +11,14 @@ export const findings = { NORMAL: 'Bình thường', ABNORMAL: 'Bất thường'
 export const decisions = { CONTINUE_MONITORING: 'Tiếp tục theo dõi', REQUEST_REVIEW: 'Đề nghị tái khám', READY_FOR_CLEARANCE: 'Đề nghị gỡ khóa tập' }
 export const core = { appetite: 'Ăn uống', behavior: 'Hành vi', injurySite: 'Vùng tổn thương', discomfort: 'Dấu hiệu khó chịu', mobility: 'Vận động' }
 
+export function checkTemplateForSlot(data, date, shift) {
+  return data?.days?.find(day => day.date === date)?.shifts?.find(slot => slot.template?.shift === shift)?.template
+}
+
 export function clearanceRecorded(data, locks, today = getOwnerToday(), shift = currentShift()) {
   const id = Math.max(...locks.map(lock => lock.id))
   const entry = data?.history?.find(row => !row.supplemental && row.lockId === id && checkDay(row) === today)
-  const template = data?.days?.find(day => day.date === today)?.shifts?.find(slot => slot.template?.shift === shift)?.template
+  const template = checkTemplateForSlot(data, today, shift)
   return entry?.answers.decision === 'READY_FOR_CLEARANCE' && (!template?.labels.length || entry.template?.id === template.id)
 }
 

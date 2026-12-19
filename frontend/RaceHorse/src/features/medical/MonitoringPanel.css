@@ -1,6 +1,6 @@
 .mc-panel { scroll-margin-top: 6rem; overflow-wrap: anywhere; }
 .mc-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.5rem; }
-.mc-days button, .mc-item, .mc-history {
+.mc-days button, .mc-history {
   border: 1px solid var(--vet-line);
   background: var(--vet-subtle);
   border-radius: .75rem;
@@ -53,5 +53,3 @@
   .mc-record summary > .vet-icon { grid-column: 2; grid-row: 1; }
   .mc-record summary > .vet-badge { justify-self: start; }
 }
-.mc-item { display: grid; gap: .6rem; min-width: 0; }
-.mc-item input[readonly] { background: var(--vet-tint); }

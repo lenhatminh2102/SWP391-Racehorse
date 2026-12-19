@@ -4,6 +4,7 @@ import { VetDialog } from '../../components/ui/VetControls.jsx'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { ExamHorse, MedicalError } from './MedicalFeedback.jsx'
 import { checkBody, checkLabels, core, currentShift, decisions, findings, shifts, slotTiming } from './monitoring.js'
+import './CheckDialog.css'
 
 function Options({ values }) {
   return <>
@@ -12,7 +13,7 @@ function Options({ values }) {
   </>
 }
 
-function CheckFields({ template, previous }) {
+function CheckFields({ template, previous, clearance }) {
   const serial = useRef(0)
   const [extra, setExtra] = useState([])
   const required = template?.labels ?? []
@@ -23,10 +24,10 @@ function CheckFields({ template, previous }) {
   }
   return <>
     {template && <strong>{template.stage} · Mẫu #{template.id}</strong>}
-    <div className="vet-medical-fields">{Object.entries(core).map(([key, label]) =>
+    <div className="vet-check-fields">{Object.entries(core).map(([key, label]) =>
       <label key={key} className="vet-field">{label}<select required name={key}><Options values={findings} /></select></label>)}</div>
     {[...required.map(name => ({ name })), ...extra].map(({ id, name }) =>
-      <div className="mc-item" key={id ?? 'label-' + name}>
+      <div className="vet-check-item" key={id ?? 'label-' + name}>
         <label className="vet-field">Mục kiểm tra<input required name="label" readOnly={!id} defaultValue={name} maxLength={120} /></label>
         <label className="vet-field">Kết quả<select required name="finding"><Options values={findings} /></select></label>
         <label className="vet-field">Ghi chú riêng<input name="itemNote" maxLength={500} /></label>
@@ -37,13 +38,16 @@ function CheckFields({ template, previous }) {
       {!extra.length && recent.length > 0 && recent.length <= remaining &&
         <button type="button" className="vet-button" onClick={() => add(recent)}>Dùng lại tên mục phiếu gần nhất</button>}
     </div>
-    <label className="vet-field">Kết luận<select required name="decision"><Options values={decisions} /></select></label>
+    <label className="vet-field">Kết luận
+      <select required name="decision" defaultValue={clearance ? 'READY_FOR_CLEARANCE' : ''}><Options values={decisions} /></select>
+    </label>
     <small>Đề nghị tái khám hoặc gỡ khóa cần bác sĩ xử lý riêng.</small>
     <label className="vet-field">Nhận xét<textarea name="note" required maxLength={1000} /></label>
   </>
 }
 
-export default function CheckDialog({ token, horse, editing, template, previous, shift, today, checkDate = today, supplemental = false, onClose, onSaved, onReload }) {
+export default function CheckDialog({ token, horse, editing, template, previous, shift, today, checkDate = today,
+  supplemental = false, clearance = false, onClose, onSaved, onReload }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [stop, setStop] = useState(false)
@@ -84,11 +88,11 @@ export default function CheckDialog({ token, horse, editing, template, previous,
       setBusy(false)
     }
   }
-  const title = supplemental ? 'Ghi bổ sung cho ' : 'Ghi phiếu cho '
+  const title = clearance ? 'Lập phiếu gỡ khóa cho ' : supplemental ? 'Ghi bổ sung cho ' : 'Ghi phiếu cho '
   return <VetDialog title={editing ? 'Thiết lập mẫu kiểm tra' : title + horse.name} onClose={() => { if (!busy) onClose() }}>
     <form onSubmit={submit}>
       <ExamHorse horse={horse} />
-      <fieldset className="vet-medical-form" disabled={busy || stale}>
+      <fieldset className="vet-medical-form vet-check-form" disabled={busy || stale}>
         {editing ? <>
           <label className="vet-field">Giai đoạn<input name="stage" required maxLength={100} /></label>
           <label className="vet-field">Ca áp dụng<select name="shift" defaultValue={shift}>
@@ -104,7 +108,7 @@ export default function CheckDialog({ token, horse, editing, template, previous,
             <option value="">Chọn ca</option>
             {Object.entries(shifts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>}
-          <CheckFields template={template} previous={previous} />
+          <CheckFields template={template} previous={previous} clearance={clearance} />
         </>}
       </fieldset>
       <MedicalError error={error} />
