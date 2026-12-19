@@ -12,7 +12,7 @@ import {
   listTrainingPlans,
   listTrainingTemplates,
 } from '../../../api/trainingService.js'
-import { canScheduleTrainingSession, exerciseLabels, sessionTimeRange, getEarliestTrainingPlanEndDate, MIN_TRAINING_PLAN_DAYS, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { canCloseTrainingPlan, canManageTrainingPlan, canScheduleTrainingSession, exerciseLabels, sessionTimeRange, getEarliestTrainingPlanEndDate, MIN_TRAINING_PLAN_DAYS, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import TrainingTemplates, { PlanEditor } from './TrainingTemplates.jsx'
@@ -248,15 +248,15 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
     enabled: Boolean(plan?.customized && plan.templateId && ['HEAD_TRAINER', 'VETERINARIAN', 'CLUB_MANAGER'].includes(role)),
   })
   const source = templates.data?.find(item => sameTrainingId(item.id, plan.templateId))
-  const responsible = role === 'HEAD_TRAINER' && sameTrainingId(plan?.trainerId, userId)
-  const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
+  const canManage = canManageTrainingPlan(plan, role, userId)
+  const canClose = canCloseTrainingPlan(plan, role, userId)
   const today = getOwnerToday()
   const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today, undefined, rules)
   const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: showScheduleAction })
   const restriction = fitness.data ? trainingRestriction(fitness.data, 'LIGHT', 'chooseDate') : ''
 
   async function close() {
-    if (posting.current) return
+    if (!canClose || posting.current) return
     posting.current = true
     setPending(true)
     setError('')
@@ -273,7 +273,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
     }
   }
 
-  if (editing && plan) {
+  if (editing && canManage) {
     const reload = () => { setEditing(false); detail.reload() }
     return <section className="training-panel training-plans-surface">
       <PlanEditor token={token} editingPlan initial={plan} onCancel={() => setEditing(false)}
@@ -320,7 +320,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
             ) : <p>Mẫu gốc · {plan.templateName}</p>)}
             <QueryMessage query={templates} loading="Đang tải mẫu gốc…" />
             <div className="training-plans-actions">
-              {responsible && canClose && plan.endDate >= today && plan.version != null && !confirmClose &&
+              {canManage && plan.endDate >= today && plan.version != null && !confirmClose &&
                 <button type="button" className="training-button" onClick={() => setEditing(true)}>Sửa giáo án</button>}
               {showScheduleAction && <button type="button" className="training-button training-button-primary" onClick={() => onAddSession(plan)} disabled={pending || !fitness.data || Boolean(restriction)}>Thêm buổi tập</button>}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(plan.horseId)} disabled={pending}>Xem thể trạng</button>}
@@ -357,7 +357,7 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
   const [localPlanId, setLocalPlanId] = useState(null)
   const [showTemplates, setShowTemplates] = useState(false)
   const [initialTemplateId, setInitialTemplateId] = useState('')
-  const [creating, setCreating] = useState(initialCreateHorseId != null)
+  const [creating, setCreating] = useState(trainer && initialCreateHorseId != null)
   const [notice, setNotice] = useState('')
   const [notes, setNotes] = useState([])
   const planId = selectedPlanId === undefined ? localPlanId : selectedPlanId

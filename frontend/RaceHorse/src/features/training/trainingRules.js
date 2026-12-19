@@ -140,9 +140,17 @@ export function sameTrainingId(first, second) {
   return first != null && second != null && String(first) === String(second)
 }
 
+export function canManageTrainingPlan(plan, role, userId) {
+  return role === 'HEAD_TRAINER' && plan?.status === 'ACTIVE' && sameTrainingId(plan.trainerId, userId)
+}
+
+export function canCloseTrainingPlan(plan, role, userId) {
+  return role === 'CLUB_MANAGER' ? plan?.status === 'ACTIVE' : canManageTrainingPlan(plan, role, userId)
+}
+
 export function canScheduleTrainingSession(plan, role, userId, today = getOwnerToday(), now = Date.now(), rules = defaultRules) {
-  if (plan?.status !== 'ACTIVE' || !plan.endDate || plan.endDate < firstTrainingDate(plan, today, now, rules)) return false
-  return role === 'CLUB_MANAGER' || (role === 'HEAD_TRAINER' && sameTrainingId(plan.trainerId, userId))
+  return canManageTrainingPlan(plan, role, userId) && Boolean(plan.endDate)
+    && plan.endDate >= firstTrainingDate(plan, today, now, rules)
 }
 
 export function canRequestTrainingCancellation(session, now = Date.now(), rules = defaultRules) {

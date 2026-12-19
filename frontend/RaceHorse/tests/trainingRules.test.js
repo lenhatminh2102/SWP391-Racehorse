@@ -39,6 +39,33 @@ test('earliest bookable date includes today until the afternoon shift starts at 
   assert.equal(rules.canScheduleTrainingSession(plan, 'HEAD_TRAINER', 5, today, beforeShift), false)
 })
 
+test('only the assigned trainer can edit an active plan or schedule its sessions', () => {
+  const today = '2026-12-20'
+  const now = Date.parse(today + 'T09:00:00+07:00')
+  const plan = { status: 'ACTIVE', startDate: today, endDate: '2027-01-20', trainerId: 4 }
+  for (const [role, userId, allowed] of [
+    ['CLUB_MANAGER', 12, false],
+    ['CLUB_MANAGER', 4, false],
+    ['HEAD_TRAINER', 5, false],
+    ['HEAD_TRAINER', '4', true],
+  ]) {
+    assert.equal(rules.canScheduleTrainingSession(plan, role, userId, today, now), allowed)
+    assert.equal(rules.canManageTrainingPlan(plan, role, userId), allowed)
+  }
+  assert.equal(rules.canManageTrainingPlan({ ...plan, status: 'CLOSED' }, 'HEAD_TRAINER', 4), false)
+})
+
+test('manager and assigned trainer can close an active plan', () => {
+  const plan = { status: 'ACTIVE', trainerId: 4 }
+  assert.equal(rules.canCloseTrainingPlan(plan, 'CLUB_MANAGER', 12), true)
+  assert.equal(rules.canCloseTrainingPlan(plan, 'HEAD_TRAINER', 4), true)
+  assert.equal(rules.canCloseTrainingPlan(plan, 'HEAD_TRAINER', 5), false)
+  for (const role of ['GROOM', 'HORSE_OWNER', 'VETERINARIAN']) {
+    assert.equal(rules.canCloseTrainingPlan(plan, role, 4), false)
+  }
+  assert.equal(rules.canCloseTrainingPlan({ ...plan, status: 'CLOSED' }, 'CLUB_MANAGER', 12), false)
+})
+
 test('older sessions lock at their stored start time, with an 08:00 fallback', () => {
   const session = { sessionDate: '2026-12-20', startTime: '11:50:00', shift: null }
   const now = Date.parse('2026-12-20T10:00:00+07:00')
