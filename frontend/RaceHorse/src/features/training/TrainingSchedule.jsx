@@ -8,7 +8,8 @@ import { listReportableHorses } from '../../../api/incidentService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
-import { canCompleteTrainingSession, canEvaluateTrainingSession, canScheduleTrainingSession, canRequestTrainingCancellation, hasTrainingShiftStarted, sessionTimeRange, exerciseLabels, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { useTrainingRules } from './trainingConfig.js'
+import { startWindowMessage, canCompleteTrainingSession, canEvaluateTrainingSession, canScheduleTrainingSession, canRequestTrainingCancellation, hasTrainingShiftStarted, sessionTimeRange, exerciseLabels, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { vitalsLabels, surfaceLabels, intensityLabels, actionLabels, dateNumber, formatDate } from './sessionFormat.js'
 import { QueryFeedback, SessionStatus } from './SessionFeedback.jsx'
 import { OwnerSessions, SessionList } from './TrainingSessionLists.jsx'
@@ -31,9 +32,21 @@ function safeVideoLink(value) {
   }
 }
 
-function Warnings({ messages }) {
+function Warnings({ messages, details }) {
+  const { intensityMixWarning } = useTrainingRules()
   if (!messages?.length) return null
-  return <div className="training-session-warnings" role="status"><strong>Lưu ý sau khi lưu</strong><ul>{messages.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>
+  return <div className="training-session-warnings" role="status">
+    <strong>Lưu ý sau khi lưu</strong>
+    <ul>{messages.map((warning, index) => {
+      const detail = details?.[index]
+      const mix = detail?.code === 'INTENSITY_MIX_OFF' && detail.data
+      return <li key={warning}>
+        {mix && intensityMixWarning
+          ? `${intensityLabels[mix.intensity]} · Hiện tại ${mix.actualPct}%, mục tiêu ${mix.targetPct}%. Cảnh báo khi có từ ${intensityMixWarning.minSessions} buổi và lệch quá ${intensityMixWarning.maxDeviationPct} điểm phần trăm.`
+          : warning}
+      </li>
+    })}</ul>
+  </div>
 }
 
 // A substitute may only be assigned on the session day. The day board checks that assignment.
@@ -45,6 +58,7 @@ async function getAssignedDaySession({ token, signal, id, search }) {
 }
 
 function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, onBack, onDone, onHorse, refreshKey, initialAction }) {
+  const rules = useTrainingRules()
   const today = getOwnerToday()
   const groom = role === 'GROOM'
   const assignedDay = groom && /^\d{4}-\d{2}-\d{2}$/.test(sessionDate) && sessionDate !== today ? sessionDate : undefined
@@ -91,7 +105,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
   const responsible = checkTrainer && sameTrainingId(trainerId, userId)
   const checkHealth = !readOnly && !(assignedDay > today) && (planned || temporarilyBlocked || inProgress)
   const health = useApiQuery(getHorseFitness, token, { enabled: checkHealth, id: session?.horseId, size: refreshKey, keepPreviousData: true, retainOnFailure: true })
-  const mayRequestCancellation = groom && !readOnly && canRequestTrainingCancellation(session)
+  const mayRequestCancellation = groom && !readOnly && canRequestTrainingCancellation(session, undefined, rules)
   const cancelRequests = useApiQuery(listTrainingCancelRequests, token, { enabled: mayRequestCancellation, search: 'PENDING', keepPreviousData: true, retainOnFailure: true })
   const pendingCancellation = cancelRequests.data?.some((request) => sameTrainingId(request.sessionId, sessionId))
   const { reload: reloadSession } = detail
@@ -106,13 +120,14 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
   const stale = assignment.stale || detail.stale || health.stale || (mayRequestCancellation && cancelRequests.stale)
   const canComplete = !readOnly && Boolean(health.data) && !completionBlock
     && canCompleteTrainingSession(session, role, userId, trainerId, today)
-  const { exercise, load } = readSessionVolume(session?.volume)
+  const { exercise, load } = readSessionVolume(session)
   const showResults = role !== 'HORSE_OWNER' || Boolean(session?.evaluatedAt)
   const vitals = saved?.type === 'vitals' ? saved.result : session
   const vitalsRecordedAt = vitals?.vitalsRecordedAt ?? vitals?.recordedAt
   const hasVitals = vitalsConflict || saved?.type === 'vitals' || session?.vitalsStatus === 'RECORDED' || session?.vitalsRecordedAt != null
   const vitalsStatus = hasVitals ? 'RECORDED' : session?.vitalsStatus
-  const shiftStarted = hasTrainingShiftStarted(session)
+  const shiftStarted = hasTrainingShiftStarted(session, undefined, rules)
+  const windowMessage = planned && session.sessionDate === today && startWindowMessage(session, role, rules)
   const healthException = Boolean(health.data?.trainingLocked || blocked)
   const canCancel = responsible && (inProgress ? healthException : (planned || temporarilyBlocked) && (!shiftStarted || healthException))
 
@@ -122,10 +137,10 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
   const expiredVitals = needsVitals && vitalsStatus === 'OVERDUE'
   const simulationAccess = responsible || (groom && !noAssignment) || ['VETERINARIAN', 'CLUB_MANAGER'].includes(role)
   const actions = [
-    planned && !shiftStarted && !readOnly && canScheduleTrainingSession(plan.data, role, userId, today) && 'edit',
+    planned && !shiftStarted && !readOnly && canScheduleTrainingSession(plan.data, role, userId, today, undefined, rules) && 'edit',
     mayRequestCancellation && cancelRequests.data && (!cancelRequests.loading || action === 'requestCancel')
       && !pendingCancellation && !sessionConflict && 'requestCancel',
-    !readOnly && planned && (responsible || groom) && health.data && !blocked && session.sessionDate === today && 'start',
+    !readOnly && planned && (responsible || groom) && health.data && !blocked && !windowMessage && session.sessionDate === today && 'start',
     canComplete && 'complete',
     canCancel && 'cancel',
     canEvaluate && 'evaluate',
@@ -145,14 +160,14 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
     if (mayRequestCancellation) cancelRequests.reload()
   }
 
-  function handleSaved(result) {
+  function handleSaved(result, { autoStart }) {
     setSessionConflict('')
     if (action === 'requestCancel') {
       setAction('')
       cancelRequests.reload()
       return
     }
-    setSaved({ type: action, previous: detail.data, session: action === 'vitals' ? session : result, result })
+    setSaved({ type: action, autoStart, previous: detail.data, session: action === 'vitals' ? session : result, result })
     setAction('')
     if (onDone) onDone(result, { created: false })
     else detail.reload()
@@ -166,7 +181,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
       <header className="training-session-heading">
         <div>
           <h2 id="training-session-title">{session?.horseName || 'Chi tiết buổi tập'}</h2>
-          {session && <p>{session.horseCode} · {formatDate(session.sessionDate)} · {sessionTimeRange(session) || 'Chưa có giờ'}</p>}
+          {session && <p>{session.horseCode} · {formatDate(session.sessionDate)} · {sessionTimeRange(session, rules) || 'Chưa có giờ'}</p>}
           {session && <HorseServicePackage full token={token} horseId={session.horseId} />}
         </div>
         <button className="training-button" type="button" onClick={onBack}>Quay lại</button>
@@ -175,10 +190,11 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
       {noAssignment && <p className="training-session-empty" role="status">Buổi tập này không còn được giao cho bạn.</p>}
       {session && (
         <>
-          {simulationAccess && !readOnly && (
+          {simulationAccess && !readOnly && !planned && (
             <SessionSimulation key={session.id + session.status} ref={simulation} session={session} fitness={health.data} token={token} userId={userId}
-              canWrite={(planned || inProgress) && (responsible || groom) && !blocked && !stale && !!health.data}
-              autoStart={saved?.type === 'start'} blocked={Boolean(blocked || stale)} />
+              reviewing={action === 'complete' && canComplete}
+              canWrite={inProgress && (responsible || groom) && !blocked && !stale && !!health.data}
+              autoStart={saved?.autoStart} blocked={Boolean(blocked || stale)} />
           )}
           <dl className="training-session-details">
             <div><dt>Trạng thái</dt><dd>{planned && blocked
@@ -227,16 +243,17 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
           </p>}
           {saved?.type === 'vitals' && <Warnings messages={saved.result.alerts?.map((alert) =>
             `${alert.metricName} · ${alert.value} ${alert.unit} (ngưỡng ${alert.threshold} ${alert.unit})`)} />}
-          <Warnings messages={saved?.session?.warnings} />
+          <Warnings messages={saved?.session?.warnings} details={saved?.session?.warningDetails} />
           {checkTrainer && <QueryFeedback query={assignment} loadingText="Đang kiểm tra HLV phụ trách…" />}
           {canCheckPlan && <QueryFeedback query={plan} loadingText="Đang tải thông tin giáo án…" />}
           {!readOnly && ((planned && !health.data) || health.error) && <QueryFeedback query={health} loadingText="Đang kiểm tra điều kiện tập…" />}
+          {windowMessage && <p className="training-session-feedback" role="status">{windowMessage}</p>}
           {planned && blocked && <p className="training-error" role="alert">{blocked}</p>}
           {inProgress && completionBlock && <p className="training-error" role="alert">{completionBlock} HLV phụ trách cần dừng buổi và ghi lý do hủy.</p>}
           {inProgress && blocked && !completionBlock && <p className="training-session-feedback" role="status">
             Ngựa đang được theo dõi. Nếu đã tập xong, có thể xác nhận hoàn thành. HLV phụ trách có thể hủy buổi khi cần.
           </p>}
-          {planned && (responsible || groom) && session.sessionDate > today && <p className="training-session-feedback">Có thể xác nhận đã tập từ ngày tập.</p>}
+          {planned && (responsible || groom) && session.sessionDate > today && <p className="training-session-feedback">Chỉ có thể bắt đầu vào ngày đã lên lịch.</p>}
           {done && responsible && !session.evaluatedAt && !canEvaluate && <p className="training-session-feedback">Đã quá hạn 48 giờ để ghi đánh giá.</p>}
           {vitalsConflict && <p className="training-session-feedback" role="alert">Buổi tập này đã có sinh hiệu. Không thể nhập lần hai.</p>}
           {expiredVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi này.</p>}
@@ -280,7 +297,7 @@ function CreateSession({ token, plan, onBack, onDone }) {
       {saved ? (
         <div className="training-session-feedback">
           <p className="training-notice" role="status">Đã lên lịch buổi tập ngày {formatDate(saved.sessionDate)}.</p>
-          <Warnings messages={saved.warnings} />
+          <Warnings messages={saved.warnings} details={saved.warningDetails} />
           <button className="training-button training-button-primary" type="button" onClick={() => onDone(saved, { created: true })}>Xem buổi tập</button>
         </div>
       ) : (
@@ -294,8 +311,9 @@ function CreateSession({ token, plan, onBack, onDone }) {
 }
 
 export default function TrainingSchedule({ page, setPage, token, ownerHorseId, role, userId, horseIds, sessionId, sessionDate, initialAction, onSession, onBack, planToSchedule, onDone, onHorse, refreshKey, readOnly = false }) {
+  const rules = useTrainingRules()
   const [date, setDate] = useState(getOwnerToday)
-  if (planToSchedule && !readOnly && canScheduleTrainingSession(planToSchedule, role, userId, getOwnerToday())) {
+  if (planToSchedule && !readOnly && canScheduleTrainingSession(planToSchedule, role, userId, getOwnerToday(), undefined, rules)) {
     return <CreateSession key={planToSchedule.id} plan={planToSchedule} token={token} onBack={onBack} onDone={onDone} />
   }
   if (sessionId != null) {

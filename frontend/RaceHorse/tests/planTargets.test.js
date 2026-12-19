@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canApplyTemplate, horsePackageLabel, readTargets, readTemplate, trainingLimits } from '../src/features/training/planTargets.js'
+import { canApplyTemplate, checkHeavyPlanAge, horsePackageLabel, readTargets, readTemplate, trainingLimits } from '../src/features/training/planTargets.js'
 
 const catalog = { packages: [{ code: 'BASIC', maxSessionsPerWeek: 2 }, { code: 'ADVANCED', maxSessionsPerWeek: null }] }
 const targets = {
@@ -65,4 +65,16 @@ test('distance boundaries, order and total intensity remain required for both pa
     assert.throws(() => readTargets(fields({ minDistanceM: 500, maxDistanceM: 400 }), limits), /lớn hơn/)
     assert.throws(() => readTargets(fields({ mediumPct: 40 }), limits), /100%/)
   }
+})
+test('template age is optional and configured distance bounds apply to custom targets', () => {
+  const template = fields({ servicePackage: 'BASIC', minAgeYears: '' })
+  assert.equal(readTemplate(template, catalog).minAgeYears, null)
+  template.set('minAgeYears', '0')
+  assert.equal(readTemplate(template, catalog).minAgeYears, 0)
+  assert.throws(() => readTemplate(template, catalog, { min: 300, max: 5000 }), /300/)
+})
+test('heavy training uses the configured minimum age on the plan start date', () => {
+  assert.throws(() => checkHeavyPlanAge('2025-06-10', '2027-06-09', 10, 2), /chưa đủ 2 tuổi/)
+  assert.doesNotThrow(() => checkHeavyPlanAge('2025-06-10', '2027-06-10', 10, 2))
+  assert.doesNotThrow(() => checkHeavyPlanAge('2025-06-10', '2027-06-09', 0, 2))
 })

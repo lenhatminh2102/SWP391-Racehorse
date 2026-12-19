@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildTimeline, simulationProfile, clock, savedTimeline, simulationMetrics } from '../src/features/training/trainingTimeline.js'
+import { completionProgress, validSimulationTarget, buildTimeline, simulationProfile, clock, savedTimeline, simulationMetrics } from '../src/features/training/trainingTimeline.js'
 
 test('saved replay and the completed recording use the same simulated time and measurements', () => {
   const points = [
@@ -68,4 +68,14 @@ test('fitness from the existing API affects a new run without changing saved sam
   const saved = JSON.parse(JSON.stringify(points))
   assert.deepEqual(buildTimeline(saved[0].payload.profile), run)
   assert.deepEqual(simulationMetrics(savedTimeline(saved)), simulationMetrics(run))
+})
+test('a new simulation requires a known type and uses API bounds, saved samples retain their distance', () => {
+  const session = { intensity: 'LIGHT', distanceM: 600, workoutType: 'TRIAL' }
+  assert.equal(validSimulationTarget(session), true)
+  assert.equal(validSimulationTarget({ ...session, workoutType: null }), false)
+  assert.equal(validSimulationTarget(session, { workoutTypes: ['TRIAL'], distanceM: { min: 700, max: 5000 } }), false)
+  assert.equal(completionProgress({ hasData: false }), null)
+  const run = { runId: 'r', points: [{ elapsedMs: 50, payload: { distance: 599.99 } }], lastSavedElapsedMs: 50 }
+  assert.deepEqual(completionProgress(run), { runId: 'r', savedDistanceM: 599 })
+  assert.throws(() => completionProgress({ ...run, lastSavedElapsedMs: 90 }), /cự ly/)
 })

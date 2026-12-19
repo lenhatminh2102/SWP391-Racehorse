@@ -14,6 +14,14 @@ function readList(path, filters, options) {
   return apiRequest(query.size ? `${path}?${query}` : path, options)
 }
 
+export function getTrainingRules({ token, signal }) {
+  return apiRequest('/api/training/rules', { token, signal })
+}
+
+export function previewTrainingAssignee({ token, signal, id, search }) {
+  return readList(sessionsPath + '/assignee-preview', { horseId: id, date: search }, { token, signal })
+}
+
 export function listTrainingPlans({ token, signal, horseId, trainerId, phase, status, page, size }) {
   return readList(plansPath, { horseId, trainerId, phase, status, page, size }, { token, signal })
 }

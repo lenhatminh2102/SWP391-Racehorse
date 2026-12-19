@@ -2,9 +2,6 @@ import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { groomTrainingPath, ownerTrainingSessionId, readMedicalId } from '../../routes/workspaceRoutes.js'
 
 export const MIN_TRAINING_PLAN_DAYS = 7
-// System-wide bounds enforced by the backend for plans and sessions.
-export const MIN_TRAINING_DISTANCE_M = 200
-export const MAX_TRAINING_DISTANCE_M = 5000
 const MAX_SESSION_VOLUME_LENGTH = 100
 
 export function getEarliestTrainingPlanEndDate(startDate) {
@@ -28,87 +25,135 @@ export function formatTime(value) {
   return hour == null ? '' : [hour, minute ?? 0].map((part) => String(part).padStart(2, '0')).join(':')
 }
 
-export const shiftLabels = {
-  MORNING: 'Ca sáng · 08:00 – 12:00',
-  AFTERNOON: 'Ca chiều · 13:00 – 17:00',
+export const defaultRules = {
+  distanceM: { min: 200, max: 5000 },
+  shifts: [
+    { code: 'MORNING', start: '08:00', end: '12:00' },
+    { code: 'AFTERNOON', start: '13:00', end: '17:00' },
+  ],
+  workoutTypes: Object.keys(exerciseLabels),
+  startEarlyMinutes: 30,
 }
 
-const shiftStarts = { MORNING: '08:00', AFTERNOON: '13:00' }
-
-export function hasTrainingShiftStarted(session, now = Date.now()) {
-  const start = formatTime(session?.startTime) || shiftStarts[session?.shift] || shiftStarts.MORNING
-  return now >= Date.parse(`${session?.sessionDate}T${start}:00+07:00`)
+export function shiftLabel(shift) {
+  if (!shift) return ''
+  const name = shift.code === 'MORNING' ? 'Ca sáng' : 'Ca chiều'
+  return name + ' · ' + formatTime(shift.start) + ' – ' + formatTime(shift.end)
 }
 
-export function sessionShift(session) {
+function shiftFor(code, rules) {
+  return rules.shifts.find(shift => shift.code === code)
+}
+
+export function hasTrainingShiftStarted(session, now = Date.now(), rules = defaultRules) {
+  const shift = shiftFor(session?.shift, rules) || rules.shifts[0]
+  const start = formatTime(session?.startTime) || formatTime(shift.start)
+  return now >= Date.parse(session?.sessionDate + 'T' + start + ':00+07:00')
+}
+
+export function sessionShift(session, rules = defaultRules) {
   if (session?.shift) return session.shift
   const start = formatTime(session?.startTime)
-  return start ? (start < '13:00' ? 'MORNING' : 'AFTERNOON') : ''
+  if (!start) return ''
+  return start < formatTime(shiftFor('AFTERNOON', rules).start) ? 'MORNING' : 'AFTERNOON'
 }
 
-export function firstTrainingDate(plan, today, now = Date.now()) {
+export function startWindowMessage(session, role, rules, now = Date.now()) {
+  if (role !== 'GROOM' || session?.status !== 'PLANNED' || !session.sessionDate) return ''
+  const shift = shiftFor(sessionShift(session, rules), rules)
+  if (!shift) return ''
+  const day = session.sessionDate + 'T'
+  const opens = Date.parse(day + formatTime(shift.start) + ':00+07:00') - rules.startEarlyMinutes * 60000
+  const closes = Date.parse(day + formatTime(shift.end) + ':00+07:00')
+  if (now >= opens && now <= closes) return ''
+  const time = new Date(opens + 7 * 3600000).toISOString().slice(11, 16)
+  return 'Có thể bắt đầu từ ' + time + ' đến ' + formatTime(shift.end) + ' (giờ Việt Nam).'
+}
+
+export function firstTrainingDate(plan, today, now = Date.now(), rules = defaultRules) {
   if (plan?.startDate > today) return plan.startDate
-  if (!hasTrainingShiftStarted({ sessionDate: today, shift: 'AFTERNOON' }, now)) return today
+  if (!hasTrainingShiftStarted({ sessionDate: today, shift: 'AFTERNOON' }, now, rules)) return today
   return new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10)
 }
 
-export function sessionTimeRange(session) {
-  if (shiftLabels[session.shift]) return shiftLabels[session.shift]
+export function sessionTimeRange(session, rules = defaultRules) {
+  const shift = shiftFor(session.shift, rules)
+  if (shift) return shiftLabel(shift)
   const start = formatTime(session.startTime)
   const end = formatTime(session.endTime)
   return start && end ? start + ' – ' + end : start
 }
 
-function volumePrefix(exercise) {
-  return exercise ? '[' + exercise + '] ' : ''
+export function remainingTrainingVolumeChars(load) {
+  return MAX_SESSION_VOLUME_LENGTH - load.trim().length
 }
 
-export function remainingTrainingVolumeChars(exercise, load) {
-  return MAX_SESSION_VOLUME_LENGTH - volumePrefix(exercise).length - load.trim().length
-}
-
-export function buildTrainingSessionRequest(form, session, now = Date.now()) {
+export function buildTrainingSessionRequest(form, session, now = Date.now(), rules = defaultRules) {
   const sessionDate = form.get('sessionDate')
   const shift = form.get('shift')
   if (!sessionDate) throw new Error('Vui lòng chọn ngày tập.')
-  if (!Object.hasOwn(shiftLabels, shift)) throw new Error('Vui lòng chọn ca tập.')
-  if (hasTrainingShiftStarted({ sessionDate, shift }, now)) throw new Error('Ca tập này đã bắt đầu hoặc đã qua. Hãy chọn ca khác.')
-  const load = (form.get('volume') ?? '').trim()
-  const exercise = form.get('exercise') ?? readSessionVolume(session?.volume).exercise
-  const remaining = remainingTrainingVolumeChars(exercise, load)
+  if (!shiftFor(shift, rules)) throw new Error('Vui lòng chọn ca tập.')
+  if (hasTrainingShiftStarted({ sessionDate, shift }, now, rules)) throw new Error('Ca tập này đã bắt đầu hoặc đã qua. Hãy chọn ca khác.')
+  const volume = (form.get('volume') ?? '').trim()
+  const workoutType = form.get('exercise') ?? readSessionVolume(session).exercise
+  if (!rules.workoutTypes.includes(workoutType) || !Object.hasOwn(exerciseLabels, workoutType)) throw new Error('Vui lòng chọn loại bài tập.')
+  const remaining = remainingTrainingVolumeChars(volume)
   if (remaining < 0) throw new Error(`Vui lòng rút ngắn mô tả khối lượng thêm ${-remaining} ký tự.`)
-  const volume = (volumePrefix(exercise) + load).trimEnd()
+  const distanceM = Number(form.get('distanceM'))
+  const { min, max } = rules.distanceM
+  if (!Number.isInteger(distanceM) || distanceM < min || distanceM > max) {
+    throw new Error('Cự ly phải từ ' + min + ' đến ' + max + ' m.')
+  }
   return {
     sessionDate,
     shift,
-    distanceM: Number(form.get('distanceM')),
+    distanceM,
+    workoutType,
     volume: volume || null,
     surface: form.get('surface'),
     intensity: form.get('intensity'),
   }
 }
 
-export function readSessionVolume(volume) {
-  const match = /^\[(ENDURANCE|SPEED|TRIAL)(?: \d{2}:\d{2})?\](?: (.*))?$/s.exec(volume || '')
+export function readSessionVolume(session) {
+  const volume = session?.volume || ''
+  if (session?.workoutType) return { exercise: session.workoutType, load: volume }
+  // Older FE versions stored a bracketed code, sometimes with the start time.
+  const match = /^\[(ENDURANCE|SPEED|TRIAL)(?: \d{2}:\d{2})?\](?: (.*))?$/s.exec(volume)
+    || /^\s*(ENDURANCE|SPEED|TRIAL)\s*\|\s*(.*)$/is.exec(volume)
   return match
-    ? { exercise: match[1], load: match[2] || '' }
-    : { exercise: '', load: volume || '' }
+    ? { exercise: match[1].toUpperCase(), load: match[2] || '' }
+    : { exercise: '', load: volume }
+}
+
+export function buildCompletionBody(session, progress, note) {
+  const completionNote = note?.trim()
+  if (completionNote?.length > 1000) throw new Error('Ghi chú tối đa 1.000 ký tự.')
+  if (progress && progress.savedDistanceM < session.distanceM && !completionNote) {
+    throw new Error('Vui lòng nhập lý do kết thúc sớm.')
+  }
+  if (completionNote) return { ...progress, completionNote }
+  return progress || undefined
 }
 
 export function sameTrainingId(first, second) {
   return first != null && second != null && String(first) === String(second)
 }
 
-export function canScheduleTrainingSession(plan, role, userId, today = getOwnerToday(), now = Date.now()) {
-  if (plan?.status !== 'ACTIVE' || !plan.endDate || plan.endDate < firstTrainingDate(plan, today, now)) return false
+export function canScheduleTrainingSession(plan, role, userId, today = getOwnerToday(), now = Date.now(), rules = defaultRules) {
+  if (plan?.status !== 'ACTIVE' || !plan.endDate || plan.endDate < firstTrainingDate(plan, today, now, rules)) return false
   return role === 'CLUB_MANAGER' || (role === 'HEAD_TRAINER' && sameTrainingId(plan.trainerId, userId))
 }
 
-export function canRequestTrainingCancellation(session, now = Date.now()) {
-  return Boolean(session?.sessionDate) && ['PLANNED', 'BLOCKED'].includes(session.status) && !hasTrainingShiftStarted(session, now)
+export function canRequestTrainingCancellation(session, now = Date.now(), rules = defaultRules) {
+  return Boolean(session?.sessionDate) && ['PLANNED', 'BLOCKED'].includes(session.status) && !hasTrainingShiftStarted(session, now, rules)
 }
 
 export const trainingConflictMessages = {
+  SESSION_NOT_STARTED: 'Buổi tập chưa bắt đầu. Hãy bắt đầu trước khi ghi mô phỏng hoặc hoàn thành.',
+  SESSION_NOT_IN_PROGRESS: 'Buổi tập không còn ở trạng thái đang thực hiện.',
+  SESSION_ALREADY_COMPLETED: 'Buổi tập đã được xác nhận hoàn thành.',
+  SIMULATION_SESSION_CLOSED: 'Buổi tập đã đóng. Hãy tải lại để xem kết quả.',
   CANCEL_REQUEST_EXISTS: 'Buổi tập này đã có yêu cầu hủy đang chờ HLV xử lý.',
   CANCEL_REQUEST_CLOSED: 'Yêu cầu đã được xử lý hoặc hết hiệu lực.',
   SESSION_STARTED: 'Ca tập đã bắt đầu, không thể hủy theo yêu cầu.',
@@ -154,7 +199,7 @@ export function canEvaluateTrainingSession(session, now) {
 }
 
 export function canCompleteTrainingSession(session, role, userId, trainerId, today) {
-  if (!['PLANNED', 'IN_PROGRESS'].includes(session?.status) || !(session.sessionDate <= today)) return false
+  if (session?.status !== 'IN_PROGRESS' || !(session.sessionDate <= today)) return false
   if (role === 'GROOM') return sameTrainingId(session.groomId, userId)
   return role === 'HEAD_TRAINER' && sameTrainingId(trainerId, userId)
 }

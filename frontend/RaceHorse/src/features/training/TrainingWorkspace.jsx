@@ -15,6 +15,8 @@ import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath, readMedical
 import ManagerTraining from '../../pages/club-manager/ManagerTraining.jsx'
 import { vitalsLabels } from './sessionFormat.js'
 import SimulationHistory from './SimulationHistory.jsx'
+import TrainingRulesProvider from './TrainingRulesProvider.jsx'
+import { useTrainingRules } from './trainingConfig.js'
 import TrainingPlans from './TrainingPlans.jsx'
 import { OwnerPagination } from './SessionFeedback.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
@@ -131,6 +133,7 @@ function PendingVitals({ token, onSession }) {
 }
 
 function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onCreatePlan, assignedHorses, assignedHorseIds, personal }) {
+  const rules = useTrainingRules()
   const dashboard = useApiQuery(getTrainingDashboard, token)
   const uncovered = useApiQuery(listUncoveredHorses, token)
   const data = dashboard.data
@@ -159,7 +162,7 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
             </div>
             {sessions.length === 0 && <p className="training-placeholder">Chưa có buổi tập trong ngày.</p>}
             <ul className="training-list">{sessions.map((item) => {
-              const time = sessionTimeRange(item)
+              const time = sessionTimeRange(item, rules)
               const health = restrictions.get(String(item.horseId))
               const blocked = item.status === 'PLANNED' && health && trainingRestriction(health, item.intensity, 'start', item.sessionDate)
               const assess = assignedHorseIds?.has(String(item.horseId)) && canEvaluateTrainingSession(item)
@@ -604,8 +607,11 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
       {view === 'fitness' && (!owner || horse) && <FitnessView canViewSimulations={role === 'CLUB_MANAGER' || role === 'VETERINARIAN' || (trainer && assignedHorseIds?.has(String(displayedHorseId)))} page={ownerPage} setPage={setOwnerPage} ownerHorse={horse} token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
     </div>
   )
+  const content = ['plans', 'schedule', 'session', 'cancel-requests', 'overview'].includes(view)
+    ? <TrainingRulesProvider token={token}>{workspace}</TrainingRulesProvider>
+    : workspace
 
-  if (!staffRole) return workspace
+  if (!staffRole) return content
 
   function resetSelection() {
     setSelectedPlanId(null)
@@ -628,7 +634,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   return (
     <DashboardShell className="training-staff" role={staffRole} home={getWorkspacePath(role)} onNavigate={resetSelection} navigation={navigation} page={medicalPage || (profile ? 'profile' : activeTab)}
       mainId="training-main" actions={<StaffTrainingAccount user={user} roleLabel={staffRole} token={token} profile={profile} />}>
-      {children ?? (profile ? <StaffProfile user={user} /> : workspace)}
+      {children ?? (profile ? <StaffProfile user={user} /> : content)}
     </DashboardShell>
   )
 }

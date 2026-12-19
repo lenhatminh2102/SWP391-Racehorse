@@ -2,7 +2,8 @@ import { createContext, useContext, useId, useState } from 'react'
 import { packageLabel } from '../../../api/packageFields.js'
 import { packageCodes, targetFields } from './planTargets.js'
 import { dateNumber, formatDate } from './sessionFormat.js'
-import { MAX_TRAINING_DISTANCE_M, MIN_TRAINING_DISTANCE_M, shiftLabels } from './trainingRules.js'
+import { useTrainingRules } from './trainingConfig.js'
+import { shiftLabel } from './trainingRules.js'
 
 const FieldErrors = createContext({})
 
@@ -67,6 +68,7 @@ export function PackageOptions() {
 }
 
 export function TargetFields({ initial, limits, onPackageChange, editingPlan = false, awaitingLimits = false }) {
+  const { distanceM, minAgeHeavyYears } = useTrainingRules()
   const template = Boolean(onPackageChange)
   const { basic, maxSessions } = limits
   const errors = useContext(FieldErrors)
@@ -94,13 +96,17 @@ export function TargetFields({ initial, limits, onPackageChange, editingPlan = f
         <small>Dùng cho giáo án đầu tiên sau khi gỡ khóa huấn luyện.</small>
       </label>
     </>}
-    {targetFields.map(([key, label, min, max]) => {
+    {targetFields(distanceM).map(([key, label, min, max]) => {
       const weekly = key === 'sessionsPerWeek'
       const locked = basic && key === 'heavyPct'
       return <label className="training-field" key={key}>{label}
-        <PlanControl type="number" name={key} min={min} max={weekly ? maxSessions : max} required
+        <PlanControl type="number" name={key} min={min} max={weekly ? maxSessions : max} required={key !== 'minAgeYears'}
           value={locked ? 0 : values[key] ?? ''} readOnly={locked} disabled={editingPlan && key === 'minAgeYears'}
           onChange={event => setValues({ ...values, [key]: event.target.value })} />
+        {key === 'minAgeYears' && !editingPlan && <small>
+          {template ? 'Có thể để trống.' : 'Để trống để dùng tuổi tối thiểu của mẫu.'}
+          {!basic && minAgeHeavyYears != null && ` Bài Nặng yêu cầu từ ${minAgeHeavyYears} tuổi.`}
+        </small>}
         {weekly && !awaitingLimits && !errors.sessionsPerWeek && <small aria-live="polite" className={sessions > maxSessions ? 'plan-field-error' : undefined}>
           {sessions > maxSessions ? `Giảm số buổi xuống tối đa ${maxSessions} buổi mỗi tuần.` : `Từ 1 đến ${maxSessions} buổi mỗi tuần.`}
         </small>}
@@ -109,13 +115,14 @@ export function TargetFields({ initial, limits, onPackageChange, editingPlan = f
     })}
     <output className="training-ratio" data-valid={sum === 100}>Tổng tỷ lệ {sum}% / 100%</output>
     <p className="training-plans-wide training-ratio-help" aria-live="polite">
-      Cự ly từ {dateNumber.format(MIN_TRAINING_DISTANCE_M)} đến {dateNumber.format(MAX_TRAINING_DISTANCE_M)} m. Tỷ lệ là mục tiêu phân bổ số buổi theo cường độ.
+      Cự ly từ {dateNumber.format(distanceM.min)} đến {dateNumber.format(distanceM.max)} m. Tỷ lệ là mục tiêu phân bổ số buổi theo cường độ.
       {exact && ` Với ${sessions} buổi mỗi tuần, mục tiêu là ${counts[0]} buổi nhẹ, ${counts[1]} buổi vừa và ${counts[2]} buổi nặng.`}
     </p>
   </>
 }
 
 export function PlanError({ error, onReload, onEditTemplate }) {
+  const { shifts } = useTrainingRules()
   if (!error) return null
   const fields = Object.values(error.fields || {})
   return <div role="alert" className="training-error">
@@ -123,7 +130,7 @@ export function PlanError({ error, onReload, onEditTemplate }) {
     {error.code === 'TEMPLATE_PACKAGE_REQUIRED' && onEditTemplate &&
       <button type="button" className="training-button" onClick={onEditTemplate}>Mở mẫu để chọn gói</button>}
     {error.code === 'PLAN_SESSIONS_OUT_OF_RANGE' && Array.isArray(error.details) && error.details.filter(Boolean).map(({ sessionId, date, shift, reason }) =>
-      <p key={sessionId}>Buổi #{sessionId} · {formatDate(typeof date === 'string' ? date : '')} · {shiftLabels[shift] || shift || 'Chưa rõ ca'} — {reason}</p>)}
+      <p key={sessionId}>Buổi #{sessionId} · {formatDate(typeof date === 'string' ? date : '')} · {shiftLabel(shifts.find(item => item.code === shift)) || 'Chưa rõ ca'} — {reason}</p>)}
     {onReload && ['PLAN_VERSION_CONFLICT', 'TEMPLATE_VERSION_CONFLICT'].includes(error.code) &&
       <button type="button" className="training-button" onClick={onReload}>Bỏ bản nháp và tải lại</button>}
   </div>

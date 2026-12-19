@@ -1,14 +1,17 @@
 import { useCallback, useState } from 'react'
 import { createTrainingTemplate, listTrainingTemplates, updateTrainingPlan, updateTrainingTemplate } from '../../../api/trainingService.js'
+import { getHorse } from '../../../api/horseService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
-import { compareTemplates, horsePackageLabel, packageCodes, readTargets, readTemplate, trainingLimits } from './planTargets.js'
+import { checkHeavyPlanAge, compareTemplates, horsePackageLabel, packageCodes, readTargets, readTemplate, trainingLimits } from './planTargets.js'
 import { PackageOptions, PlanControl, PlanForm, PlanError, TargetFields, TargetSummary } from './PlanFields.jsx'
 import { formatDate } from './sessionFormat.js'
 import { getEarliestTrainingPlanEndDate } from './trainingRules.js'
+import { useTrainingRules } from './trainingConfig.js'
 
 export function PlanEditor({ token, initial, editingPlan = false, onCancel, onSaved, onReload, onDraft }) {
+  const { distanceM, minAgeHeavyYears } = useTrainingRules()
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
   const editing = initial.id != null
@@ -23,9 +26,13 @@ export function PlanEditor({ token, initial, editingPlan = false, onCancel, onSa
     setPending(true)
     setError(null)
     try {
-      const body = editingPlan ? readTargets(form, { ...limits, includeAge: false }) : readTemplate(form, catalog.data)
+      const body = editingPlan ? readTargets(form, { ...limits, distanceM, includeAge: false }) : readTemplate(form, catalog.data, distanceM)
       if (editing) body.version = initial.version
       if (editingPlan) {
+        if (body.heavyPct > 0) {
+          const horse = await getHorse({ token, id: initial.horseId })
+          checkHeavyPlanAge(horse.birthDate, initial.startDate, body.heavyPct, minAgeHeavyYears)
+        }
         body.endDate = form.get('endDate')
         body.goal = form.get('goal').trim()
       }

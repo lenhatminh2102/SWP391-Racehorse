@@ -1,9 +1,9 @@
 import settings from './simulationSettings.json' with { type: 'json' }
-import { MAX_TRAINING_DISTANCE_M, MIN_TRAINING_DISTANCE_M, readSessionVolume, sameTrainingId } from './trainingRules.js'
+import { defaultRules, exerciseLabels, readSessionVolume, sameTrainingId } from './trainingRules.js'
 
 // Animation only. Keep raw measurements out of the simulation payload.
-export function simulationProfile(session, fitness) {
-  if (!sameTrainingId(session.horseId, fitness?.horseId) || !validSimulationTarget(session)) return null
+export function simulationProfile(session, fitness, rules = defaultRules) {
+  if (!sameTrainingId(session.horseId, fitness?.horseId) || !validSimulationTarget(session, rules)) return null
   const { distanceM, intensity } = session
   const { curve, maxAdjustment } = settings
   const pace = settings.paceKmh[intensity]
@@ -17,7 +17,7 @@ export function simulationProfile(session, fitness) {
   const reference = curve.baseBpm + curve.bpmPerKmh * pace
   const effort = previous ? settings.historyShare * limit(previous.heartRateBpm / reference - 1) : 0
   return {
-    ...curve, distanceM, intensity, exercise: readSessionVolume(session.volume).exercise,
+    ...curve, distanceM, intensity, exercise: readSessionVolume(session).exercise,
     paceKmh: pace * condition / load,
     bpmPerKmh: curve.bpmPerKmh * Math.sqrt(load / condition) * (1 + effort),
     usesWeight, usesHistory: Boolean(previous),
@@ -39,12 +39,33 @@ function effort(progress, profile) {
   return profile.startEffort + warmup * cooldown * (1 - profile.startEffort + intervals)
 }
 
-export function validSimulationTarget({ distanceM, intensity }) {
-  return Object.hasOwn(settings.paceKmh, intensity) && Number.isFinite(distanceM) && distanceM >= MIN_TRAINING_DISTANCE_M && distanceM <= MAX_TRAINING_DISTANCE_M
+export function validSimulationTarget(session, rules = defaultRules) {
+  const { distanceM, intensity } = session
+  const { exercise } = readSessionVolume(session)
+  return Object.hasOwn(settings.paceKmh, intensity) && Number.isFinite(distanceM)
+    && distanceM >= rules.distanceM.min && distanceM <= rules.distanceM.max
+    && rules.workoutTypes.includes(exercise) && Object.hasOwn(exerciseLabels, exercise)
+}
+
+export function completionProgress(run) {
+  if (!run?.runId) {
+    if (run?.hasData === false) return null
+    throw new Error('Chưa xác định được lượt mô phỏng. Hãy tải lại.')
+  }
+  const last = run.points?.at(-1)
+  if (!last && run.hasData === false) return { runId: run.runId, savedDistanceM: 0 }
+  const distance = last?.payload?.distance
+  if (!Number.isFinite(distance) || distance < 0 || last.elapsedMs !== run.lastSavedElapsedMs) {
+    throw new Error('Chưa xác định được cự ly đã lưu. Hãy tải lại lượt mô phỏng.')
+  }
+  // A fraction short of the target still requires an early finish reason.
+  return { runId: run.runId, savedDistanceM: Math.floor(distance) }
 }
 
 export function buildTimeline(profile) {
-  if (!profile || !validSimulationTarget(profile)) return []
+  // A saved profile keeps its original target if the configured bounds change.
+  if (!profile || !Object.hasOwn(settings.paceKmh, profile.intensity)
+      || !Number.isFinite(profile.distanceM) || profile.distanceM <= 0) return []
   const { distanceM, stepMs, paceKmh: pace, warmup, accelerationEnd, cooldown } = profile
   if (![pace, stepMs, profile.startBpm, profile.baseBpm, profile.bpmPerKmh, profile.heartResponse,
     profile.startEffort, profile.speedCycles, profile.enduranceCycles].every(n => Number.isFinite(n) && n > 0)

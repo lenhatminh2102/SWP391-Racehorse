@@ -3,7 +3,8 @@ import { approveTrainingCancellation, listTrainingCancelRequests, rejectTraining
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { QueryFeedback } from './SessionFeedback.jsx'
 import { formatDate } from './sessionFormat.js'
-import { hasTrainingShiftStarted, shiftLabels, trainingConflictMessages } from './trainingRules.js'
+import { useTrainingRules } from './trainingConfig.js'
+import { hasTrainingShiftStarted, shiftLabel, trainingConflictMessages } from './trainingRules.js'
 import { useTrainingRefresh } from './useTrainingRefresh.js'
 
 const statuses = {
@@ -14,6 +15,7 @@ const statuses = {
 }
 
 function RequestDecision({ token, request, onDecision, stale }) {
+  const rules = useTrainingRules()
   const [action, setAction] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -21,12 +23,12 @@ function RequestDecision({ token, request, onDecision, stale }) {
   const approving = action === 'approve'
   const cancelable = ['PLANNED', 'BLOCKED'].includes(request.sessionStatus)
   // Legacy requests have no start time or shift. Only the server knows their exact cutoff.
-  const started = request.shift && hasTrainingShiftStarted(request)
+  const started = request.shift && hasTrainingShiftStarted(request, undefined, rules)
 
   async function submit(event) {
     event.preventDefault()
     if (submitting.current || stale) return
-    if (approving && request.shift && hasTrainingShiftStarted(request)) {
+    if (approving && request.shift && hasTrainingShiftStarted(request, undefined, rules)) {
       setAction('')
       onDecision(trainingConflictMessages.SESSION_STARTED, true)
       return
@@ -85,6 +87,7 @@ function RequestDecision({ token, request, onDecision, stale }) {
 }
 
 export default function TrainingCancelRequests({ token, role, onSession }) {
+  const rules = useTrainingRules()
   const [status, setStatus] = useState(role === 'HEAD_TRAINER' ? 'PENDING' : '')
   const [result, setResult] = useState(null)
   const query = useApiQuery(listTrainingCancelRequests, token, { search: status, keepPreviousData: true, retainOnFailure: true })
@@ -119,7 +122,7 @@ export default function TrainingCancelRequests({ token, role, onSession }) {
           <li key={request.id}>
             <div>
               <strong>{request.horseName} · {statuses[request.status] || request.statusLabel}</strong>
-              <small>{[request.horseCode, formatDate(request.sessionDate), shiftLabels[request.shift], role !== 'GROOM' && request.groomName].filter(Boolean).join(' · ')}</small>
+              <small>{[request.horseCode, formatDate(request.sessionDate), shiftLabel(rules.shifts.find(item => item.code === request.shift)), role !== 'GROOM' && request.groomName].filter(Boolean).join(' · ')}</small>
               <p>Lý do xin hủy: {request.reason}</p>
               {request.handledByName && <small>Người xử lý: {request.handledByName}</small>}
               {request.handleNote && <p>Phản hồi: {request.handleNote}</p>}

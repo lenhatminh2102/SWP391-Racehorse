@@ -17,7 +17,8 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import TrainingTemplates, { PlanEditor } from './TrainingTemplates.jsx'
 import { PlanControl, PlanForm, PlanError, TargetFields, TargetSummary } from './PlanFields.jsx'
-import { canApplyTemplate, compareTemplates, horsePackageLabel, readTargets, trainingLimits } from './planTargets.js'
+import { useTrainingRules } from './trainingConfig.js'
+import { canApplyTemplate, checkHeavyPlanAge, compareTemplates, horsePackageLabel, readTargets, trainingLimits } from './planTargets.js'
 import './TrainingPlans.css'
 
 const planStatuses = { ACTIVE: 'Đang áp dụng', CLOSED: 'Đã đóng' }
@@ -58,6 +59,7 @@ async function requiresRecovery({ id, token, signal }) {
 }
 
 function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, onCancel, onSaved, onEditTemplate }) {
+  const rules = useTrainingRules()
   const templates = useApiQuery(listTrainingTemplates, token)
   const horses = assignedHorses?.filter((horse) => !trainingRestriction(horse))
   const [horseChoice, setHorseChoice] = useState(initialHorseId == null ? '' : String(initialHorseId))
@@ -90,7 +92,7 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
     setSelectionNote('')
     if (template && (!validTemplate || !canApplyTemplate(template, next?.servicePackage))) {
       setTemplateId('')
-      if (validTemplate) setSelectionNote('Đã bỏ mẫu Nâng cao. Ngựa gói Cơ bản chỉ dùng được mẫu Cơ bản.')
+      if (validTemplate && next?.servicePackage === 'BASIC') setSelectionNote('Đã bỏ mẫu Nâng cao. Ngựa gói Cơ bản chỉ dùng được mẫu Cơ bản.')
     }
   }
 
@@ -114,7 +116,8 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
     setPending(true)
     setError('')
     try {
-      const overrides = custom ? readTargets(fields, limits) : {}
+      const overrides = custom ? readTargets(fields, { ...limits, distanceM: rules.distanceM }) : {}
+      checkHeavyPlanAge(selectedHorse.birthDate, startDate, overrides.heavyPct ?? template.heavyPct, rules.minAgeHeavyYears)
       const fitness = await getHorseFitness({ token, id: selectedHorse.id })
       const restriction = trainingRestriction(fitness)
       if (restriction) throw new Error(restriction)
@@ -150,6 +153,7 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
                 {horse.name} ({horse.code}) · {horsePackageLabel(horse.servicePackage)}
               </option>)}
             </PlanControl>
+            {selectedHorse && !horsePackage && <small role="status">Ngựa chưa có thông tin gói. Hãy kiểm tra với quản lý trước khi áp dụng mẫu.</small>}
             {!selectedHorse && template?.servicePackage === 'ADVANCED' && <small>Ngựa gói Cơ bản không thể áp dụng mẫu Nâng cao.</small>}
           </label>
           <label className="training-field">
@@ -204,14 +208,15 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
 }
 
 function PlanSessions({ title, sessions, empty, onSession }) {
+  const rules = useTrainingRules()
   return (
     <section className="training-plans-sessions">
       <h3>{title}</h3>
       {sessions.length === 0 ? <p className="training-plans-empty">{empty}</p> : (
         <ul className="training-plans-rows">
           {sessions.map((session) => {
-            const { exercise } = readSessionVolume(session.volume)
-            const time = sessionTimeRange(session)
+            const { exercise } = readSessionVolume(session)
+            const time = sessionTimeRange(session, rules)
             return (
               <li key={session.id}>
                 <div>
@@ -230,6 +235,7 @@ function PlanSessions({ title, sessions, empty, onSession }) {
 }
 
 function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, onClosed, onUpdated, onHorse }) {
+  const rules = useTrainingRules()
   const [editing, setEditing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [pending, setPending] = useState(false)
@@ -245,7 +251,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const responsible = role === 'HEAD_TRAINER' && sameTrainingId(plan?.trainerId, userId)
   const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
   const today = getOwnerToday()
-  const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today)
+  const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today, undefined, rules)
   const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: showScheduleAction })
   const restriction = fitness.data ? trainingRestriction(fitness.data, 'LIGHT', 'chooseDate') : ''
 

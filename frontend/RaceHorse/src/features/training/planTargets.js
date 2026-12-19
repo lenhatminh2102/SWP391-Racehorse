@@ -1,5 +1,5 @@
 import { packageLabel, servicePackages } from '../../../api/packageFields.js'
-import { MAX_TRAINING_DISTANCE_M, MIN_TRAINING_DISTANCE_M } from './trainingRules.js'
+import { defaultRules } from './trainingRules.js'
 
 export const packageCodes = Object.keys(servicePackages)
 const weeklyLimit = 14
@@ -25,27 +25,42 @@ export function trainingLimits(code, catalog) {
   return { basic, maxSessions: cap > 0 ? Math.min(cap, weeklyLimit) : weeklyLimit }
 }
 
-export const targetFields = [
-  ['minAgeYears', 'Tuổi tối thiểu', 0, 30],
-  ['sessionsPerWeek', 'Số buổi mỗi tuần', 1, weeklyLimit],
-  ['minDistanceM', 'Cự ly tối thiểu (m)', MIN_TRAINING_DISTANCE_M, MAX_TRAINING_DISTANCE_M],
-  ['maxDistanceM', 'Cự ly tối đa (m)', MIN_TRAINING_DISTANCE_M, MAX_TRAINING_DISTANCE_M],
-  ['lightPct', 'Nhẹ (%)', 0, 100],
-  ['mediumPct', 'Vừa (%)', 0, 100],
-  ['heavyPct', 'Nặng (%)', 0, 100],
-]
+export function targetFields(distanceM = defaultRules.distanceM) {
+  return [
+    ['minAgeYears', 'Tuổi tối thiểu (năm)', 0, 30],
+    ['sessionsPerWeek', 'Số buổi mỗi tuần', 1, weeklyLimit],
+    ['minDistanceM', 'Cự ly tối thiểu (m)', distanceM.min, distanceM.max],
+    ['maxDistanceM', 'Cự ly tối đa (m)', distanceM.min, distanceM.max],
+    ['lightPct', 'Nhẹ (%)', 0, 100],
+    ['mediumPct', 'Vừa (%)', 0, 100],
+    ['heavyPct', 'Nặng (%)', 0, 100],
+  ]
+}
 
 function fieldError(key, message) {
   return Object.assign(new Error(message), { fields: { [key]: message } })
 }
 
-export function readTargets(form, { includeAge = true, basic = false, maxSessions = weeklyLimit } = {}) {
+export function checkHeavyPlanAge(birthDate, startDate, heavyPct, minAgeHeavyYears) {
+  if (!birthDate || !startDate || !heavyPct || minAgeHeavyYears == null) return
+  const years = Number(startDate.slice(0, 4)) - Number(birthDate.slice(0, 4))
+  const age = years - (startDate.slice(5, 10) < birthDate.slice(5, 10) ? 1 : 0)
+  if (age < minAgeHeavyYears) {
+    throw fieldError('heavyPct', `Ngựa chưa đủ ${minAgeHeavyYears} tuổi vào ngày bắt đầu giáo án. Hãy đặt tỷ lệ Nặng bằng 0%.`)
+  }
+}
+
+export function readTargets(form, { includeAge = true, distanceM, basic = false, maxSessions = weeklyLimit } = {}) {
   const targets = { name: form.get('name')?.trim() }
   if (!targets.name) throw fieldError('name', 'Vui lòng nhập tên giáo án.')
-  for (const [key, label, min, limit] of targetFields) {
+  for (const [key, label, min, limit] of targetFields(distanceM)) {
     if (!includeAge && key === 'minAgeYears') continue
     const max = key === 'sessionsPerWeek' ? maxSessions : limit
     const value = form.get(key)
+    if (key === 'minAgeYears' && !value?.trim()) {
+      targets.minAgeYears = null
+      continue
+    }
     const number = Number(value)
     if (!value?.trim() || !Number.isInteger(number) || number < min || number > max) {
       throw fieldError(key, `${label} phải là số nguyên từ ${min} đến ${max}.`)
@@ -60,8 +75,8 @@ export function readTargets(form, { includeAge = true, basic = false, maxSession
   return targets
 }
 
-export function readTemplate(form, catalog) {
+export function readTemplate(form, catalog, distanceM) {
   const servicePackage = form.get('servicePackage')
   if (!packageCodes.includes(servicePackage)) throw fieldError('servicePackage', 'Vui lòng chọn gói cho mẫu.')
-  return { ...readTargets(form, trainingLimits(servicePackage, catalog)), servicePackage, recovery: form.has('recovery') }
+  return { ...readTargets(form, { ...trainingLimits(servicePackage, catalog), distanceM }), servicePackage, recovery: form.has('recovery') }
 }

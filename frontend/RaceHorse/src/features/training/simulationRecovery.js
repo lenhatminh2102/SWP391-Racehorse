@@ -29,7 +29,7 @@ export async function loadSessionRun(getSimulation, options, userId, sessionStat
   const current = await getSimulation(options)
   if (signal?.aborted || userId == null) return current
   const pending = readRun(userId, id)
-  if (!['PLANNED', 'IN_PROGRESS'].includes(sessionStatus)) {
+  if (sessionStatus !== 'IN_PROGRESS') {
     forgetRun(userId, id, pending)
     return current
   }
