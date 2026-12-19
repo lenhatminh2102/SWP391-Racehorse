@@ -123,23 +123,43 @@
 }
 
 .ops .op-filters button[aria-pressed=true] { background: var(--accent); color: white; border-color: var(--accent); }
-.ops .op-stock { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
-.ops .op-stock h2 { padding: 14px 20px; background: #f8f1e8; border-bottom: 1px solid var(--line); }
-.ops .op-stock h2 small { margin-left: 6px; font-weight: 500; }
-.ops .op-stock table { width: 100%; border-collapse: collapse; overflow-wrap: normal; }
-.ops .op-stock :is(th,td) { padding: 8px 20px; text-align: left; vertical-align: middle; }
-.ops .op-stock th { font-size: .82rem; font-weight: 600; color: var(--muted); }
-.ops .op-stock td { border-top: 1px solid var(--line); height: 44px; }
-.ops .op-stock td:first-child small { display: block; font-size: .78rem; }
-.ops .op-stock .op-number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ops .op-stock tr[data-attention=true] { background: #fff3ea; }
+.ops .op-table { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
+.ops .op-table h2 { padding: 14px 20px; background: #f8f1e8; border-bottom: 1px solid var(--line); }
+.ops .op-table h2 small { margin-left: 6px; font-weight: 500; }
+.ops .op-table table { width: 100%; border-collapse: collapse; overflow-wrap: normal; }
+.ops .op-tools:empty { display: none; }
+.ops .op-table :is(th,td) { padding: 8px 12px; text-align: left; vertical-align: middle; }
+.ops .op-table th { font-size: .82rem; font-weight: 600; color: var(--muted); }
+.ops .op-table td { border-top: 1px solid var(--line); height: 44px; }
+.ops .op-table td small { display: block; font-size: .78rem; }
+.ops .op-table :is(th,td):first-child { padding-left: 20px; }
+.ops .op-table :is(th,td):last-child { padding-right: 20px; }
+.ops .op-table .op-action { text-align: right; }
+.ops .op-table :is(.op-action button, .op-badge, time) { white-space: nowrap; }
+.ops .op-action .op-tools { justify-content: flex-end; flex-wrap: nowrap; }
+.ops .op-in { color: #345329; }
+.ops .op-out { color: #95421c; }
+.ops .op-table .op-number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ops .op-table tr[data-attention=true] { background: #fff3ea; }
 .ops .op-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px; background: #95421c; color: #fff; font-size: .78rem; font-weight: 650; }
+.ops td > div > .op-badge:first-child { margin-left: 0; }
+.ops .op-badge[data-tone=PENDING] { background: #f6dfb8; color: #5c3a10; }
+.ops .op-badge[data-tone=APPROVED] { background: #dfe9f3; color: #27455f; }
+.ops .op-badge[data-tone=RECEIVED] { background: #dfeed8; color: #345329; }
+.ops .op-badge[data-tone=OFF] { margin: 4px 0 0; background: #ece4dc; color: var(--muted); }
 .ops .op-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 640px) {
-  .ops .op-stock :is(th,td) { padding-inline: 12px; }
-  .ops .op-stock .op-minimum { display: none; }
+  .ops .op-table:not(.op-cards) :is(th,td):is(:first-child,:last-child,*) { padding-inline: 12px; }
+  .ops .op-table .op-extra { display: none; }
   .ops .op-badge { display: table; margin: 3px 0 0 auto; }
-  .ops .op-stock td.op-number:last-child { white-space: normal; }
+  .ops .op-table:not(.op-cards) .op-action button { white-space: normal; }
+  .ops .op-cards thead { display: none; }
+  .ops .op-cards :is(table,tbody,tr) { display: block; }
+  .ops .op-cards tr { padding: 10px 14px; border-top: 1px solid var(--line); }
+  .ops .op-cards tr > td { display: flex; justify-content: space-between; gap: 16px; height: auto; padding: 4px 0 !important; border: 0; text-align: right; overflow-wrap: anywhere; }
+  .ops .op-cards td::before { content: attr(data-label); color: var(--muted); font-size: .82rem; text-align: left; flex: none; }
+  .ops .op-cards td.op-number { white-space: normal; }
+  .ops .op-cards td.op-action > div { margin-left: auto; }
 }
 
 .ops .op-due { display: grid; gap: 12px; margin-bottom: 24px; }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { allocationPath, sharedUseRequest, stockCountRequest } from '../../../api/operationFields.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { saveOperation } from '../../../api/operationsService.js'
-import { Action, Field, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
+import { Action, DataTable, Field, Filters, Notice, Pager, Select, Tabs, Text } from './Controls.jsx'
 import { linkedId, dateLabel, money, useResource } from './resources.js'
 import { stockView } from './workflowRules.js'
 
@@ -97,18 +97,130 @@ function AllocateSharedCost({ token, notify }) {
   </Action>
 }
 
-function RequestRow({ item, token, manager, saved }) {
+const requestStatuses = [['', 'Tất cả'], ['PENDING', 'Chờ duyệt'], ['APPROVED', 'Đã duyệt'], ['RECEIVED', 'Đã nhận hàng'], ['REJECTED', 'Bị từ chối']]
+const named = (name, detail) => <><strong>{name}</strong>{detail && <small>{detail}</small>}</>
+const signed = (quantity, unit) => <strong className={quantity < 0 ? 'op-out' : quantity > 0 ? 'op-in' : undefined}>{quantity > 0 && '+'}{quantity} {unit}</strong>
+
+function RequestActions({ item, token, saved }) {
   const actions = item.status === 'PENDING' ? ['approve', 'reject'] : item.status === 'APPROVED' ? ['receive'] : []
   const labels = { approve: 'Duyệt', reject: 'Từ chối', receive: 'Xác nhận nhập kho' }
   const title = item.supplyName + ' · ' + item.quantity + ' ' + item.unit + ' · ' + item.areaName
-  return <article>
-    <div><h3>{title}</h3><small>{item.statusName} · {item.requestedByName} · {dateLabel(item.requestedAt)}</small>
-      {item.decisionNote && <p>{item.decisionNote}</p>}</div>
-    {manager && <div className="op-tools">{actions.map(key => <Action key={key} label={labels[key]} onSaved={saved}
-      submit={fields => saveOperation(token, 'supply-requests/' + item.id + '/' + key, 'POST', key === 'reject' ? { reason: fields.get('reason').trim() } : undefined)}>
-      <p className="op-wide">{title}</p>{key === 'reject' && <Text label="Lý do" name="reason" required />}
-    </Action>)}</div>}
-  </article>
+  return actions.length > 0 && <div className="op-tools">{actions.map(key => <Action key={key} label={labels[key]} onSaved={saved}
+    submit={fields => saveOperation(token, 'supply-requests/' + item.id + '/' + key, 'POST', key === 'reject' ? { reason: fields.get('reason').trim() } : undefined)}>
+    <p className="op-wide">{title}</p>{key === 'reject' && <Text label="Lý do" name="reason" required />}
+  </Action>)}</div>
+}
+
+function Requests({ token, manager, ready, actionProps }) {
+  const [status, setStatus] = useState('')
+  const [page, setPage] = useState(0)
+  const query = useResource(token, 'supply-requests?page=' + page + (status && '&status=' + status))
+  const rows = query.data?.items
+  function saved(result) {
+    query.reload()
+    actionProps.saved(result)
+  }
+  return <>
+    {!manager && ready && <div className="op-tools"><StockAction {...actionProps} saved={saved} kind="request" /></div>}
+    <Filters label="Lọc yêu cầu" items={requestStatuses} value={status} onChange={next => { setStatus(next); setPage(0) }} />
+    <Notice query={query} empty={rows?.length === 0 && 'Không có yêu cầu nào.'} />
+    {rows?.length > 0 && <DataTable label="Yêu cầu vật tư" rows={rows} columns={[
+      ['Vật tư', r => named(r.supplyName, r.areaName)],
+      ['Số lượng', r => <strong>{r.quantity} {r.unit}</strong>, { number: true }],
+      ['Người yêu cầu', r => <>{r.requestedByName}<small><time>{dateLabel(r.requestedAt)}</time></small></>],
+      ['Trạng thái', r => <><span className="op-badge" data-tone={r.status}>{r.statusName}</span>{r.decisionNote && <small>{r.decisionNote}</small>}</>],
+      manager && ['Thao tác', r => <RequestActions item={r} token={token} saved={saved} />, { action: true }],
+    ]} />}
+    <Pager page={page} total={query.data?.totalPages} onPage={setPage} />
+  </>
+}
+
+function Catalog({ query, token, saved, search }) {
+  const text = search.trim().toLowerCase()
+  const rows = (query.data ?? []).filter(s => (s.code + ' ' + s.name).toLowerCase().includes(text))
+  if (!query.data) return <Notice query={query} />
+  return <>
+    {rows.length === 0 && <p className="op-muted">{text ? 'Không tìm thấy vật tư phù hợp.' : 'Danh mục chưa có vật tư.'}</p>}
+    {categories.map(([category, name]) => {
+      const items = rows.filter(s => s.category === category)
+      return items.length > 0 && <DataTable key={category} title={name} note={items.length + ' món'} rows={items} columns={[
+        ['Vật tư', s => <>{named(s.name, s.code)}{!s.active && <span className="op-badge" data-tone="OFF">Ngừng sử dụng</span>}</>],
+        ['Đơn giá', s => <>{money.format(s.unitPrice)} / {s.unit}</>, { number: true }],
+        ['Tối thiểu', s => <>{s.minLevel ?? 0} {s.unit}</>, { number: true }],
+        ['Thao tác', s => <CatalogAction token={token} item={s} saved={saved} />, { action: true }],
+      ]} />
+    })}
+  </>
+}
+
+function Transactions({ token, areas, supplies }) {
+  const [filter, setFilter] = useState({ areaId: '', supplyId: '' })
+  const [page, setPage] = useState(0)
+  const query = useResource(token, 'supplies/transactions?page=' + page
+    + (filter.areaId && '&areaId=' + filter.areaId) + (filter.supplyId && '&supplyId=' + filter.supplyId))
+  const rows = query.data?.items
+  const pick = key => event => { setFilter({ ...filter, [key]: event.target.value }); setPage(0) }
+  return <>
+    <div className="op-tools">
+      <Select label="Khu" placeholder="Tất cả khu" required={false} options={areas} value={filter.areaId} onChange={pick('areaId')} />
+      <Select label="Vật tư" placeholder="Tất cả vật tư" required={false} options={supplies.map(s => [s.id, s.name])} value={filter.supplyId} onChange={pick('supplyId')} />
+    </div>
+    <Notice query={query} empty={rows?.length === 0 && 'Chưa có biến động phù hợp.'} />
+    {rows?.length > 0 && <DataTable label="Biến động kho" rows={rows} columns={[
+      ['Thời gian', t => <time>{dateLabel(t.createdAt)}</time>],
+      ['Loại', t => movements[t.txType]],
+      ['Vật tư', t => named(t.supplyName, t.areaName)],
+      ['Số lượng', t => signed(t.quantity, t.unit), { number: true }],
+      ['Chi tiết', t => <>{[t.horseName, t.note].filter(Boolean).join(' · ')}<small>{t.createdByName}</small></>],
+    ]} />}
+    <Pager page={page} total={query.data?.totalPages} onPage={setPage} />
+  </>
+}
+
+function Counts({ token, areas, supplies, ready, saved: notifySaved, linked }) {
+  const [single, setSingle] = useState(linked)
+  const [areaId, setAreaId] = useState('')
+  const [page, setPage] = useState(0)
+  const query = useResource(token, single ? 'stock-counts/' + single : 'stock-counts?page=' + page + (areaId && '&areaId=' + areaId))
+  const rows = single ? undefined : query.data?.items
+  const count = single && query.data?.countedAt ? query.data : null
+  function saved(result) {
+    setPage(0)
+    setSingle(null)
+    query.reload()
+    notifySaved(result)
+  }
+  return <>
+    <div className="op-tools">
+      {single && <button type="button" onClick={() => setSingle(null)}>Tất cả phiếu kiểm kê</button>}
+      {!single && <Select label="Khu" placeholder="Tất cả khu" required={false} options={areas} value={areaId}
+        onChange={e => { setAreaId(e.target.value); setPage(0) }} />}
+      {ready && <Action label="Kiểm kê" primary onSaved={saved}
+        submit={fields => saveOperation(token, 'stock-counts', 'POST', stockCountRequest(fields))}>
+        <CountFields supplies={supplies} areas={areas} />
+      </Action>}
+    </div>
+    <Notice query={query} empty={rows?.length === 0 && 'Chưa có phiếu kiểm kê.'} />
+    {rows?.length > 0 && <DataTable label="Phiếu kiểm kê" rows={rows} columns={[
+      ['Khu', c => <strong>{c.areaName}</strong>],
+      ['Thời gian', c => <time>{dateLabel(c.countedAt)}</time>],
+      ['Người kiểm', c => c.countedByName],
+      ['Ghi chú', c => c.note || '—'],
+      ['Thao tác', c => <button type="button" onClick={() => setSingle(String(c.id))}>Xem kiểm kê</button>, { action: true }],
+    ]} />}
+    {count && <>
+      <DataTable title={'Kiểm kê ' + count.areaName} note={dateLabel(count.countedAt) + ' · ' + count.countedByName}
+        rows={count.items} rowKey={row => row.supplyId} attention={row => row.difference !== 0} columns={[
+          ['Vật tư', row => <strong>{row.supplyName}</strong>],
+          ['Sổ kho', row => <>{row.bookQuantity} {row.unit}</>, { number: true }],
+          ['Thực tế', row => <>{row.countedQuantity} {row.unit}</>, { number: true }],
+          ['Chênh lệch', row => row.difference === 0 ? 'Khớp' : signed(row.difference, row.unit), { number: true }],
+          ['Lý do', row => row.reason || '—'],
+        ]} />
+      {count.note && <p>Ghi chú · {count.note}</p>}
+    </>}
+    {!single && <Pager page={page} total={query.data?.totalPages} onPage={setPage} />}
+  </>
 }
 
 function Stocks({ query, vet, search, action }) {
@@ -122,28 +234,19 @@ function Stocks({ query, vet, search, action }) {
     ...(areas.length > 1 ? [['all', 'Tất cả khu']] : []), ['attention', 'Cần chú ý · ' + attention]]
   return <>
     {query.error && <Notice query={query} />}
-    {areas.length > 0 && <div className="op-tools op-filters" role="group" aria-label="Lọc tồn kho">
-      {views.map(([key, text]) => <button type="button" key={key} disabled={Boolean(search.trim())}
-        aria-pressed={!search.trim() && selected === key} onClick={() => setView(key)}>{text}</button>)}
-    </div>}
+    {areas.length > 0 && <Filters label="Lọc tồn kho" items={views} value={selected} onChange={setView} disabled={Boolean(search.trim())} />}
     {rows.length === 0 && <p className="op-muted">{empty}</p>}
     {categories.map(([category, name]) => {
       const items = rows.filter(s => s.category === category)
-      return items.length > 0 && <section className="op-stock" key={category} aria-label={name}>
-        <h2>{name} <small>{items.length} {showArea ? 'dòng' : 'món'}</small></h2>
-        <table>
-          <thead><tr><th>Vật tư</th>{showArea && <th>Khu</th>}<th className="op-number">Tồn kho</th><th className="op-number op-minimum">Tối thiểu</th>
-            {category === 'TOOL' && <th><span className="op-hidden">Thao tác</span></th>}</tr></thead>
-          <tbody>{items.map(s => <tr key={s.areaId + '-' + s.supplyId} data-attention={s.low || s.mismatch}>
-            <td><strong>{s.supplyName}</strong><small>{s.supplyCode}</small></td>
-            {showArea && <td>{s.areaName}</td>}
-            <td className="op-number"><strong>{s.quantity} {s.unit}</strong>
-              {s.mismatch ? <span className="op-badge">Lệch kho</span> : s.low && <span className="op-badge">Sắp hết</span>}</td>
-            <td className="op-number op-minimum">{s.minLevel ?? 0} {s.unit}</td>
-            {category === 'TOOL' && <td className="op-number">{action(s)}</td>}
-          </tr>)}</tbody>
-        </table>
-      </section>
+      return items.length > 0 && <DataTable compact key={category} title={name} note={items.length + (showArea ? ' dòng' : ' món')}
+        rows={items} rowKey={s => s.areaId + '-' + s.supplyId} attention={s => s.low || s.mismatch} columns={[
+          ['Vật tư', s => named(s.supplyName, s.supplyCode)],
+          showArea && ['Khu', s => s.areaName],
+          ['Tồn kho', s => <><strong>{s.quantity} {s.unit}</strong>
+            {s.mismatch ? <span className="op-badge">Lệch kho</span> : s.low && <span className="op-badge">Sắp hết</span>}</>, { number: true }],
+          ['Tối thiểu', s => <>{s.minLevel ?? 0} {s.unit}</>, { number: true, extra: true }],
+          category === 'TOOL' && ['Thao tác', action, { action: true }],
+        ]} />
     })}
   </>
 }
@@ -151,23 +254,17 @@ function Stocks({ query, vet, search, action }) {
 export default function Inventory({ user, token, notify }) {
   const manager = user.role === 'CLUB_MANAGER'
   const vet = user.role === 'VETERINARIAN'
-  const [single, setSingle] = useState(() => manager && linkedId('count'))
-  const [tab, setTab] = useState(() => single ? 'counts'
+  const [linked, setLinked] = useState(() => manager ? linkedId('count') : null)
+  const [tab, setTab] = useState(() => linked ? 'counts'
     : new URLSearchParams(window.location.search).get('tab') === 'requests' ? 'requests' : 'stocks')
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(0)
   const stocks = useResource(token, 'supplies/stocks')
   const supplies = useResource(token, manager ? 'supplies?activeOnly=false' : 'supplies')
   const areas = useResource(token, manager && 'stable-areas')
-  const paths = { requests: 'supply-requests', transactions: 'supplies/transactions', counts: 'stock-counts' }
-  const records = useResource(token, single ? 'stock-counts/' + single : paths[tab] && paths[tab] + '?page=' + page)
   const tabs = { stocks: 'Tồn kho', requests: 'Yêu cầu', ...(manager ? { catalog: 'Danh mục', transactions: 'Biến động', counts: 'Kiểm kê' } : {}) }
   function saved(result) {
-    setSingle(null)
     stocks.reload()
     supplies.reload()
-    records.reload()
-    setPage(0)
     notify(result?.txType === 'SHARED_USE'
       ? 'Đã ghi dùng chung ' + Math.abs(result.quantity) + ' ' + result.unit + ' ' + result.supplyName + ' tại ' + result.areaName + '.'
       : 'Đã ghi nhận thay đổi kho vật tư.')
@@ -176,10 +273,9 @@ export default function Inventory({ user, token, notify }) {
     : [...new Map((stocks.data ?? []).map(s => [s.areaId, s.areaName]))]
   const actionProps = { token, areas: options, supplies: supplies.data ?? [], saved, vet }
   return <>
-    <Tabs items={tabs} value={tab} onChange={next => { setTab(next); setSingle(null); setPage(0) }} />
+    <Tabs items={tabs} value={tab} onChange={next => { setTab(next); setLinked(null) }} />
     <div className="op-tools">
-      {single && <button onClick={() => setSingle(null)}>Tất cả phiếu kiểm kê</button>}
-      {tab === 'stocks' && <Field type="search" label="Tìm trong kho" placeholder="Tên, mã vật tư hoặc khu" required={false} value={search} onChange={e => setSearch(e.target.value)} />}
+      {(tab === 'stocks' || tab === 'catalog') && <Field type="search" label={tab === 'stocks' ? 'Tìm trong kho' : 'Tìm trong danh mục'} placeholder={tab === 'stocks' ? 'Tên, mã vật tư hoặc khu' : 'Tên hoặc mã vật tư'} required={false} value={search} onChange={e => setSearch(e.target.value)} />}
       {manager && tab === 'catalog' && <CatalogAction token={token} saved={saved} />}
       {manager && <Notice query={areas} />}
       {tab !== 'catalog' && <Notice query={supplies} />}
@@ -188,30 +284,14 @@ export default function Inventory({ user, token, notify }) {
         <StockAction {...actionProps} kind="loss" />
       </>}
       {manager && (tab === 'stocks' || tab === 'transactions') && <AllocateSharedCost token={token} notify={notify} />}
-      {manager && tab === 'counts' && supplies.data && areas.data && <Action label="Kiểm kê" primary onSaved={saved}
-        submit={fields => saveOperation(token, 'stock-counts', 'POST', stockCountRequest(fields))}>
-        <CountFields supplies={supplies.data} areas={options} />
-      </Action>}
-      {!manager && supplies.data && tab === 'requests' && <StockAction {...actionProps} kind="request" />}
     </div>
     {tab === 'stocks' && <Stocks query={stocks} vet={vet} search={search}
       action={s => (manager || user.role === 'GROOM') && s.category === 'TOOL' && s.quantity > 0
         && supplies.data?.some(item => item.id === s.supplyId && item.active)
         && <SharedUse stock={s} token={token} onSaved={saved} />} />}
-    {tab === 'catalog' && <Records query={supplies}>{s => <article key={s.id}>
-      <div><h3>{s.name} · {s.code}</h3><small>{s.categoryName} · {money.format(s.unitPrice)} / {s.unit}{!s.active && ' · Ngừng sử dụng'}</small></div>
-      <CatalogAction token={token} item={s} saved={saved} />
-    </article>}</Records>}
-    {paths[tab] && <Records query={records} rows={single && records.data ? [records.data] : undefined} page={page} onPage={setPage}>{item => {
-      if (tab === 'requests') return <RequestRow key={item.id} item={item} token={token} manager={manager} saved={saved} />
-      if (tab === 'transactions') return <article key={item.id}>
-        <div><h3>{movements[item.txType]} · {item.supplyName}</h3><small>{item.areaName} · {dateLabel(item.createdAt)} · {item.createdByName}</small>
-          <p>{item.horseName} {item.note}</p></div><strong>{item.quantity} {item.unit}</strong>
-      </article>
-      return <article key={item.id}><div><h3>{item.areaName} · {dateLabel(item.countedAt)}</h3><small>{item.countedByName} · {item.note}</small>
-        {!single && <button onClick={() => setSingle(String(item.id))}>Xem kiểm kê</button>}
-        {single && item.items.map(row => <p key={row.supplyId}>{row.supplyName} · Sổ kho {row.bookQuantity} · Thực tế {row.countedQuantity} {row.unit} · Chênh lệch {row.difference} {row.reason}</p>)}
-      </div></article>
-    }}</Records>}
+    {tab === 'catalog' && <Catalog query={supplies} token={token} saved={saved} search={search} />}
+    {tab === 'requests' && <Requests token={token} manager={manager} ready={Boolean(supplies.data)} actionProps={actionProps} />}
+    {tab === 'transactions' && <Transactions token={token} areas={options} supplies={supplies.data ?? []} />}
+    {tab === 'counts' && <Counts token={token} areas={options} supplies={supplies.data ?? []} ready={Boolean(supplies.data && areas.data)} saved={saved} linked={linked} />}
   </>
 }

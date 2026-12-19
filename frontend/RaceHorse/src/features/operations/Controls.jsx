@@ -17,12 +17,39 @@ export function Records({ query, children, page, onPage, empty = 'Chưa có dữ
   return <div className="op-list">
     <Notice query={query} empty={data?.length === 0 && empty} />
     {data?.map(children)}
-    {total > 1 && <div className="op-tools">
-      <button disabled={!page} onClick={() => onPage(page - 1)}>Trước</button>
-      <span>Trang {page + 1} / {total}</span>
-      <button disabled={page + 1 >= total} onClick={() => onPage(page + 1)}>Sau</button>
-    </div>}
+    <Pager page={page} total={total} onPage={onPage} />
   </div>
+}
+
+export function Pager({ page, total, onPage }) {
+  return total > 1 && <div className="op-tools">
+    <button type="button" disabled={!page} onClick={() => onPage(page - 1)}>Trước</button>
+    <span>Trang {page + 1} / {total}</span>
+    <button type="button" disabled={page + 1 >= total} onClick={() => onPage(page + 1)}>Sau</button>
+  </div>
+}
+
+export function Filters({ label, items, value, onChange, disabled }) {
+  return <div className="op-tools op-filters" role="group" aria-label={label}>
+    {items.map(([key, text]) => <button type="button" key={key} disabled={disabled}
+      aria-pressed={!disabled && value === key} onClick={() => onChange(key)}>{text}</button>)}
+  </div>
+}
+
+/** columns: [heading, row => cell, { number, extra, action }]. On phones rows become cards unless `compact`. */
+export function DataTable({ title, note, label = title, columns, rows, rowKey = row => row.id, attention, compact }) {
+  const shown = columns.filter(Boolean)
+  const style = ({ number, extra, action } = {}) => [number && 'op-number', extra && 'op-extra', action && 'op-action'].filter(Boolean).join(' ')
+  return <section className={'op-table' + (compact ? '' : ' op-cards')} aria-label={label}>
+    {title && <h2>{title} {note && <small>{note}</small>}</h2>}
+    <table>
+      <thead><tr>{shown.map(([heading, , options]) => <th key={heading} className={style(options)}>
+        {options?.action ? <span className="op-hidden">{heading}</span> : heading}</th>)}</tr></thead>
+      <tbody>{rows.map(row => <tr key={rowKey(row)} data-attention={Boolean(attention?.(row))}>
+        {shown.map(([heading, cell, options]) => <td key={heading} data-label={options?.action ? undefined : heading} className={style(options)}><div>{cell(row)}</div></td>)}
+      </tr>)}</tbody>
+    </table>
+  </section>
 }
 
 export function DateRange({ from, to, onChange }) {
