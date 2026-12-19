@@ -79,6 +79,7 @@ const rolePrefixes = {
 const operationRoles = {
   'diet-plans': ['HEAD_TRAINER'],
   daily: ['GROOM', 'VETERINARIAN', 'CLUB_MANAGER'],
+  care: ['HEAD_TRAINER', 'HORSE_OWNER'],
   races: ['HEAD_TRAINER', 'CLUB_MANAGER', 'HORSE_OWNER', 'VETERINARIAN'],
   inventory: ['CLUB_MANAGER', 'GROOM', 'VETERINARIAN'],
   finance: ['CLUB_MANAGER', 'HORSE_OWNER'],

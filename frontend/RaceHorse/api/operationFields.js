@@ -24,6 +24,18 @@ export function sharedUseRequest(stock, fields) {
   return { supplyId: stock.supplyId, areaId: stock.areaId, quantity, note: fields.get('note')?.trim() || null }
 }
 
+export function stockCountRequest(fields) {
+  const counted = fields.getAll('quantity')
+  const reasons = fields.getAll('reason')
+  const items = fields.getAll('supplyId').map((id, i) => ({
+    supplyId: Number(id), countedQuantity: Number(counted[i]), reason: reasons[i]?.trim() || null,
+  }))
+  if (!items.length || new Set(items.map(item => item.supplyId)).size !== items.length) {
+    throw new Error('Mỗi vật tư chỉ được kiểm đếm một lần trong phiếu.')
+  }
+  return { areaId: Number(fields.get('areaId')), note: fields.get('note')?.trim() || null, items }
+}
+
 export function allocationPath(month, today) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > today.slice(0, 7)) {
     throw new Error('Chọn một tháng hợp lệ từ tháng hiện tại trở về trước.')

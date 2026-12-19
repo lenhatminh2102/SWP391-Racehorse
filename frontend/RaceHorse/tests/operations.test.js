@@ -33,6 +33,16 @@ test('daily care is restricted to groom, vet and manager, including login and no
   assert.equal(getMedicalNotificationPath('/horses/18/diet', 'CLUB_MANAGER'), null)
 })
 
+test('trainers and owners follow care on their own page', () => {
+  for (const [role, path] of [['HEAD_TRAINER', '/training/care'], ['HORSE_OWNER', '/owner/care']]) {
+    assert.equal(operationRole(path), role)
+    assert.equal(getLoginDestination(role, path), path)
+    assert.notEqual(getLoginDestination('GROOM', path), path)
+  }
+  assert.equal(operationRole('/medical/care'), null)
+  assert.equal(operationRole('/manager/care'), null)
+})
+
 test('trainer diet proposals have a dedicated page and cannot be opened as daily care', () => {
   const url = '/training/diet-plans?diet=18'
   assert.equal(operationRole('/training/diet-plans'), 'HEAD_TRAINER')

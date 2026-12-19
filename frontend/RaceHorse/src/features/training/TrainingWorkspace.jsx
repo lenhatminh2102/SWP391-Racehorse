@@ -625,6 +625,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   if (role === 'HEAD_TRAINER') {
     navigation.push(
       { key: 'diet-plans', label: 'Đề xuất khẩu phần', icon: 'clipboard', href: '/training/diet-plans' },
+      { key: 'care', label: 'Chăm sóc hằng ngày', icon: 'farrier', href: '/training/care' },
       { key: 'races', label: 'Giải đua', icon: 'horse', href: '/training/races' },
       { key: 'health', label: 'Bản đồ sức khỏe', icon: 'cross', href: '/training/health' },
       { key: 'incidents', label: 'Sự cố chuồng trại', icon: 'bell', href: '/training/incidents' },

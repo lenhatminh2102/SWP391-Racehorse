@@ -14,6 +14,7 @@ const navigation = [
   { key: 'horses', href: '/owner/horses', label: 'Ngựa của tôi', icon: 'horse' },
   { key: 'club-horses', href: ownerClubHorsesPath, label: 'Ngựa trong CLB', icon: 'farrier' },
   { key: 'health', href: '/owner/health', label: 'Sức khỏe', icon: 'cross' },
+  { key: 'care', href: '/owner/care', label: 'Chăm sóc hằng ngày', icon: 'clipboard' },
   { key: 'training', href: '/owner/training', label: 'Huấn luyện', icon: 'calendar' },
   { key: 'races', href: '/owner/races', label: 'Giải đua', icon: 'horse' },
   { key: 'package-fees', href: '/owner/package-fees', label: 'Thanh toán', icon: 'clipboard' },

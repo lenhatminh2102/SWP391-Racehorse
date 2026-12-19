@@ -23,6 +23,12 @@ export function filterTasks(tasks, status, horse, groom) {
     && (!status || (status === 'OVERDUE' ? t.status === 'PENDING' && t.overdue : t.status === status)))
 }
 
+// Only unfinished work from today onward can move. A groom on leave today cannot take today's work.
+export function reassignChoices(task, grooms, today) {
+  if (task.status !== 'PENDING' || task.taskDate < today) return []
+  return grooms.filter(g => g.active && g.groomId !== task.groomId && !(g.onLeave && task.taskDate === today))
+}
+
 function withParams(path, params) {
   const search = new URLSearchParams()
   for (const [name, value] of Object.entries(params)) {
