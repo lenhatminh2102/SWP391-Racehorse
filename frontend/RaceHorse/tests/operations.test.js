@@ -8,6 +8,8 @@ import { admissionProgressLabel, canAdmit } from '../src/pages/club-manager/stal
 test('operation links take only the appropriate role to an actionable page', () => {
   assert.equal(getMedicalNotificationPath('/diet-plans/11', 'VETERINARIAN'), '/medical/daily?diet=11')
   assert.equal(getMedicalNotificationPath('/diet-plans/11', 'GROOM'), null)
+  assert.equal(getMedicalNotificationPath('/training/diet-plans', 'HEAD_TRAINER'), '/training/diet-plans')
+  assert.equal(getMedicalNotificationPath('/training/diet-plans', 'VETERINARIAN'), null)
   assert.equal(getMedicalNotificationPath('/supply-requests', 'GROOM'), '/groom/inventory?tab=requests')
   assert.equal(getMedicalNotificationPath('/manager/care-tasks?overdue=true', 'CLUB_MANAGER'), '/manager/daily?overdue=true')
   assert.equal(getMedicalNotificationPath('/groom/care-tasks', 'CLUB_MANAGER'), null)

@@ -29,6 +29,7 @@ export function getMedicalNotificationPath(link, role, unreadId) {
   if (role === 'CLUB_MANAGER' && /^\/manager\/care-tasks(\?(overdue=true|status=MISSED))?$/.test(link)) {
     return link.replace('care-tasks', 'daily')
   }
+  if (link === '/training/diet-plans' && role === 'HEAD_TRAINER') return link
   const diet = readMedicalId(/^\/diet-plans\/(\d+)$/.exec(link)?.[1])
   if (diet && role === 'HEAD_TRAINER') return prefix + '/diet-plans?diet=' + diet
   if (diet && ['VETERINARIAN', 'CLUB_MANAGER'].includes(role)) return prefix + '/daily?diet=' + diet
