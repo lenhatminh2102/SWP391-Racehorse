@@ -1,5 +1,6 @@
 import { getTrainingLockHistory } from '../../../api/trainingLockService.js'
-import { getHorse } from '../../../api/horseService.js'
+import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'
+import { packageLabel } from '../../../api/packageFields.js'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { clinicalDateTime } from '../medical/medicalRules.js'
 import { useCallback, useRef, useState } from 'react'
@@ -16,7 +17,8 @@ import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import TrainingTemplates, { PlanEditor } from './TrainingTemplates.jsx'
 import { PlanControl, PlanForm, PlanError, TargetFields, TargetSummary } from './PlanFields.jsx'
-import { compareTemplates, phases, readTargets } from './planTargets.js'
+import { useTrainingRules } from './trainingConfig.js'
+import { canApplyTemplate, checkHeavyPlanAge, compareTemplates, horsePackageLabel, readTargets, trainingLimits } from './planTargets.js'
 import './TrainingPlans.css'
 
 const planStatuses = { ACTIVE: 'Đang áp dụng', CLOSED: 'Đã đóng' }
@@ -56,11 +58,13 @@ async function requiresRecovery({ id, token, signal }) {
   }
 }
 
-function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, onCancel, onSaved }) {
+function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, onCancel, onSaved, onEditTemplate }) {
+  const rules = useTrainingRules()
   const templates = useApiQuery(listTrainingTemplates, token)
   const horses = assignedHorses?.filter((horse) => !trainingRestriction(horse))
   const [horseChoice, setHorseChoice] = useState(initialHorseId == null ? '' : String(initialHorseId))
   const [templateId, setTemplateId] = useState(initialTemplateId)
+  const [selectionNote, setSelectionNote] = useState('')
   const [custom, setCustom] = useState(false)
   const [startDate, setStartDate] = useState(getOwnerToday)
   const [endDate, setEndDate] = useState('')
@@ -70,13 +74,31 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
   const template = templates.data?.find((item) => String(item.id) === templateId)
   const selectedHorse = horses?.find((horse) => sameTrainingId(horse.id, horseChoice))
   const recovery = useApiQuery(requiresRecovery, token, { id: selectedHorse?.id, enabled: !!selectedHorse })
-  const validTemplate = template && (!recovery.data || template.phase === 'RECOVERY')
+  const horsePackage = selectedHorse?.servicePackage
+  const catalog = useServicePackageCatalog(token, horsePackage === 'BASIC')
+  const limits = trainingLimits(horsePackage, catalog.data)
+  const eligibleTemplates = templates.data?.filter(item => canApplyTemplate(item, horsePackage, recovery.data)).sort(compareTemplates)
+  const validTemplate = canApplyTemplate(template, horsePackage, recovery.data)
+  const incompatibleTargets = validTemplate && !custom && limits.basic
+    && (template.heavyPct > 0 || template.sessionsPerWeek > limits.maxSessions)
+  const checking = Boolean(recovery.loading || recovery.error || catalog.loading || catalog.error)
   const earliestEndDate = getEarliestTrainingPlanEndDate(startDate)
   const durationHint = `Giáo án cần ít nhất ${MIN_TRAINING_PLAN_DAYS} ngày, tính cả ngày bắt đầu và ngày kết thúc.`
 
+  function chooseHorse(id) {
+    const next = horses?.find(horse => sameTrainingId(horse.id, id))
+    setHorseChoice(id)
+    setCustom(false)
+    setSelectionNote('')
+    if (template && (!validTemplate || !canApplyTemplate(template, next?.servicePackage))) {
+      setTemplateId('')
+      if (validTemplate && next?.servicePackage === 'BASIC') setSelectionNote('Đã bỏ mẫu Nâng cao. Ngựa gói Cơ bản chỉ dùng được mẫu Cơ bản.')
+    }
+  }
+
   async function submit(event) {
     event.preventDefault()
-    if (posting.current) return
+    if (posting.current || checking || incompatibleTargets) return
     const fields = new FormData(event.currentTarget)
     if (!selectedHorse || !validTemplate || !earliestEndDate || !endDate) {
       setError('Chọn ngựa, mẫu giáo án, ngày bắt đầu và ngày kết thúc.')
@@ -94,7 +116,8 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
     setPending(true)
     setError('')
     try {
-      const overrides = custom ? readTargets(fields) : {}
+      const overrides = custom ? readTargets(fields, { ...limits, distanceM: rules.distanceM }) : {}
+      checkHeavyPlanAge(selectedHorse.birthDate, startDate, overrides.heavyPct ?? template.heavyPct, rules.minAgeHeavyYears)
       const fitness = await getHorseFitness({ token, id: selectedHorse.id })
       const restriction = trainingRestriction(fitness)
       if (restriction) throw new Error(restriction)
@@ -114,7 +137,7 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
   return (
     <section className="training-panel training-plans-surface" aria-labelledby="create-plan-title">
       <header className="training-plans-heading">
-        <div><h2 id="create-plan-title">Tạo giáo án</h2><p>Chọn ngựa phụ trách và mẫu phù hợp với giai đoạn tập.</p></div>
+        <div><h2 id="create-plan-title">Tạo giáo án</h2><p>Chọn ngựa phụ trách và mẫu phù hợp với gói của ngựa.</p></div>
         <button type="button" className="training-button" onClick={onCancel} disabled={pending}>Quay lại danh sách</button>
       </header>
       <QueryMessage query={templates} loading="Đang tải giáo án mẫu…" />
@@ -123,17 +146,29 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
         <fieldset disabled={pending}>
           <label className="training-field">
             Ngựa phụ trách
-            <PlanControl as="select" name="horseId" required value={horseChoice} onChange={(event) => setHorseChoice(event.target.value)}>
+            <PlanControl as="select" name="horseId" required value={horseChoice} onChange={event => chooseHorse(event.target.value)}>
               <option value="">Chọn ngựa</option>
-              {horses?.map((horse) => <option key={horse.id} value={horse.id}>{horse.name} ({horse.code})</option>)}
+              {horses?.map(horse => <option key={horse.id} value={horse.id}
+                disabled={!selectedHorse && validTemplate && !canApplyTemplate(template, horse.servicePackage)}>
+                {horse.name} ({horse.code}) · {horsePackageLabel(horse.servicePackage)}
+              </option>)}
             </PlanControl>
+            {selectedHorse && !horsePackage && <small role="status">Ngựa chưa có thông tin gói. Hãy kiểm tra với quản lý trước khi áp dụng mẫu.</small>}
+            {!selectedHorse && template?.servicePackage === 'ADVANCED' && <small>Ngựa gói Cơ bản không thể áp dụng mẫu Nâng cao.</small>}
           </label>
           <label className="training-field">
             Mẫu giáo án
-            <PlanControl as="select" name="templateId" required value={validTemplate ? templateId : ''} onChange={(event) => { setTemplateId(event.target.value); setCustom(false) }} disabled={!templates.data?.length}>
+            <PlanControl as="select" name="templateId" required value={validTemplate ? templateId : ''} onChange={(event) => {
+              setTemplateId(event.target.value)
+              setSelectionNote('')
+              setCustom(false)
+            }} disabled={!eligibleTemplates?.length || recovery.loading}>
               <option value="">Chọn mẫu</option>
-              {[...(templates.data || [])].sort(compareTemplates).map((item) => <option key={item.id} value={item.id} disabled={recovery.data && item.phase !== 'RECOVERY'}>{item.name}</option>)}
+              {eligibleTemplates?.map(item => <option key={item.id} value={item.id}>
+                {item.name} · {item.servicePackageName || packageLabel(item.servicePackage)}{item.recovery && ' · Hồi phục'}
+              </option>)}
             </PlanControl>
+            {selectionNote && <small role="status">{selectionNote}</small>}
           </label>
           <label className="training-field">
             Ngày bắt đầu
@@ -148,22 +183,24 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
           <label className="training-field training-plans-wide">Mục tiêu <PlanControl as="textarea" name="goal" rows="3" maxLength="500" /></label>
         </fieldset>
         <QueryMessage query={recovery} loading="Đang kiểm tra lần gỡ khóa…" />
-        {recovery.data && <p>Giáo án đầu tiên sau khi gỡ khóa phải chọn mẫu Hồi phục.</p>}
+        <QueryMessage query={catalog} loading="Đang tải giới hạn của gói…" />
+        {recovery.data && <p role="status">Giáo án đầu tiên sau khi gỡ khóa phải chọn mẫu hồi phục.</p>}
+        {eligibleTemplates?.length === 0 && <p className="training-plans-empty">Không có mẫu giáo án phù hợp.</p>}
         {validTemplate && (
           <aside className="training-plans-template" aria-label="Thông tin mẫu">
-            <h3>Mẫu gốc · {template.name}{template.name !== (template.phaseName || phases[template.phase]) && ' · ' + (template.phaseName || phases[template.phase])}</h3>
+            <h3>Mẫu gốc · {template.name}</h3>
             <TargetSummary data={template} />
-            <div><button type="button" className="training-button" disabled={pending} onClick={() => setCustom(!custom)}>{custom ? 'Khôi phục mẫu' : 'Tùy chỉnh riêng'}</button></div>
+            {incompatibleTargets && <p className="training-error" role="alert">Hãy tùy chỉnh mẫu để tập Nhẹ hoặc Vừa và không quá {limits.maxSessions} buổi mỗi tuần.</p>}
+            <div><button type="button" className="training-button" disabled={pending || !selectedHorse || checking} onClick={() => { setCustom(!custom); setError('') }}>{custom ? 'Khôi phục mẫu' : 'Tùy chỉnh riêng'}</button></div>
             {custom && <fieldset disabled={pending} key={template.id}>
               <legend>Tùy chỉnh cho {selectedHorse?.name || 'ngựa được chọn'}</legend>
-              <TargetFields initial={template} />
+              <TargetFields initial={template} limits={limits} />
             </fieldset>}
           </aside>
         )}
-        {templates.data?.length === 0 && <p className="training-plans-empty">Hiện chưa có mẫu giáo án.</p>}
-        <PlanError error={error} />
+        <PlanError error={error} onEditTemplate={() => onEditTemplate(template.id)} />
         <div className="training-plans-actions">
-          <button className="training-button training-button-primary" type="submit" disabled={pending || recovery.loading || !selectedHorse || !validTemplate}>{pending ? 'Đang tạo…' : 'Lưu giáo án'}</button>
+          <button className="training-button training-button-primary" type="submit" disabled={pending || checking || !selectedHorse || !validTemplate || incompatibleTargets}>{pending ? 'Đang tạo…' : 'Lưu giáo án'}</button>
         </div>
       </PlanForm>
     </section>
@@ -171,14 +208,15 @@ function CreatePlan({ token, assignedHorses, initialHorseId, initialTemplateId, 
 }
 
 function PlanSessions({ title, sessions, empty, onSession }) {
+  const rules = useTrainingRules()
   return (
     <section className="training-plans-sessions">
       <h3>{title}</h3>
       {sessions.length === 0 ? <p className="training-plans-empty">{empty}</p> : (
         <ul className="training-plans-rows">
           {sessions.map((session) => {
-            const { exercise } = readSessionVolume(session.volume)
-            const time = sessionTimeRange(session)
+            const { exercise } = readSessionVolume(session)
+            const time = sessionTimeRange(session, rules)
             return (
               <li key={session.id}>
                 <div>
@@ -196,7 +234,8 @@ function PlanSessions({ title, sessions, empty, onSession }) {
   )
 }
 
-function PlanDetail({ id, token, role, userId, ownerHorse, onBack, onSession, onAddSession, onClosed, onUpdated, onHorse }) {
+function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, onClosed, onUpdated, onHorse }) {
+  const rules = useTrainingRules()
   const [editing, setEditing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [pending, setPending] = useState(false)
@@ -205,18 +244,16 @@ function PlanDetail({ id, token, role, userId, ownerHorse, onBack, onSession, on
   const detail = useApiQuery(getTrainingPlan, token, { id })
   const plan = detail.data
   const planName = plan?.name || plan?.templateName
-  const phaseName = plan?.phaseName || phases[plan?.phase]
   const templates = useApiQuery(listTrainingTemplates, token, {
     enabled: Boolean(plan?.customized && plan.templateId && ['HEAD_TRAINER', 'VETERINARIAN', 'CLUB_MANAGER'].includes(role)),
   })
   const source = templates.data?.find(item => sameTrainingId(item.id, plan.templateId))
-  const horseProfile = useApiQuery(getHorse, token, { id: plan?.horseId, enabled: Boolean(plan?.horseId && !ownerHorse) })
   const responsible = role === 'HEAD_TRAINER' && sameTrainingId(plan?.trainerId, userId)
   const canClose = (responsible || role === 'CLUB_MANAGER') && plan?.status === 'ACTIVE'
   const today = getOwnerToday()
-  const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today)
+  const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today, undefined, rules)
   const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: showScheduleAction })
-  const restriction = fitness.data ? trainingRestriction(fitness.data, 'LIGHT') : ''
+  const restriction = fitness.data ? trainingRestriction(fitness.data, 'LIGHT', 'chooseDate') : ''
 
   async function close() {
     if (posting.current) return
@@ -256,10 +293,8 @@ function PlanDetail({ id, token, role, userId, ownerHorse, onBack, onSession, on
       <header className="training-plans-heading">
         <div>
           <h2 id="plan-detail-title">{plan?.horseName || 'Chi tiết giáo án'}</h2>
-          {plan && <ServicePackageBadge code={(ownerHorse ?? horseProfile.data)?.servicePackage} fallback={<small>
-            {horseProfile.loading ? 'Đang tải gói dịch vụ…' : horseProfile.error ? 'Không tải được gói dịch vụ' : 'Chưa có thông tin gói'}
-          </small>} />}
-          {plan && <p>{planName}{phaseName && phaseName !== planName && ' · ' + phaseName}</p>}
+          {plan && <ServicePackageBadge full code={plan.horseServicePackage} label={plan.horseServicePackageLabel} fallback="Chưa rõ gói" />}
+          {planName && <p>{planName}</p>}
         </div>
         <button type="button" className="training-button" onClick={onBack} disabled={pending}>Quay lại danh sách</button>
       </header>
@@ -271,7 +306,7 @@ function PlanDetail({ id, token, role, userId, ownerHorse, onBack, onSession, on
               <div><dt>Thời gian</dt><dd>{dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}</dd></div>
               <div><dt>HLV phụ trách</dt><dd>{plan.trainerName || '—'}</dd></div>
               <div><dt>Trạng thái</dt><dd><PlanStatus plan={plan} /></dd></div>
-              <div><dt>Tiến độ</dt><dd>{completedCount} / {plannedCount} buổi hoàn thành</dd></div>
+              <div><dt>Tiến độ</dt><dd>{plannedCount ? `${completedCount} / ${plannedCount} buổi hoàn thành` : 'Chưa xếp buổi tập'}</dd></div>
               {plan.goal && <div className="training-plans-wide"><dt>Mục tiêu</dt><dd>{plan.goal}</dd></div>}
             </dl>
             {plan.customized && <h3>Tùy chỉnh cho {plan.horseName}</h3>}
@@ -316,7 +351,7 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
   const owner = role === 'HORSE_OWNER'
   const trainer = role === 'HEAD_TRAINER'
   const [status, setStatus] = useState('')
-  const [phase, setPhase] = useState('')
+  const [editTemplateId, setEditTemplateId] = useState(null)
   const [filterHorseId, setFilterHorseId] = useState('')
   const [page, setPage] = useState(0)
   const [localPlanId, setLocalPlanId] = useState(null)
@@ -329,8 +364,8 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
   const setPlanId = onPlanChange || setLocalPlanId
   const horseId = ownerHorse?.apiId ?? filterHorseId
   const request = useCallback(
-    (options) => listTrainingPlans({ ...options, horseId, trainerId: filterTrainerId, phase, status }),
-    [horseId, filterTrainerId, phase, status],
+    (options) => listTrainingPlans({ ...options, horseId, trainerId: filterTrainerId, status }),
+    [horseId, filterTrainerId, status],
   )
   const plans = useApiQuery(request, token, { enabled: Boolean(!showTemplates && !creating && !planId && (!owner || horseId)), page, size: 12 })
 
@@ -355,18 +390,18 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
       {!creating && planId == null && (trainer || role === 'CLUB_MANAGER' || role === 'VETERINARIAN') && (
         <nav className="training-plans-actions" aria-label="Loại giáo án">
           <button className={`training-button ${!showTemplates ? 'training-button-primary' : ''}`} aria-pressed={!showTemplates} onClick={() => setShowTemplates(false)}>Giáo án của ngựa</button>
-          <button className={`training-button ${showTemplates ? 'training-button-primary' : ''}`} aria-pressed={showTemplates} onClick={() => setShowTemplates(true)}>Mẫu giáo án</button>
+          <button className={`training-button ${showTemplates ? 'training-button-primary' : ''}`} aria-pressed={showTemplates} onClick={() => { setEditTemplateId(null); setShowTemplates(true) }}>Mẫu giáo án</button>
         </nav>
       )}
       {notice && <div className="training-notice" role="status"><p>{notice}</p>{notes.map((note) => <p key={note}>{note}</p>)}</div>}
-      {creating ? <CreatePlan initialTemplateId={initialTemplateId} token={token} assignedHorses={assignedHorses} initialHorseId={initialCreateHorseId} onCancel={back} onSaved={created} /> : planId != null ? (
+      {creating ? <CreatePlan initialTemplateId={initialTemplateId} token={token} assignedHorses={assignedHorses} initialHorseId={initialCreateHorseId}
+        onEditTemplate={id => { setEditTemplateId(id); setCreating(false); setShowTemplates(true) }} onCancel={back} onSaved={created} /> : planId != null ? (
         <PlanDetail
           key={`${planId}:${refreshKey}`}
           id={planId}
           token={token}
           role={role}
           userId={userId}
-          ownerHorse={ownerHorse}
           onBack={back}
           onSession={onSession}
           onAddSession={onAddSession}
@@ -375,12 +410,13 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
           onClosed={() => { setNotice('Đã đóng giáo án.'); setNotes([]); plans.reload() }}
         />
       ) : showTemplates ? (
-        <TrainingTemplates userId={userId} token={token} trainer={trainer} onApply={id => { setInitialTemplateId(String(id)); setCreating(true) }} />
+        <TrainingTemplates userId={userId} token={token} trainer={trainer} editId={editTemplateId}
+          onApply={id => { setEditTemplateId(null); setInitialTemplateId(String(id)); setCreating(true) }} />
       ) : (
         <section className="training-panel training-plans-surface" aria-labelledby="training-plans-title">
           <header className="training-plans-heading">
             <div><h2 id="training-plans-title">{owner ? 'Giáo án của ' + ownerHorse.name : 'Danh sách giáo án'}</h2>
-              {owner ? <ServicePackageBadge code={ownerHorse.servicePackage} /> : <p>Lịch tập và tiến độ theo từng giai đoạn.</p>}
+              {owner ? <ServicePackageBadge full code={ownerHorse.servicePackage} fallback="Chưa rõ gói" /> : <p>Lịch tập và tiến độ của từng ngựa.</p>}
             </div>
             {trainer && <button type="button" className="training-button training-button-primary" onClick={() => { setInitialTemplateId(''); setCreating(true) }}>Tạo giáo án</button>}
           </header>
@@ -388,18 +424,11 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
             {trainer && availableHorses?.length > 0 && <label className="training-field">Ngựa
               <select value={filterHorseId} onChange={(event) => { setFilterHorseId(event.target.value); setPage(0) }}>
                 <option value="">Tất cả ngựa trong phạm vi</option>
-                {availableHorses.map((horse) => <option key={horse.id} value={horse.id}>{horse.name} · {horse.code}</option>)}
+                {availableHorses.map((horse) => <option key={horse.id} value={horse.id}>{horse.name} · {horse.code} · {horsePackageLabel(horse.servicePackage)}</option>)}
               </select>
             </label>}
             {(!owner || horseId) && (
               <>
-                <label className="training-field">
-                  Giai đoạn
-                  <select value={phase} onChange={(event) => { setPhase(event.target.value); setPage(0) }}>
-                    <option value="">Tất cả giai đoạn</option>
-                    {Object.entries(phases).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </label>
                 <label className="training-field">
                   Trạng thái giáo án
                   <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
@@ -412,15 +441,18 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
           </div>
           <QueryMessage query={plans} loading="Đang tải giáo án…" />
           {plans.data?.items?.length === 0 && <div className="training-plans-empty">
-            <p>{!phase && !status && owner ? 'Ngựa chưa có giáo án huấn luyện.' : 'Không có giáo án phù hợp.'}</p>
-            {(phase || status || filterHorseId) && <button type="button" className="training-button" onClick={() => { setPhase(''); setStatus(''); setFilterHorseId(''); setPage(0) }}>Xóa bộ lọc</button>}
+            <p>{!status && owner ? 'Ngựa chưa có giáo án huấn luyện.' : 'Không có giáo án phù hợp.'}</p>
+            {(status || filterHorseId) && <button type="button" className="training-button" onClick={() => { setStatus(''); setFilterHorseId(''); setPage(0) }}>Xóa bộ lọc</button>}
           </div>}
           {plans.data?.items?.length > 0 && (
             <ul className="training-plans-rows">
               {plans.data.items.map((plan) => (
                 <li key={plan.id}>
                   <div><strong>{owner ? plan.name || plan.templateName || plan.horseName : plan.horseName}</strong>
-                    <small>{owner ? plan.phaseName || phases[plan.phase] : [plan.horseCode, plan.name || plan.templateName].filter(Boolean).join(' · ')}</small>
+                    {!owner && <>
+                      <small>{[plan.horseCode, plan.name || plan.templateName].filter(Boolean).join(' · ')}</small>
+                      <ServicePackageBadge full code={plan.horseServicePackage} label={plan.horseServicePackageLabel} fallback="Chưa rõ gói" />
+                    </>}
                   </div>
                   <span>{dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}</span>
                   <PlanStatus plan={plan} />

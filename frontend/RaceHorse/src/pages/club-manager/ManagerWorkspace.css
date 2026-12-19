@@ -205,6 +205,7 @@
 .mgr-horse-row { cursor: pointer; }
 .mgr-horse-code { color: var(--manager-copper); font-size: .75rem; font-weight: 600; }
 .mgr-horse-row-actions { justify-content: flex-end; gap: .42rem; }
+.mgr-staff-actions { justify-content: flex-end; gap: .45rem; }
 .mgr-horse-row-actions button:disabled { background: var(--mgr-wash); }
 .mgr-person-cell, .mgr-horse-summary { display: flex; align-items: center; gap: .75rem; }
 .mgr-initials, .mgr-horse-thumb, .mgr-role-icon {
@@ -249,7 +250,7 @@
   .mgr-table td:first-child, .mgr-table td:last-child { grid-column: 1 / -1; }
   .mgr-table td:last-child:empty { display: none; }
   .mgr-table td[data-label]::before { display: block; content: attr(data-label); color: var(--manager-muted); font-size: .76rem; margin-bottom: .2rem; }
-  .mgr-horse-row-actions { justify-content: start; }
+  .mgr-horse-row-actions, .mgr-staff-actions { justify-content: start; }
   .mgr-table .mgr-small-button { min-height: 2.75rem; }
 }
 @container records (max-width: 39rem) {
@@ -275,6 +276,16 @@
 
 /* Forms and horse records */
 .mgr-live-content { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 1rem; padding: var(--mgr-inset); font-size: .88rem; }
+.mgr-staff-schedule {
+  --vet-ink: var(--manager-ink);
+  --vet-muted: var(--manager-muted);
+  --vet-paper: var(--manager-paper);
+  --vet-line: var(--manager-line);
+  --vet-brand: var(--manager-brand);
+  --vet-subtle: var(--mgr-wash);
+  display: block;
+}
+.mgr-staff-schedule > .staff-schedule { width: 100%; }
 .mgr-live-content > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .mgr-live-content .mgr-fields > :is(.mgr-empty, p) { min-width: 0; }
 .mgr-live-content h3 { font-size: 1.13rem; letter-spacing: -.02em; }

@@ -1,0 +1,24 @@
+.vet-check-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.vet-check-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+  gap: .9rem;
+}
+.vet-check-item {
+  display: grid;
+  gap: .6rem;
+  min-width: 0;
+  padding: .8rem;
+  border: 1px solid var(--vet-line);
+  border-radius: .75rem;
+  background: var(--vet-subtle);
+}
+.vet-check-item input[readonly] { background: var(--vet-tint); }

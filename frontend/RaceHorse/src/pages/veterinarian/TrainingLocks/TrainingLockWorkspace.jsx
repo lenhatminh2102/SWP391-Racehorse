@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getHorse, getHorseMedicalHistory, horseHealthStatuses } from '../../../../api/horseService.js'
+import { getHorse, horseHealthStatuses } from '../../../../api/horseService.js'
 import { listAllClubTrainingHorses } from '../../../../api/trainingService.js'
 import { getTrainingLockHistory, updateTrainingLock } from '../../../../api/trainingLockService.js'
 import { VetDialog, VetIcon } from '../../../components/ui/VetControls.jsx'
@@ -8,8 +8,8 @@ import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { medicalPaths } from '../../../routes/workspaceRoutes.js'
 import { HorsePhoto, LockImpact, MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
 import { LockHistoryRows } from '../../../features/medical/MedicalReadViews.jsx'
-import { canLiftTrainingLock } from '../../../features/medical/medicalRules.js'
-import { clearanceRecorded } from '../../../features/medical/monitoring.js'
+import { checkTemplateForSlot, clearanceRecorded, currentShift } from '../../../features/medical/monitoring.js'
+import CheckDialog from '../../../features/medical/CheckDialog.jsx'
 import { getCheckWeek } from '../../../../api/medicalRecordsService.js'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import './TrainingLocks.css'
@@ -17,8 +17,9 @@ import './TrainingLocks.css'
 function LockDetails({ token, horseId }) {
   const query = useApiQuery(getHorse, token, { id: horseId, keepPreviousData: true })
   const history = useApiQuery(getTrainingLockHistory, token, { id: horseId, keepPreviousData: true })
-  const exams = useApiQuery(getHorseMedicalHistory, token, { id: horseId, keepPreviousData: true })
   const [action, setAction] = useState(null)
+  const [checkForm, setCheckForm] = useState(null)
+  const [checkMessage, setCheckMessage] = useState('')
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
@@ -29,8 +30,8 @@ function LockDetails({ token, horseId }) {
   const ready = !!query.data && !query.loading && !!history.data && !history.loading
   const checks = useApiQuery(getCheckWeek, token, { id: horseId, search: getOwnerToday(), enabled: Boolean(locked) })
   const cleared = clearanceRecorded(checks.data, activeLocks)
-  const readyToLift = ready && cleared && !!exams.data && !exams.loading && activeLocks.length > 0
-    && activeLocks.every((entry) => canLiftTrainingLock(horse, entry, exams.data.items[0]))
+  const readyToLift = ready && cleared && activeLocks.length > 0
+  const canRecordCheck = ready && horse.lifeStatus === 'ACTIVE' && activeLocks.length > 0 && !!checks.data && !checks.loading
   const placing = action === 'place'
   const actionLabel = placing ? 'Khóa khẩn cấp' : 'Gỡ khóa tập'
   const allowed = placing ? ready && !locked && horse.lifeStatus === 'ACTIVE' : readyToLift
@@ -39,6 +40,31 @@ function LockDetails({ token, horseId }) {
     if (submitting.current) return
     setAction(null)
     setError(null)
+  }
+
+  function refreshConditions() {
+    checks.reload()
+    query.reload()
+    history.reload()
+  }
+
+  function openCheckForm() {
+    if (!canRecordCheck) return
+    const today = getOwnerToday()
+    const shift = currentShift()
+    const lockId = Math.max(...activeLocks.map(entry => entry.id))
+    const previous = checks.data.history?.find(entry => entry.lockId === lockId && !entry.supplemental)
+    setCheckMessage('')
+    setCheckForm({
+      today, shift, template: checkTemplateForSlot(checks.data, today, shift),
+      previous: previous?.answers.items?.map(item => item.label) ?? [],
+    })
+  }
+
+  function finishCheckForm(message = '') {
+    setCheckForm(null)
+    setCheckMessage(message)
+    refreshConditions()
   }
 
   async function save(event) {
@@ -65,9 +91,7 @@ function LockDetails({ token, horseId }) {
       setError(err)
       setResult(null)
     } finally {
-      query.reload()
-      history.reload()
-      exams.reload()
+      refreshConditions()
       submitting.current = false
       setPending(false)
     }
@@ -108,22 +132,31 @@ function LockDetails({ token, horseId }) {
             </div>
           </>
         )}
+        {checkMessage && <p className="vet-message" role="status">{checkMessage}</p>}
         {locked && <QueryNotice query={checks} />}
         {locked && !readyToLift && <div className="vet-message vet-warning">
-          <p>Cần xác nhận hồi phục sau lần đặt khóa hiện tại và phiếu kiểm tra mới nhất hôm nay đề nghị gỡ khóa.</p>
-          <a className="vet-button" href={`${medicalPaths.health}?horseId=${horseId}#monitoring`}>Xem phiếu theo dõi</a>
-          <button type="button" className="vet-button" disabled={checks.loading} onClick={() => { checks.reload(); exams.reload(); query.reload(); history.reload() }}>Kiểm tra lại</button>
+          <p>Cần lập phiếu gỡ khóa hôm nay, cả 5 mục chính đều bình thường. Phiếu này xác nhận luôn hồi phục.</p>
+          <div className="vet-actions">
+            {!cleared && horse?.lifeStatus === 'ACTIVE' && activeLocks.length > 0 &&
+              <button type="button" className="vet-button vet-primary" disabled={!canRecordCheck} onClick={openCheckForm}>
+                <VetIcon name="clipboard" />Lập phiếu gỡ khóa
+              </button>}
+            <a className="vet-button" href={`${medicalPaths.health}?horseId=${horseId}#monitoring`}>Xem phiếu theo dõi</a>
+            <button type="button" className="vet-button" disabled={checks.loading} onClick={refreshConditions}>Kiểm tra lại</button>
+          </div>
         </div>}
-        {locked && <QueryNotice query={exams} />}
         {result?.trainingLocked === false && <p className="vet-message" role="status">Đã gỡ khóa tập.</p>}
         <LockImpact result={result} />
         <header className="vet-area-header"><h3>Lịch sử khóa tập</h3></header>
         <QueryNotice query={history} empty={!history.data?.length && 'Chưa có lịch sử khóa.'} />
         <LockHistoryRows locks={history.data ?? []} />
       </div>
+      {checkForm && <CheckDialog {...checkForm} token={token} horse={horse} clearance
+        onClose={() => setCheckForm(null)} onSaved={finishCheckForm} onReload={() => finishCheckForm()} />}
       {action && <VetDialog title={actionLabel} onClose={closeDialog}>
         <form onSubmit={save}>
           <p>{horse?.name} · {horse?.code}</p>
+          {!placing && <p>Khi gỡ khóa, hệ thống lưu kết quả hồi phục vào bệnh án và chuyển ngựa sang Đủ điều kiện.</p>}
           {placing && <p>Các buổi Vừa/Nặng từ hôm nay và lượt đăng ký đua còn hiệu lực của giải chưa diễn ra sẽ bị hủy. Buổi Nhẹ vẫn có trên lịch.</p>}
           <label className="vet-field">
             <span>{placing ? 'Lý do đặt khóa' : 'Lý do gỡ khóa'}</span>

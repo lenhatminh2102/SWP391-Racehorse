@@ -40,6 +40,7 @@ const ownerPages = {
 }
 
 const managerPages = {
+  '/manager/settings/medical-care': 'medical-care',
   '/manager': 'dashboard',
   '/manager/dashboard': 'dashboard',
   '/manager/horses': 'horses',

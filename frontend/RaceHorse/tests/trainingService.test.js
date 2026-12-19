@@ -30,15 +30,23 @@ after(async () => {
 const planBody = {
   horseId: 11, templateId: 2, startDate: '2026-12-07', endDate: '2026-12-21', goal: 'Tăng sức bền',
 }
+const templateBody = {
+  name: 'Hồi phục', servicePackage: 'BASIC', recovery: true, minAgeYears: 1,
+  sessionsPerWeek: 2, minDistanceM: 200, maxDistanceM: 1000, lightPct: 90, mediumPct: 10, heavyPct: 0,
+}
 const sessionBody = {
   sessionDate: '2026-12-07', shift: 'MORNING', distanceM: 600,
-  intensity: 'LIGHT', surface: 'TURF', volume: 'Hai lượt',
+  intensity: 'LIGHT', surface: 'TURF', workoutType: 'TRIAL', volume: 'Hai lượt',
 }
 const evaluation = { rating: 4, comment: 'Đạt mục tiêu', videoUrls: ['https://example.test/review'] }
 const cancellation = { reason: 'Sân chưa sẵn sàng' }
 const vitals = { heartRateBpm: 80, temperatureC: 38.5, respiratoryRate: 24, speedKmh: 25, weightKg: 480 }
 
+const completion = { runId: 'bc780263-60a3-4428-aef8-35ece1919abc', savedDistanceM: 301, completionNote: 'Nghỉ' }
 const cases = [
+  ['getTrainingRules', 'GET', '/api/training/rules', {}],
+  ['previewTrainingAssignee', 'GET', '/api/training-sessions/assignee-preview?horseId=11&date=2026-12-20', { id: 11, search: '2026-12-20' }],
+  ['completeTrainingSession', 'POST', '/api/training-sessions/15/complete', { id: 15, body: completion }, completion],
   ['listTrainingPlans', 'GET', '/api/training-plans?horseId=11&trainerId=3&phase=BASE&status=ACTIVE&page=0&size=20',
     { horseId: 11, trainerId: 3, phase: 'BASE', status: 'ACTIVE', page: 0, size: 20 }],
   ['listTrainingPlans', 'GET', '/api/training-plans', { horseId: null, status: '' }],
@@ -46,6 +54,10 @@ const cases = [
   ['createTrainingPlan', 'POST', '/api/training-plans', { body: planBody }, planBody],
   ['closeTrainingPlan', 'PUT', '/api/training-plans/12/close', { id: 12 }],
   ['listTrainingTemplates', 'GET', '/api/training-templates', {}],
+  ['listTrainingTemplates', 'GET', '/api/training-templates?servicePackage=BASIC', { servicePackage: 'BASIC' }],
+  ['listTrainingTemplates', 'GET', '/api/training-templates?servicePackage=ADVANCED', { servicePackage: 'ADVANCED' }],
+  ['createTrainingTemplate', 'POST', '/api/training-templates', { body: templateBody }, templateBody],
+  ['updateTrainingTemplate', 'PUT', '/api/training-templates/2', { id: 2, body: { ...templateBody, version: 0 } }, { ...templateBody, version: 0 }],
   ['listUncoveredHorses', 'GET', '/api/training-plans/uncovered-horses', {}],
   ['listTrainingSessions', 'GET', '/api/training-sessions?date=2026-12-07', { date: '2026-12-07' }],
   ['listOwnerTrainingSessions', 'GET', '/api/owner/horses/11/training-sessions?page=0&size=20', { id: 11 }],

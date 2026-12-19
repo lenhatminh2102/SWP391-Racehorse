@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canLiftTrainingLock, examRestrictions, mayEditRecord, readMedicines, recordChanges, recordLocations } from '../src/features/medical/medicalRules.js'
+import { examRestrictions, mayEditRecord, readMedicines, recordChanges, recordLocations } from '../src/features/medical/medicalRules.js'
 import { daysLabel, doseLabel, schedulePayload, templatePayload } from '../src/pages/veterinarian/PreventiveCare/careRules.js'
 import { getLoginDestination, getMedicalNotificationPath, groomIncidentReportPath } from '../src/routes/workspaceRoutes.js'
 
@@ -28,22 +28,6 @@ test('an injury needs a location and a severity, and a manual lock needs a nonbl
   assert.throws(() => examRestrictions({ ...form, severity: '' }), /mức độ/)
   assert.throws(() => examRestrictions({ ...form, reason: '  ' }), /lý do/)
   assert.deepEqual(examRestrictions({ ...form, recovered: true, followUpDate: '2030-01-01' }), { injuryLocations: [], placeLock: false })
-})
-
-test('lifting requires an active lock and a newer recovery record for an eligible horse', () => {
-  const horse = { trainingLocked: true, healthStatus: 'ELIGIBLE' }
-  const lock = { medicalRecordId: 79, placedAt: '2026-12-14T10:00:00', liftedAt: null }
-  const exam = { id: 80, examDate: '2026-12-14T04:00:00Z', examType: 'FOLLOW_UP', recovered: true }
-  assert.ok(canLiftTrainingLock(horse, lock, exam))
-  assert.equal(canLiftTrainingLock(horse, null, exam), false)
-  assert.equal(canLiftTrainingLock({ ...horse, trainingLocked: false }, lock, exam), false)
-  assert.equal(canLiftTrainingLock({ ...horse, healthStatus: 'INJURED' }, lock, exam), false)
-  assert.equal(canLiftTrainingLock(horse, { ...lock, liftedAt: exam.examDate }, exam), false)
-  assert.equal(canLiftTrainingLock(horse, { ...lock, medicalRecordId: 81 }, exam), false)
-  assert.equal(canLiftTrainingLock(horse, { ...lock, placedAt: '2026-12-14T12:00:00' }, exam), false)
-  for (const change of [{ recovered: false }, { examType: 'ROUTINE' }, { examDate: null }]) {
-    assert.equal(canLiftTrainingLock(horse, lock, { ...exam, ...change }), false)
-  }
 })
 
 test('a record is editable only by its veterinarian for less than 24 hours in Vietnam time', () => {

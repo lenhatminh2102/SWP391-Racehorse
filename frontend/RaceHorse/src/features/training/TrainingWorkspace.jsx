@@ -15,6 +15,8 @@ import { getStaffProfilePath, getWorkspacePath, ownerClubHorsesPath, readMedical
 import ManagerTraining from '../../pages/club-manager/ManagerTraining.jsx'
 import { vitalsLabels } from './sessionFormat.js'
 import SimulationHistory from './SimulationHistory.jsx'
+import TrainingRulesProvider from './TrainingRulesProvider.jsx'
+import { useTrainingRules } from './trainingConfig.js'
 import TrainingPlans from './TrainingPlans.jsx'
 import { OwnerPagination } from './SessionFeedback.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
@@ -96,7 +98,7 @@ function ClubHorseProgress({ token, onHorse, assignedHorses }) {
       {items?.length === 0 && <p className="training-placeholder">{assignedHorses && !term ? 'Bạn chưa có ngựa được phân công.' : 'Không tìm thấy ngựa phù hợp.'}</p>}
       <ul className="training-list">{items?.map((horse) => (
         <li key={horse.id}>
-          <div><strong>{horse.name}</strong><small>{horse.code} · {horse.trainingLocked ? 'Đang khóa huấn luyện' : healthLabels[horse.healthStatus] || 'Chưa cập nhật sức khỏe'}</small><ServicePackageBadge code={horse.servicePackage} /></div>
+          <div><strong>{horse.name}</strong><small>{horse.code} · {horse.trainingLocked ? 'Đang khóa huấn luyện' : healthLabels[horse.healthStatus] || 'Chưa cập nhật sức khỏe'}</small><ServicePackageBadge full code={horse.servicePackage} fallback="Chưa rõ gói" /></div>
           <button type="button" className="training-button" onClick={() => onHorse(horse.id)} aria-label={`Xem tiến độ của ${horse.name}`}>Xem tiến độ</button>
         </li>
       ))}</ul>
@@ -131,6 +133,7 @@ function PendingVitals({ token, onSession }) {
 }
 
 function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onCreatePlan, assignedHorses, assignedHorseIds, personal }) {
+  const rules = useTrainingRules()
   const dashboard = useApiQuery(getTrainingDashboard, token)
   const uncovered = useApiQuery(listUncoveredHorses, token)
   const data = dashboard.data
@@ -159,9 +162,9 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
             </div>
             {sessions.length === 0 && <p className="training-placeholder">Chưa có buổi tập trong ngày.</p>}
             <ul className="training-list">{sessions.map((item) => {
-              const time = sessionTimeRange(item)
+              const time = sessionTimeRange(item, rules)
               const health = restrictions.get(String(item.horseId))
-              const blocked = item.status === 'PLANNED' && health && trainingRestriction(health, item.intensity)
+              const blocked = item.status === 'PLANNED' && health && trainingRestriction(health, item.intensity, 'start', item.sessionDate)
               const assess = assignedHorseIds?.has(String(item.horseId)) && canEvaluateTrainingSession(item)
               return (
                 <li key={item.id}>
@@ -211,7 +214,9 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
         {uncovered.data?.length === 0 && <p className="training-placeholder">Không có ngựa đủ điều kiện đang thiếu giáo án.</p>}
         <ul className="training-list">{uncovered.data?.map((horse) => (
           <li key={horse.horseId}>
-            <div><strong>{horse.horseName}</strong><small>{horse.horseCode} · {horse.lastPlanEnd ? 'Giáo án trước kết thúc ' + localDate(horse.lastPlanEnd) : 'Chưa có giáo án trước đó'}</small></div>
+            <div><strong>{horse.horseName}</strong><small>{horse.horseCode} · {horse.lastPlanEnd ? 'Giáo án trước kết thúc ' + localDate(horse.lastPlanEnd) : 'Chưa có giáo án trước đó'}</small>
+              <ServicePackageBadge full code={horse.servicePackage} fallback="Chưa rõ gói" />
+            </div>
             <button className="training-button" type="button" onClick={() => onCreatePlan(horse.horseId)}>Lập giáo án</button>
           </li>
         ))}</ul>
@@ -306,7 +311,7 @@ function WeeklyReport({ token, horse }) {
   return (
     <section className="training-distance" aria-label="Báo cáo tuần">
       <h3>Báo cáo tuần</h3>
-      {locked ? <p>Báo cáo tuần dành cho gói Nâng cao. Hãy nâng gói tại mục Phí gói để xem tổng hợp buổi tập, sinh hiệu và cảnh báo mỗi tuần.</p> : <>
+      {locked ? <p>Báo cáo tuần dành cho gói Nâng cao.</p> : <>
         <p>Chỉ tổng hợp kết quả các buổi HLV đã đánh giá. Nhịp tim và thân nhiệt lấy từ phiếu sinh hiệu của bác sĩ.</p>
         <p className="training-week-nav">
           <button className="training-button" type="button" onClick={() => setWeek(shiftWeek(week, -1))}>Tuần trước</button>
@@ -338,6 +343,8 @@ function FitnessView({ canViewSimulations, page, setPage, token, horseId, onSess
     return () => window.removeEventListener('focus', refresh)
   }, [owner, reloadFitness, reloadHistory])
   const data = fitness.data
+  const hasAdmission = data?.admissionWeightKg != null
+  const previousWeights = data?.weightHistory?.slice(1).filter(reading => !hasAdmission || reading.source !== 'ADMISSION')
   const recent = data?.recentSessions ?? []
   const results = owner
     ? (history.data?.items ?? []).filter(item => item.status === 'DONE' && item.evaluatedAt)
@@ -353,7 +360,8 @@ function FitnessView({ canViewSimulations, page, setPage, token, horseId, onSess
     <section className="training-panel">
       <div className="training-panel-heading">
         <h2>{data ? `Thể trạng · ${data.horseName}` : 'Thể trạng và tiến độ'}</h2>
-        <ServicePackageBadge code={(ownerHorse ?? horseProfile.data)?.servicePackage} />
+        <ServicePackageBadge full code={(ownerHorse ?? horseProfile.data)?.servicePackage}
+          fallback={horseProfile.loading ? 'Đang tải gói…' : 'Chưa rõ gói'} />
         {onBack && <button className="training-button" type="button" onClick={onBack}>Quay lại</button>}
       </div>
       <QueryNotice query={fitness} text="Đang tải thể trạng…" />
@@ -363,17 +371,21 @@ function FitnessView({ canViewSimulations, page, setPage, token, horseId, onSess
           {data.trainingLocked && <span>Đang khóa huấn luyện</span>}
           <span>{data.openAlertCount ?? 0} cảnh báo chưa xử lý</span>
         </p>
-        {data.currentWeightKg != null && <section className="training-distance" aria-label="Cân nặng">
+        <section className="training-distance" aria-label="Cân nặng">
           <h3>Cân nặng</h3>
-          <p><strong>{number.format(data.currentWeightKg)} kg</strong>{data.currentWeightDate && ` · ${localDate(data.currentWeightDate)}`}{data.currentWeightSourceName && ` · ${data.currentWeightSourceName}`}</p>
+          <p>Cân lúc nhập trại · <strong>{hasAdmission ? `${number.format(data.admissionWeightKg)} kg` : 'Chưa có'}</strong>
+            {hasAdmission && (data.admissionWeightDate ? ` · ${localDate(data.admissionWeightDate)}` : ' · Chưa rõ ngày nhập trại')}
+          </p>
+          {data.currentWeightKg != null && !(hasAdmission && data.currentWeightSource === 'ADMISSION') &&
+            <p>Lần cân gần nhất · <strong>{number.format(data.currentWeightKg)} kg</strong>{data.currentWeightDate && ` · ${localDate(data.currentWeightDate)}`}{data.currentWeightSourceName && ` · ${data.currentWeightSourceName}`}</p>}
           {data.weightChangeKg != null && <p>{data.weightChangeKg === 0 ? 'Không đổi' : <>
             {data.weightChangeKg > 0 ? 'Tăng' : 'Giảm'} {number.format(Math.abs(data.weightChangeKg))} kg
             {data.weightChangePct != null && ` (${number.format(Math.abs(data.weightChangePct))}%)`}
           </>} so với lần cân trước</p>}
-          {data.weightHistory?.length > 1 && <ul aria-label="Các lần cân trước">{data.weightHistory.slice(1).map((reading, index) => (
+          {previousWeights?.length > 0 && <ul aria-label="Các lần cân trước">{previousWeights.map((reading, index) => (
             <li key={`${reading.date}-${reading.source}-${index}`}><span>{localDate(reading.date)}</span><span>{reading.sourceName}</span><strong>{number.format(reading.weightKg)} kg</strong></li>
           ))}</ul>}
-        </section>}
+        </section>
         {metrics.map(([key, label, unit, limit]) => {
           const values = recent.filter((item) => item[key] != null).toReversed()
           if (!values.length) return null
@@ -545,7 +557,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
 
   const trainerHeadings = {
     overview: ['Tổng quan huấn luyện', description],
-    plans: ['Giáo án huấn luyện', 'Chọn ngựa để xem các giai đoạn và buổi tập trong giáo án.'],
+    plans: ['Giáo án huấn luyện', 'Chọn ngựa để xem giáo án, lịch tập và tiến độ.'],
     schedule: ['Lịch buổi tập', 'Xem lịch theo ngày và ghi nhận kết quả từng buổi.'],
     'cancel-requests': ['Yêu cầu hủy buổi tập', 'Xem lý do Groom gửi và xử lý yêu cầu của ngựa bạn phụ trách.'],
     alerts: ['Cảnh báo sau tập', 'Kiểm tra chỉ số vượt ngưỡng của từng ngựa.'],
@@ -595,8 +607,11 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
       {view === 'fitness' && (!owner || horse) && <FitnessView canViewSimulations={role === 'CLUB_MANAGER' || role === 'VETERINARIAN' || (trainer && assignedHorseIds?.has(String(displayedHorseId)))} page={ownerPage} setPage={setOwnerPage} ownerHorse={horse} token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
     </div>
   )
+  const content = ['plans', 'schedule', 'session', 'cancel-requests', 'overview'].includes(view)
+    ? <TrainingRulesProvider token={token}>{workspace}</TrainingRulesProvider>
+    : workspace
 
-  if (!staffRole) return workspace
+  if (!staffRole) return content
 
   function resetSelection() {
     setSelectedPlanId(null)
@@ -610,6 +625,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   if (role === 'HEAD_TRAINER') {
     navigation.push(
       { key: 'diet-plans', label: 'Đề xuất khẩu phần', icon: 'clipboard', href: '/training/diet-plans' },
+      { key: 'care', label: 'Chăm sóc hằng ngày', icon: 'farrier', href: '/training/care' },
       { key: 'races', label: 'Giải đua', icon: 'horse', href: '/training/races' },
       { key: 'health', label: 'Bản đồ sức khỏe', icon: 'cross', href: '/training/health' },
       { key: 'incidents', label: 'Sự cố chuồng trại', icon: 'bell', href: '/training/incidents' },
@@ -619,7 +635,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   return (
     <DashboardShell className="training-staff" role={staffRole} home={getWorkspacePath(role)} onNavigate={resetSelection} navigation={navigation} page={medicalPage || (profile ? 'profile' : activeTab)}
       mainId="training-main" actions={<StaffTrainingAccount user={user} roleLabel={staffRole} token={token} profile={profile} />}>
-      {children ?? (profile ? <StaffProfile user={user} /> : workspace)}
+      {children ?? (profile ? <StaffProfile user={user} /> : content)}
     </DashboardShell>
   )
 }

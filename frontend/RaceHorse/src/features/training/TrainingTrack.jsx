@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createRacecourse } from './trainingRacecourse.js'
 import { TrainingTelemetry } from './TrainingTelemetry.jsx'
 import { clock } from './trainingTimeline.js'
 import './TrainingTrack.css'
 
-export default function TrainingTrack({ horseName, samples, initialIndex = 0, recording, stopped, onProgress, onPause }) {
+export default function TrainingTrack({ ref, horseName, samples, initialIndex = 0, recording, stopped, onProgress, onPause }) {
   const canvas = useRef(null)
   const course = useRef(null)
   const elapsed = useRef(samples[initialIndex].elapsedMs)
@@ -15,6 +15,7 @@ export default function TrainingTrack({ horseName, samples, initialIndex = 0, re
   const [manualPause, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [angle, setAngle] = useState('Góc ngang')
   const [failed, setFailed] = useState(false)
+  useImperativeHandle(ref, () => ({ resume() { setPaused(false) } }), [])
   const paused = manualPause || stopped
   const duration = samples.at(-1).elapsedMs
   const time = samples[index].elapsedMs

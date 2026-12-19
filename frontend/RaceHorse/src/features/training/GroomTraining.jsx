@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import { readMedicalId } from '../../routes/workspaceRoutes.js'
+import TrainingRulesProvider from './TrainingRulesProvider.jsx'
 import TrainingSchedule from './TrainingSchedule.jsx'
 import TrainingCancelRequests from './TrainingCancelRequests.jsx'
 import './TrainingWorkspace.css'
@@ -24,16 +25,18 @@ export default function GroomTraining({ token, userId }) {
         <button type="button" aria-current={!showRequests ? 'page' : undefined} onClick={() => { setSelection(null); setShowRequests(false) }}>Lịch buổi tập</button>
         <button type="button" aria-current={showRequests ? 'page' : undefined} onClick={() => { setSelection(null); setShowRequests(true) }}>Yêu cầu hủy của tôi</button>
       </nav>
-      {showRequests && !selection ? <TrainingCancelRequests token={token} role="GROOM" onSession={openSession} /> : <TrainingSchedule
-        token={token}
-        role="GROOM"
-        userId={userId}
-        sessionId={selection?.sessionId}
-        initialAction={selection?.action}
-        sessionDate={selection?.date}
-        onSession={openSession}
-        onBack={() => setSelection(null)}
-      />}
+      <TrainingRulesProvider token={token}>
+        {showRequests && !selection ? <TrainingCancelRequests token={token} role="GROOM" onSession={openSession} /> : <TrainingSchedule
+          token={token}
+          role="GROOM"
+          userId={userId}
+          sessionId={selection?.sessionId}
+          initialAction={selection?.action}
+          sessionDate={selection?.date}
+          onSession={openSession}
+          onBack={() => setSelection(null)}
+        />}
+      </TrainingRulesProvider>
     </div>
   )
 }

@@ -24,6 +24,7 @@ const sections = [
   {
     title: 'Quản trị',
     links: [
+      { id: 'medical-care', href: '/manager/settings/medical-care', label: 'Cài đặt y tế', icon: 'heart' },
       { id: 'inventory', href: '/manager/inventory', label: 'Kho vật tư', icon: 'box' },
       { id: 'finance', href: '/manager/finance', label: 'Chi phí theo ngựa', icon: 'chart' },
       { id: 'package-fees', href: '/manager/package-fees', label: 'Phí gói', icon: 'list' },

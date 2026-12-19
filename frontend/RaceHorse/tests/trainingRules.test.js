@@ -19,11 +19,13 @@ test('session form uses shifts and allows a future shift on the same Sunday with
   form.set('shift', 'MORNING')
   assert.throws(() => rules.buildTrainingSessionRequest(form, null, now), /đã bắt đầu/)
   form.set('shift', 'AFTERNOON')
+  form.set('exercise', 'TRIAL')
   assert.deepEqual(rules.buildTrainingSessionRequest(form, null, now), {
-    sessionDate: '2026-12-20', shift: 'AFTERNOON', distanceM: 600, volume: 'Hai lượt', surface: 'TURF', intensity: 'LIGHT',
+    sessionDate: '2026-12-20', shift: 'AFTERNOON', distanceM: 600, workoutType: 'TRIAL', volume: 'Hai lượt', surface: 'TURF', intensity: 'LIGHT',
   })
-  assert.equal(rules.buildTrainingSessionRequest(form, { volume: '[TRIAL 08:45] Hai lượt' }, now).volume, '[TRIAL] Hai lượt')
-  assert.deepEqual(rules.readSessionVolume('Hai lượt'), { exercise: '', load: 'Hai lượt' })
+  form.delete('exercise')
+  assert.equal(rules.buildTrainingSessionRequest(form, { volume: '[TRIAL 08:45] Hai lượt' }, now).workoutType, 'TRIAL')
+  assert.deepEqual(rules.readSessionVolume({ volume: 'Hai lượt' }), { exercise: '', load: 'Hai lượt' })
 })
 
 test('earliest bookable date includes today until the afternoon shift starts at 13:00 Vietnam time', () => {
@@ -135,10 +137,10 @@ test('only completed, unevaluated sessions in the 48-hour window appear as actio
 })
 
 test('the responsible trainer or assigned groom can complete a session on or after its date', () => {
-  const session = { status: 'PLANNED', groomId: 7, sessionDate: '2026-12-10' }
+  const session = { status: 'IN_PROGRESS', groomId: 7, sessionDate: '2026-12-10' }
   const today = '2026-12-10'
   assert.equal(rules.canCompleteTrainingSession(session, 'GROOM', '7', undefined, today), true)
-  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'IN_PROGRESS' }, 'GROOM', 7, undefined, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'PLANNED' }, 'GROOM', 7, undefined, today), false)
   assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'BLOCKED' }, 'GROOM', 7, undefined, today), false)
   assert.equal(rules.canCompleteTrainingSession({ ...session, groomId: null }, 'GROOM', 7, undefined, today), false)
   assert.equal(rules.canCompleteTrainingSession({ ...session, sessionDate: '2026-12-11' }, 'GROOM', 7, undefined, today), false)
@@ -146,7 +148,7 @@ test('the responsible trainer or assigned groom can complete a session on or aft
   assert.equal(rules.canCompleteTrainingSession(session, 'CLUB_MANAGER', 3, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession(session, 'HEAD_TRAINER', 8, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession(session, 'HEAD_TRAINER', 3, 3, today), true)
-  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'IN_PROGRESS' }, 'HEAD_TRAINER', 3, 3, today), true)
+  assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'PLANNED' }, 'HEAD_TRAINER', 3, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'BLOCKED' }, 'HEAD_TRAINER', 3, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession({ ...session, status: 'DONE' }, 'HEAD_TRAINER', 3, 3, today), false)
   assert.equal(rules.canCompleteTrainingSession({ ...session, sessionDate: '2026-12-09' }, 'HEAD_TRAINER', 3, 3, today), true)
@@ -192,4 +194,51 @@ test('training routes and login redirects respect the workspace role', () => {
   assert.equal(getLoginDestination('GROOM', '/groom/training'), '/groom/training')
   assert.equal(getLoginDestination('HORSE_OWNER', '/groom/training'), '/owner/dashboard')
   assert.equal(getTrainingRole('/medical/training'), null)
+})
+
+test('volume allows 100 characters separately from workoutType and reads both legacy formats', () => {
+  const form = new FormData()
+  form.set('sessionDate', '2026-12-20')
+  form.set('shift', 'AFTERNOON')
+  form.set('distanceM', '600')
+  const now = Date.parse('2026-12-19T08:00:00+07:00')
+  for (const exercise of ['ENDURANCE', 'SPEED', 'TRIAL']) {
+    form.set('exercise', exercise)
+    const load = '[SPEED] '.padEnd(100, 'x')
+    form.set('volume', load)
+    const saved = rules.buildTrainingSessionRequest(form, null, now)
+    assert.equal(saved.workoutType, exercise)
+    assert.equal(saved.volume, load)
+    assert.deepEqual(rules.readSessionVolume(saved), { exercise, load })
+    form.set('volume', load + 'x')
+    assert.throws(() => rules.buildTrainingSessionRequest(form, null, now), /thêm 1 ký tự/)
+  }
+  assert.deepEqual(rules.readSessionVolume({ volume: 'SPEED | 3 lượt' }), { exercise: 'SPEED', load: '3 lượt' })
+  form.set('volume', '')
+  assert.equal(rules.buildTrainingSessionRequest(form, null, now).volume, null)
+  const config = { ...rules.defaultRules, distanceM: { min: 700, max: 3000 } }
+  assert.throws(() => rules.buildTrainingSessionRequest(form, null, now, config), /700/)
+})
+
+test('only assigned groom starts inside configured Vietnam shift window, including both endpoints', () => {
+  const config = { ...rules.defaultRules, startEarlyMinutes: 15 }
+  const session = { status: 'PLANNED', sessionDate: '2026-12-20', startTime: '08:00:00' }
+  const opens = Date.parse('2026-12-20T07:45:00+07:00')
+  const closes = Date.parse('2026-12-20T12:00:00+07:00')
+  assert.match(rules.startWindowMessage(session, 'GROOM', config, opens - 1), /07:45/)
+  assert.equal(rules.startWindowMessage(session, 'GROOM', config, opens), '')
+  assert.equal(rules.startWindowMessage(session, 'GROOM', config, closes), '')
+  assert.match(rules.startWindowMessage(session, 'GROOM', config, closes + 1), /12:00/)
+  assert.equal(rules.startWindowMessage(session, 'HEAD_TRAINER', config, closes + 1), '')
+  assert.equal(rules.startWindowMessage({ ...session, status: 'IN_PROGRESS' }, 'GROOM', config, closes + 1), '')
+})
+
+test('manual and completed runs allow empty notes, partial runs require a reason and the saved pair', () => {
+  const session = { distanceM: 900 }
+  const progress = { runId: 'run', savedDistanceM: 899 }
+  assert.equal(rules.buildCompletionBody(session, null, ''), undefined)
+  assert.throws(() => rules.buildCompletionBody(session, progress, '  '), /lý do/)
+  assert.deepEqual(rules.buildCompletionBody(session, progress, ' nghỉ '), { ...progress, completionNote: 'nghỉ' })
+  const full = { ...progress, savedDistanceM: 900 }
+  assert.deepEqual(rules.buildCompletionBody(session, full, ''), full)
 })

@@ -10,6 +10,7 @@ import './operations.css'
 const screens = {
   'diet-plans': ['Đề xuất khẩu phần', Diets],
   daily: ['Chăm sóc và dinh dưỡng', Care],
+  care: ['Chăm sóc và dinh dưỡng', Care],
   races: ['Giải đua', Races],
   inventory: ['Kho vật tư', Inventory],
   finance: ['Chi phí theo ngựa', Costs],

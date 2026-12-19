@@ -29,6 +29,7 @@ export function getMedicalNotificationPath(link, role, unreadId) {
   if (role === 'CLUB_MANAGER' && /^\/manager\/care-tasks(\?(overdue=true|status=MISSED))?$/.test(link)) {
     return link.replace('care-tasks', 'daily')
   }
+  if (link === '/training/diet-plans' && role === 'HEAD_TRAINER') return link
   const diet = readMedicalId(/^\/diet-plans\/(\d+)$/.exec(link)?.[1])
   if (diet && role === 'HEAD_TRAINER') return prefix + '/diet-plans?diet=' + diet
   if (diet && ['VETERINARIAN', 'CLUB_MANAGER'].includes(role)) return prefix + '/daily?diet=' + diet
@@ -78,6 +79,7 @@ const rolePrefixes = {
 const operationRoles = {
   'diet-plans': ['HEAD_TRAINER'],
   daily: ['GROOM', 'VETERINARIAN', 'CLUB_MANAGER'],
+  care: ['HEAD_TRAINER', 'HORSE_OWNER'],
   races: ['HEAD_TRAINER', 'CLUB_MANAGER', 'HORSE_OWNER', 'VETERINARIAN'],
   inventory: ['CLUB_MANAGER', 'GROOM', 'VETERINARIAN'],
   finance: ['CLUB_MANAGER', 'HORSE_OWNER'],
@@ -168,6 +170,7 @@ export function getLoginDestination(role, requested) {
   if (requested) {
     const path = requested.split('?')[0].replace(/\/$/, '')
     if (role && operationRole(path) === role) return requested
+    if (role === 'CLUB_MANAGER' && path === '/manager/settings/medical-care') return requested
     if (role && getAdmissionRoute(path)?.role === role) return requested
     if (role && getTrainingRole(path) === role) return requested
     if (role && getMedicalSupportRole(path) === role) return requested

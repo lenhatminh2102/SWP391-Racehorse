@@ -4,6 +4,7 @@ import LiveHorsesPage from './LiveHorsesPage.jsx'
 import LiveStaffPage from './LiveStaffPage.jsx'
 import ManagerDashboard from './ManagerDashboard.jsx'
 import VetShiftSchedule from './VetShiftSchedule.jsx'
+import MedicalCareSettings from './MedicalCareSettings.jsx'
 import StableBoard from './StableBoard.jsx'
 import GroomAssignments from './GroomAssignments.jsx'
 import { PageHeading, Panel, QueryFeedback } from './ManagerPanels.jsx'
@@ -22,7 +23,7 @@ const unavailable = {
 
 const roleIcons = { CLUB_MANAGER: 'shield', GROOM: 'horse', VETERINARIAN: 'heart', HEAD_TRAINER: 'activity' }
 
-export default function ManagerWorkspace({ page, session, initialHorseId, initialAdmissionId }) {
+export default function ManagerWorkspace({ page, session, user, initialHorseId, initialAdmissionId }) {
   const { token } = session
   const roles = useApiQuery(listStaffRoles, token, { enabled: page === 'staff' || page === 'access' })
 
@@ -30,8 +31,9 @@ export default function ManagerWorkspace({ page, session, initialHorseId, initia
   if (page === 'horses') return <LiveHorsesPage token={token} initialHorseId={initialHorseId} initialAdmissionId={initialAdmissionId} />
   if (page === 'stalls') return <StableBoard token={token} />
   if (page === 'grooms') return <GroomAssignments token={token} />
-  if (page === 'staff') return <LiveStaffPage token={token} roles={roles} />
+  if (page === 'staff') return <LiveStaffPage token={token} roles={roles} viewerId={user?.id} />
   if (page === 'vet-shifts') return <VetShiftSchedule token={token} />
+  if (page === 'medical-care') return <MedicalCareSettings token={token} />
   if (page === 'access') {
     return (
       <>

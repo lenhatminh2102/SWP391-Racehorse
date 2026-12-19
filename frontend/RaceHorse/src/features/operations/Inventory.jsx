@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { allocationPath, sharedUseRequest } from '../../../api/operationFields.js'
+import { allocationPath, sharedUseRequest, stockCountRequest } from '../../../api/operationFields.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { saveOperation } from '../../../api/operationsService.js'
 import { Action, Field, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
@@ -30,16 +30,14 @@ function CatalogAction({ item, token, saved }) {
 function StockAction({ token, supplies, areas, saved, kind, vet }) {
   const [label, path] = {
     receive: ['Nhập kho', 'supplies/purchases'], loss: ['Ghi hao hụt', 'supplies/losses'],
-    request: ['Yêu cầu vật tư', 'supply-requests'], count: ['Kiểm kê', 'stock-counts'],
+    request: ['Yêu cầu vật tư', 'supply-requests'],
   }[kind]
   function save(fields) {
     const supplyId = Number(fields.get('supplyId'))
     const areaId = Number(fields.get('areaId')) || null
     const quantity = Number(fields.get('quantity'))
     const reason = fields.get('reason')?.trim() || null
-    const body = kind === 'count'
-      ? { areaId, note: fields.get('note').trim(), items: [{ supplyId, countedQuantity: quantity, reason }] }
-      : { supplyId, areaId, quantity }
+    const body = { supplyId, areaId, quantity }
     if (kind === 'receive') body.unitPrice = Number(fields.get('unitPrice'))
     if (kind === 'loss') body.reason = reason
     return saveOperation(token, path, 'POST', body)
@@ -49,12 +47,27 @@ function StockAction({ token, supplies, areas, saved, kind, vet }) {
     <Select label="Vật tư" name="supplyId" options={choices.map(s => [s.id, s.name + ' (' + s.unit + ') · ' + s.code])} />
     {!vet && (areas.length ? <Select label="Khu" name="areaId" options={areas} />
       : <Field type="number" name="areaId" min="1" label="Mã khu phụ trách" />)}
-    <Field label={kind === 'count' ? 'Số lượng kiểm đếm' : 'Số lượng'} name="quantity" type="number" step="any" min={kind === 'count' ? 0 : 0.001} />
+    <Field label="Số lượng" name="quantity" type="number" step="any" min={0.001} />
     {kind === 'receive' && <Field label="Đơn giá mua (đ)" name="unitPrice" type="number" min="0" step="any" />}
-    {kind === 'count' && <Text />}
-    {['count','loss'].includes(kind) && <Text name="reason" maxLength={200} required={kind === 'loss'} label={kind === 'loss' ? 'Lý do hao hụt' : 'Lý do nếu có chênh lệch'} />}
-    {kind === 'count' && <p className="op-wide">Xác nhận sẽ điều chỉnh tồn kho của vật tư theo số lượng kiểm đếm.</p>}
+    {kind === 'loss' && <Text name="reason" maxLength={200} required label="Lý do hao hụt" />}
   </Action>
+}
+
+function CountFields({ supplies, areas }) {
+  const [lines, setLines] = useState([{ id: 'first' }])
+  const choices = supplies.filter(s => s.active).map(s => [s.id, s.name + ' (' + s.unit + ') · ' + s.code])
+  return <>
+    <Select label="Khu" name="areaId" options={areas} />
+    {lines.map(line => <div className="op-line op-wide" key={line.id}>
+      <Select label="Vật tư" name="supplyId" options={choices} />
+      <Field label="Số lượng kiểm đếm" name="quantity" type="number" step="any" min="0" />
+      <Field label="Lý do nếu có chênh lệch" name="reason" maxLength={200} required={false} />
+      <button type="button" disabled={lines.length === 1} onClick={() => setLines(lines.filter(l => l !== line))}>Bỏ</button>
+    </div>)}
+    <button type="button" onClick={() => setLines([...lines, { id: crypto.randomUUID() }])}>Thêm vật tư</button>
+    <Text />
+    <p className="op-wide">Xác nhận sẽ điều chỉnh tồn kho của các vật tư theo số lượng kiểm đếm.</p>
+  </>
 }
 
 function SharedUse({ stock, token, onSaved }) {
@@ -139,7 +152,10 @@ export default function Inventory({ user, token, notify }) {
         <StockAction {...actionProps} kind="loss" />
       </>}
       {manager && (tab === 'stocks' || tab === 'transactions') && <AllocateSharedCost token={token} notify={notify} />}
-      {manager && tab === 'counts' && supplies.data && areas.data && <StockAction {...actionProps} kind="count" />}
+      {manager && tab === 'counts' && supplies.data && areas.data && <Action label="Kiểm kê" primary onSaved={saved}
+        submit={fields => saveOperation(token, 'stock-counts', 'POST', stockCountRequest(fields))}>
+        <CountFields supplies={supplies.data} areas={options} />
+      </Action>}
       {!manager && supplies.data && tab === 'requests' && <StockAction {...actionProps} kind="request" />}
     </div>
     {tab === 'stocks' && <Records query={stocks} rows={filtered}>{s => <article key={s.areaId + '-' + s.supplyId}>

@@ -8,6 +8,8 @@ import { admissionProgressLabel, canAdmit } from '../src/pages/club-manager/stal
 test('operation links take only the appropriate role to an actionable page', () => {
   assert.equal(getMedicalNotificationPath('/diet-plans/11', 'VETERINARIAN'), '/medical/daily?diet=11')
   assert.equal(getMedicalNotificationPath('/diet-plans/11', 'GROOM'), null)
+  assert.equal(getMedicalNotificationPath('/training/diet-plans', 'HEAD_TRAINER'), '/training/diet-plans')
+  assert.equal(getMedicalNotificationPath('/training/diet-plans', 'VETERINARIAN'), null)
   assert.equal(getMedicalNotificationPath('/supply-requests', 'GROOM'), '/groom/inventory?tab=requests')
   assert.equal(getMedicalNotificationPath('/manager/care-tasks?overdue=true', 'CLUB_MANAGER'), '/manager/daily?overdue=true')
   assert.equal(getMedicalNotificationPath('/groom/care-tasks', 'CLUB_MANAGER'), null)
@@ -29,6 +31,16 @@ test('daily care is restricted to groom, vet and manager, including login and no
   }
   assert.equal(getMedicalNotificationPath('/horses/18/diet', 'GROOM'), '/groom/daily?dietHorse=18')
   assert.equal(getMedicalNotificationPath('/horses/18/diet', 'CLUB_MANAGER'), null)
+})
+
+test('trainers and owners follow care on their own page', () => {
+  for (const [role, path] of [['HEAD_TRAINER', '/training/care'], ['HORSE_OWNER', '/owner/care']]) {
+    assert.equal(operationRole(path), role)
+    assert.equal(getLoginDestination(role, path), path)
+    assert.notEqual(getLoginDestination('GROOM', path), path)
+  }
+  assert.equal(operationRole('/medical/care'), null)
+  assert.equal(operationRole('/manager/care'), null)
 })
 
 test('trainer diet proposals have a dedicated page and cannot be opened as daily care', () => {

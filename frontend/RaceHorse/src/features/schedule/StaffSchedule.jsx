@@ -4,6 +4,7 @@ import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import { destination, groomGroups, labels, move, projected, vetWeek, vietnamToday, week } from './schedule.js'
 import './StaffSchedule.css'
 import { statuses } from '../medical/monitoring.js'
+import { groomDay } from './schedule.js'
 
 const weekdays = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật']
 const shifts = ['MORNING', 'AFTERNOON']
@@ -15,11 +16,11 @@ const clock = time => time?.slice(0,5)
 const checkStates = { DUE: 'Cần kiểm tra', DONE: 'Đã ghi nhận', MISSED: 'Bỏ sót', UPCOMING: 'Sắp tới' }
 const horseName = h => [h.name || h.horseName, h.code || h.horseCode, h.stallCode || (typeof h.stall === 'string' ? h.stall : h.stall?.code)].filter(Boolean).join(' · ')
 
-function Tasks({ items = [], vet = false, date, today, filter = '' }) {
+function Tasks({ items = [], vet = false, date, today, filter = '', readOnly = false }) {
   return items.map((t, i) => {
     if (filter && filter !== t.type) return null
     const day = t.date || t.scheduledDate || date
-    const href = destination(t, vet, day, today)
+    const href = readOnly ? null : destination(t, vet, day, today)
     const estimated = !vet && projected(t)
     const time = clock(t.time)
     const check = t.type === 'CHECK'
@@ -30,6 +31,8 @@ function Tasks({ items = [], vet = false, date, today, filter = '' }) {
       {time && <strong>{!vet && t.type !== 'TRAINING' && !estimated && 'Hạn '}{time}{t.end && '–' + clock(t.end)}</strong>}
       <b>{check ? (groups[shifts.indexOf(t.shift)] || 'Theo dõi') : t.label || t.title || t.typeName || labels[t.type] || statuses[t.type] || t.type}</b>
       {subject && <span>{subject}</span>}
+      {t.postVaccineNotice && t.type === 'OBSERVATION' && <strong>Theo dõi sau tiêm</strong>}
+      {t.note && t.note !== t.reason && <span>{t.note}</span>}
       {check && t.stage && <span>{t.stage}</span>}
       {status && status !== t.label && <small className={check ? 'ss-check-state' : undefined} data-state={t.status}>{status}</small>}
       {t.reason && <span>{t.reason}</span>}
@@ -38,10 +41,10 @@ function Tasks({ items = [], vet = false, date, today, filter = '' }) {
   })
 }
 
-function Calendar({ data = {}, available, vet, days, today, selected, select }) {
-  const [filter, setFilter] = useState(() => window.history.state?.staffFilter || '')
+function Calendar({ data = {}, available, vet, days, today, selected, select, readOnly }) {
+  const [filter, setFilter] = useState(() => readOnly ? '' : window.history.state?.staffFilter || '')
   const { slots, pending, checks, followUps, attention } = vetWeek(data, today)
-  const rows = data.days || []
+  const rows = vet ? [] : (data.days || []).map(groomDay)
   const unplaced = checks.filter(c => !days.includes(c.date))
   const showMonitoring = vet && checks.length > unplaced.length && (!filter || filter === 'CHECK')
   const rowCount = vet ? (showMonitoring ? 3 : 2) : available ? 5 : 4
@@ -55,7 +58,7 @@ function Calendar({ data = {}, available, vet, days, today, selected, select }) 
       <span>{count} việc đã giao</span>
       <span>{vet ? pending.length + ' việc cần xếp lại' : tasks.filter(projected).length + ' việc dự kiến'}</span>
       <select aria-label="Lọc loại công việc" value={filter} onChange={e => {
-        window.history.replaceState({ ...window.history.state, staffFilter: e.target.value }, '')
+        if (!readOnly) window.history.replaceState({ ...window.history.state, staffFilter: e.target.value }, '')
         setFilter(e.target.value)
       }}>
         <option value="">Tất cả công việc</option>
@@ -68,7 +71,7 @@ function Calendar({ data = {}, available, vet, days, today, selected, select }) 
         <h2>Tái khám trong tuần ({followUps.length})</h2>
         {followUps.map((task, index) => {
           const shift = groups[shifts.indexOf(task.shift)] || 'Chưa rõ ca'
-          const href = destination(task, true, task.date, today)
+          const href = readOnly ? null : destination(task, true, task.date, today)
           const name = task.horse ? horseName(task.horse) : task.horseName
           return <article className="ss-task" data-color="purple" key={index}>
             <b>{short(task.date)} · {shift}</b>
@@ -79,12 +82,14 @@ function Calendar({ data = {}, available, vet, days, today, selected, select }) 
       </section>}
     {vet && !!data.patients?.length && <details className="ss-roster">
       <summary>Ngựa phụ trách ({data.patients.length})</summary>
-      <div className="ss-patients">{data.patients.map((p,i) => <a key={i} href={'/medical/health?horseId=' + (p.horseId || p.id)}>{horseName(p)}</a>)}</div>
+      <div className="ss-patients">{data.patients.map((p,i) => readOnly
+        ? <span key={i}>{horseName(p)}</span>
+        : <a key={i} href={'/medical/health?horseId=' + (p.horseId || p.id)}>{horseName(p)}</a>)}</div>
     </details>}
     {vet && !!attention.length && <section className="ss-extra"><h2>Cần bác sĩ xử lý</h2>
-      <Tasks items={attention} vet today={today} /></section>}
+      <Tasks items={attention} vet today={today} readOnly={readOnly} /></section>}
     {!!pending.length && <section className="ss-extra"><h2>Cần xếp lại · Kiểm tra ca trực</h2>
-      <Tasks items={pending} vet today={today} /></section>}
+      <Tasks items={pending} vet today={today} readOnly={readOnly} /></section>}
     {available && !tasks.length && !attention.length && !pending.length && !slots.some(s => s.onDuty) && !rows.some(d => d.onLeave || d.horses?.length) &&
       <p role="status">Chưa có lịch làm việc trong tuần này.</p>}
     {available && filter && !types.includes(filter) && <p role="status">Không có việc phù hợp với bộ lọc tuần này.</p>}
@@ -94,7 +99,7 @@ function Calendar({ data = {}, available, vet, days, today, selected, select }) 
       {days.map((date,i) => {
         const day = rows.find(d => d.date === date)
         const jobs = day?.tasks || []
-        const props = { vet, date, today, filter }
+        const props = { vet, date, today, filter, readOnly }
         const daily = checks.filter(c => c.date === date).sort((a,b) => shifts.indexOf(a.shift) - shifts.indexOf(b.shift))
         return <section className="ss-day" key={date} data-selected={date === selected} data-today={date === today}>
           <header>{weekdays[i]} · {short(date)}{date === today && <b>Hôm nay</b>}</header>
@@ -124,22 +129,24 @@ function Calendar({ data = {}, available, vet, days, today, selected, select }) 
       })}
     </div>
     {!!unplaced.length && (!filter || filter === 'CHECK') && <section className="ss-extra"><h2>Phiếu theo dõi cần kiểm tra ngày</h2>
-      <Tasks vet today={today} items={unplaced}/></section>}
+      <Tasks vet today={today} items={unplaced} readOnly={readOnly}/></section>}
   </>
 }
 
-function WeekData({ token, vet, days, ...props }) {
+function WeekData({ token, vet, days, staffId, ...props }) {
   const [result, setResult] = useState(null)
   const [attempt, retry] = useState(0)
   const monday = days[0]
   useEffect(() => {
     const controller = new AbortController()
     const signal = controller.signal
-    apiRequest('/api/' + (vet ? 'vet' : 'groom') + '-shifts/timetable?weekOf=' + monday, { token, signal })
+    const query = new URLSearchParams({ weekOf: monday })
+    if (staffId != null) query.set(vet ? 'vetId' : 'groomId', staffId)
+    apiRequest('/api/' + (vet ? 'vet' : 'groom') + '-shifts/timetable?' + query, { token, signal })
       .then(data => { if (!signal.aborted) setResult({ data: data || {} }) })
       .catch(error => { if (!signal.aborted) setResult({ error }) })
     return () => controller.abort()
-  }, [monday, token, vet, attempt])
+  }, [monday, token, vet, staffId, attempt])
   return <>
     {!result && <p role="status">Đang tải thời khóa biểu…</p>}
     {result?.error && <div role="alert" className="vet-message">Chưa tải được lịch cá nhân. {result.error.message} <button onClick={() => { setResult(null); retry(attempt + 1) }}>Thử lại</button></div>}
@@ -147,8 +154,9 @@ function WeekData({ token, vet, days, ...props }) {
   </>
 }
 
-export default function StaffSchedule({ user, token }) {
+export default function StaffSchedule({ user, token, staffId }) {
   const vet = user.role === 'VETERINARIAN'
+  const readOnly = staffId != null
   const today = vietnamToday()
   const [selected, setSelected] = useState(() => window.history.state?.staffDate || today)
   const days = week(selected)
@@ -158,15 +166,17 @@ export default function StaffSchedule({ user, token }) {
     setSelected(date)
   }
   return <div className="staff-schedule">
-    <DashboardHeading title="Thời khóa biểu" description="Lịch cá nhân theo tuần · Giờ Việt Nam (UTC+7)" />
+    {readOnly ? <h3>Thời khóa biểu</h3>
+      : <DashboardHeading title="Thời khóa biểu" description="Lịch cá nhân theo tuần · Giờ Việt Nam (UTC+7)" />}
     <div className="ss-bar">
       <button aria-label="Tuần trước" onClick={() => select(move(selected,-7))}>‹</button>
       <button onClick={() => select(today)}>Hôm nay</button>
       <button aria-label="Tuần sau" onClick={() => select(move(selected,7))}>›</button>
       <strong>{short(days[0])} – {short(days[6])}/{days[6].slice(0,4)}</strong>
       <input aria-label="Chọn ngày" type="date" value={selected} onChange={e => select(e.target.value)}/>
-      {!vet && <a href="/groom/incidents?report=new">Báo bất thường</a>}
+      {!vet && !readOnly && <a href="/groom/incidents?report=new">Báo bất thường</a>}
     </div>
-    <WeekData key={days[0]} token={token} vet={vet} days={days} selected={selected} select={select} today={today}/>
+    <WeekData key={days[0]} token={token} vet={vet} days={days} staffId={staffId} readOnly={readOnly}
+      selected={selected} select={select} today={today}/>
   </div>
 }

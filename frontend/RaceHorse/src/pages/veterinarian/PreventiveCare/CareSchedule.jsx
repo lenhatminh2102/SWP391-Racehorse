@@ -8,7 +8,7 @@ import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { readMedicalId } from '../../../routes/workspaceRoutes.js'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import { MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
-import { assignedCare, careAreas, daysLabel, doseLabel, fixedInterval, schedulePayload } from './careRules.js'
+import { assignedCare, careAreas, daysLabel, doseLabel, fixedInterval, nextVaccinationDate, schedulePayload } from './careRules.js'
 import CareTemplate from './CareTemplate.jsx'
 import './CareSchedule.css'
 
@@ -30,7 +30,10 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
   const creating = action === 'create'
   const scheduled = creating || editing
   const today = getOwnerToday()
-  const title = { create: 'Thêm lịch chăm sóc', edit: 'Sửa lịch chăm sóc', complete: 'Xác nhận đã thực hiện', cancel: 'Hủy lịch chăm sóc' }[action]
+  const vaccine = item?.type === 'VACCINATION'
+  const title = vaccine
+    ? { create: 'Thêm lịch tiêm', edit: 'Sửa lịch tiêm', complete: 'Xác nhận đã tiêm', cancel: 'Hủy lịch tiêm' }[action]
+    : { create: 'Thêm lịch chăm sóc', edit: 'Sửa lịch chăm sóc', complete: 'Xác nhận đã thực hiện', cancel: 'Hủy lịch chăm sóc' }[action]
 
   function close() {
     if (!submitting.current) onClose(uncertain)
@@ -46,12 +49,20 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
     try {
       const options = { token, id: item?.id }
       const schedule = scheduled ? schedulePayload(form, item) : null
+      if (scheduled && (vaccine || form.get('type') === 'VACCINATION') && new Date(schedule.dueDate).getUTCDay() === 0) {
+        setError(new Error('Chủ nhật chỉ trực cấp cứu. Hãy chọn ngày tiêm khác.'))
+        return
+      }
       let saved
       if (creating) {
         saved = await createPreventiveCare({ token, body: { horseId: Number(form.get('horseId')), type: form.get('type'), schedule } })
       } else if (editing) {
         saved = await updatePreventiveCare({ ...options, body: schedule })
       } else if (action === 'complete') {
+        if (!item.dueDate || item.dueDate > getOwnerToday()) {
+          setError(new Error('Chưa đến ngày thực hiện. Không thể xác nhận hoàn thành trước lịch.'))
+          return
+        }
         saved = await completePreventiveCare(options)
       } else {
         saved = await cancelPreventiveCare(options)
@@ -59,7 +70,11 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
       const message = action === 'cancel' ? 'Đã hủy lịch chăm sóc.'
         : action === 'complete' ? (saved.nextScheduleId ? 'Đã ghi nhận hoàn thành và tạo lịch tiếp theo.' : 'Đã ghi nhận hoàn thành.')
           : 'Đã lưu lịch chăm sóc.'
-      onSaved(message, saved)
+      const periods = action === 'complete' && vaccine ? [
+        saved.restUntil && 'Nghỉ tập đến hết ' + formatDay(saved.restUntil) + '.',
+        saved.monitorUntil && 'Theo dõi đến hết ' + formatDay(saved.monitorUntil) + '.',
+      ] : []
+      onSaved([message, ...periods].filter(Boolean).join(' '), saved)
     } catch (err) {
       setError(err)
       if (!err.status || err.status >= 500 || [404, 409].includes(err.status)) setUncertain(true)
@@ -88,21 +103,28 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
             </select></label>
           </>}
           {scheduled && <>
-            <label className="vet-field">Ngày thực hiện<input type="date" name="dueDate" min={today} required disabled={item?.dailyHoof}
+            <label className="vet-field">{vaccine ? 'Ngày tiêm dự kiến' : 'Ngày thực hiện'}<input type="date" name="dueDate" min={today} required disabled={item?.dailyHoof}
               defaultValue={item?.dailyHoof || item?.dueDate >= today ? item.dueDate : today} /></label>
             {fixedInterval(item) ? <p>Giữ chu kỳ chuẩn của câu lạc bộ.</p> : <label className="vet-field">Chu kỳ lặp (ngày)
               <input type="number" name="repeatEveryDays" min="1" max="3650" step="1" defaultValue={item?.repeatEveryDays ?? ''} placeholder="Để trống nếu làm một lần" />
             </label>}
             <label className="vet-field">Ghi chú<textarea name="note" maxLength={500} rows={3} defaultValue={item?.note ?? ''} /></label>
           </>}
-          {action === 'complete' && item.repeatEveryDays && <p className="vet-message">Hệ thống sẽ tạo lần chăm sóc tiếp theo sau {item.repeatEveryDays} ngày.</p>}
+          {action === 'complete' && item.dueDate < today && <p className="vet-message">
+            Ghi bổ sung cho lịch ngày {formatDay(item.dueDate)}. Hệ thống ghi nhận hoàn thành vào hôm nay, {formatDay(today)}.
+          </p>}
+          {action === 'complete' && vaccine && <p className="vet-message">
+            Ngày tiêm thực tế là hôm nay, {formatDay(today)}.
+            {item.repeatEveryDays && !item.standardInterval && <> Mũi tiếp theo dự kiến ngày {formatDay(nextVaccinationDate(today, item.repeatEveryDays))}.</>}
+          </p>}
+          {action === 'complete' && !vaccine && item.repeatEveryDays && <p className="vet-message">Hệ thống sẽ tạo lần chăm sóc tiếp theo sau {item.repeatEveryDays} ngày.</p>}
         </fieldset>
         <MedicalError error={error} />
         {uncertain && <p role="alert">Quay lại để tải lại lịch và kiểm tra kết quả trước khi thử tiếp.</p>}
         <div className="vet-actions">
           <button type="button" className="vet-button" onClick={close} disabled={pending}>Quay lại</button>
           <button type="submit" className={`vet-button ${action === 'cancel' ? 'vet-danger-button' : 'vet-primary'}`} disabled={pending || uncertain}>
-            {pending ? 'Đang lưu…' : scheduled ? 'Lưu lịch' : action === 'complete' ? 'Xác nhận hoàn thành' : 'Xác nhận hủy'}
+            {pending ? 'Đang lưu…' : scheduled ? 'Lưu lịch' : action === 'complete' ? (vaccine ? 'Xác nhận đã tiêm' : 'Xác nhận hoàn thành') : 'Xác nhận hủy'}
           </button>
         </div>
       </form>
@@ -236,7 +258,8 @@ export default function CareSchedule({ token, vetId }) {
 
   return (
     <div className="vet-live-care">
-      <DashboardHeading title="Chăm sóc dự phòng" description="Lịch tiêm phòng, tẩy giun và kiểm tra móng của ngựa bạn phụ trách."
+      <DashboardHeading title="Chăm sóc dự phòng"
+        description="Lịch tiêm phòng, tẩy giun và kiểm tra móng của ngựa bạn phụ trách."
         controls={<button className="vet-button vet-primary" type="button" onClick={() => start('create')} disabled={roster.loading || horses.length === 0}>
           <VetIcon name="plus" />Thêm lịch chăm sóc
         </button>} />
@@ -279,7 +302,8 @@ export default function CareSchedule({ token, vetId }) {
               <header className="vet-area-header"><h3>{label}</h3><span>{group.length} lịch</span></header>
               <ul className="vet-live-care-list">{group.map((item) => {
                 const scheduled = item.status === 'SCHEDULED'
-                const overdue = item.overdue === true
+                const overdue = scheduled && item.dueDate < today
+                const future = !item.dueDate || item.dueDate > today
                 return <li key={item.id} className="vet-live-care-item" data-selected={String(item.id) === highlight}>
                   <div className="vet-live-care-info">
                     <time dateTime={item.dueDate} aria-label={`Ngày hẹn ${formatDay(item.dueDate)}`} className="vet-care-date" data-overdue={overdue}>
@@ -289,7 +313,7 @@ export default function CareSchedule({ token, vetId }) {
                     <div className="vet-care-summary"><strong>{item.horseName}</strong>
                       <p className="tw:flex tw:items-center tw:gap-2"><VetIcon name={careIcons[item.type]} />{types[item.type] || item.type}{item.standardInterval ? ' · Chu kỳ chuẩn' : item.repeatEveryDays ? ` · Lặp mỗi ${item.repeatEveryDays} ngày` : ''}</p>
                       {item.vaccineName && <p>{item.vaccineName} · {doseLabel(item)}</p>}
-                      {item.dueDate && item.nominalDueDate && item.dueDate !== item.nominalDueDate && <p>Đã lùi từ Chủ nhật về thứ Bảy · Ngày gốc {formatDay(item.nominalDueDate)}</p>}
+                      {item.dueDate && item.nominalDueDate && item.dueDate !== item.nominalDueDate && <p>Ngày gốc {formatDay(item.nominalDueDate)} · Đã dời sang {formatDay(item.dueDate)}</p>}
                       {String(item.id) === highlight && <strong>{highlight === noticeId ? 'Từ thông báo' : 'Lịch mới'}</strong>}
                       {item.note && <p className="vet-live-care-note">{item.note}</p>}
                       {item.completedAt && <p>Đã thực hiện ngày {formatDay(item.completedAt)}</p>}
@@ -299,7 +323,10 @@ export default function CareSchedule({ token, vetId }) {
                   </div>
                   {scheduled && <div className="vet-actions">
                     <button className="vet-button" type="button" onClick={() => start('edit', item)} disabled={query.loading}>Sửa lịch</button>
-                    <button className="vet-button vet-primary" type="button" onClick={() => start('complete', item)} disabled={query.loading}><VetIcon name="check" />Đã thực hiện</button>
+                    <button className="vet-button vet-primary" type="button" onClick={() => start('complete', item)} disabled={query.loading || future}>
+                      <VetIcon name={future ? 'calendar' : 'check'} />
+                      {future ? 'Chưa đến ngày' : overdue ? 'Ghi bổ sung' : item.type === 'VACCINATION' ? 'Đã tiêm' : 'Đã thực hiện'}
+                    </button>
                     <button className="vet-button vet-delete-button" type="button" onClick={() => start('cancel', item)} disabled={query.loading}>Hủy lịch</button>
                   </div>}
                 </li>

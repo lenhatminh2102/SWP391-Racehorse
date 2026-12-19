@@ -11,16 +11,44 @@ export const findings = { NORMAL: 'Bình thường', ABNORMAL: 'Bất thường'
 export const decisions = { CONTINUE_MONITORING: 'Tiếp tục theo dõi', REQUEST_REVIEW: 'Đề nghị tái khám', READY_FOR_CLEARANCE: 'Đề nghị gỡ khóa tập' }
 export const core = { appetite: 'Ăn uống', behavior: 'Hành vi', injurySite: 'Vùng tổn thương', discomfort: 'Dấu hiệu khó chịu', mobility: 'Vận động' }
 
+export function checkTemplateForSlot(data, date, shift) {
+  const scheduled = data?.days?.find(day => day.date === date)?.shifts?.find(slot => slot.template?.shift === shift)?.template
+  // currentTemplate covers days without a schedule, such as a locked horse waiting for an appointment.
+  return scheduled ?? (data?.currentTemplate?.shift === shift ? data.currentTemplate : undefined)
+}
+
 export function clearanceRecorded(data, locks, today = getOwnerToday(), shift = currentShift()) {
   const id = Math.max(...locks.map(lock => lock.id))
-  const entry = data?.history?.find(row => row.lockId === id && row.checkedAt.slice(0, 10) === today)
-  const template = data?.days?.find(day => day.date === today)?.shifts?.find(slot => slot.template?.shift === shift)?.template
+  const entry = data?.history?.find(row => !row.supplemental && row.lockId === id && checkDay(row) === today)
+  const template = checkTemplateForSlot(data, today, shift)
   return entry?.answers.decision === 'READY_FOR_CLEARANCE' && (!template?.labels.length || entry.template?.id === template.id)
 }
 
 export function currentShift(now = new Date()) {
   const hour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(now)
   return Number(hour) < 13 ? 'MORNING' : 'AFTERNOON'
+}
+
+export function checkDay(entry) {
+  return entry.checkDate || entry.checkedAt.slice(0, 10)
+}
+
+export function slotTiming(date, shift, today = getOwnerToday(), nowShift = currentShift()) {
+  if (date > today) return 'future'
+  if (date < today) return 'past'
+  if (!shift || shift === nowShift) return 'current'
+  return shift === 'AFTERNOON' ? 'future' : 'past'
+}
+
+export function missedChecks(day, today = getOwnerToday(), nowShift = currentShift()) {
+  if (!day) return []
+  if (day.shifts?.length) {
+    return day.shifts.filter(slot => slot.status === 'MISSED' &&
+      slotTiming(day.date, slot.template.shift, today, nowShift) === 'past')
+      .map(slot => ({ shift: slot.template.shift, template: slot.template }))
+  }
+  if (day.status !== 'MISSED' || slotTiming(day.date, day.shift, today, nowShift) !== 'past') return []
+  return [{ shift: day.shift }]
 }
 
 export function readMonitoring(form, recovered, optional, today = getOwnerToday()) {

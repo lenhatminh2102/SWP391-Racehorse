@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { departureRequest, sharedUseRequest, allocationPath, careConfirmation } from '../api/operationFields.js'
+import { departureRequest, sharedUseRequest, stockCountRequest, allocationPath, careConfirmation } from '../api/operationFields.js'
 import { readMedicines } from '../src/features/medical/medicalRules.js'
 
 const horse = { lifeStatus: 'ACTIVE', admittedAt: '2026-11-01' }
@@ -64,4 +64,22 @@ test('groom records the amount for one dose without sending a new prescription',
   const task = { taskType: 'MEDICATION', items: [{ supplyId: 1, plannedQuantity: 2 }] }
   const f = new URLSearchParams({ 'quantity-1': '1.5', varianceReason: 'Ghi nhận chênh lệch' })
   assert.deepEqual(careConfirmation(task, f).items, [{ supplyId: 1, actualQuantity: 1.5 }])
+})
+
+test('a stock count sends every counted supply once', () => {
+  const f = new FormData()
+  f.set('areaId', '4')
+  f.set('note', ' Cuối tháng ')
+  for (const [id, quantity, reason] of [['7', '0', ' Hư hỏng '], ['8', '12.5', '']]) {
+    f.append('supplyId', id)
+    f.append('quantity', quantity)
+    f.append('reason', reason)
+  }
+  assert.deepEqual(stockCountRequest(f), { areaId: 4, note: 'Cuối tháng', items: [
+    { supplyId: 7, countedQuantity: 0, reason: 'Hư hỏng' }, { supplyId: 8, countedQuantity: 12.5, reason: null },
+  ] })
+  f.append('supplyId', '7')
+  f.append('quantity', '1')
+  f.append('reason', '')
+  assert.throws(() => stockCountRequest(f), /một lần/)
 })

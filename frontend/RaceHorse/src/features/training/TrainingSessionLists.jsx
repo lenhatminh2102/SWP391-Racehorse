@@ -2,6 +2,7 @@ import { getTrainingDashboard, listTrainingSessions, listOwnerTrainingSessions, 
 import { useTrainingRefresh } from './useTrainingRefresh.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
+import { useTrainingRules } from './trainingConfig.js'
 import { canRequestTrainingCancellation, sessionTimeRange, exerciseLabels, formatTime, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { trainingWeek } from './trainingWeek.js'
 import { vitalsLabels, actionLabels, surfaceLabels, intensityLabels, dateNumber, formatDate } from './sessionFormat.js'
@@ -12,6 +13,7 @@ function loadDay({ token, search, signal }) {
 }
 
 export function OwnerSessions({ token, horseId, onSession, page, setPage }) {
+  const rules = useTrainingRules()
   const query = useApiQuery(listOwnerTrainingSessions, token, { id: horseId, page, size: 20 })
   const { items = [], totalPages = 0 } = query.data ?? {}
   return (
@@ -24,7 +26,7 @@ export function OwnerSessions({ token, horseId, onSession, page, setPage }) {
           <li className="training-session-row" key={item.id}>
             <div className="training-session-row-info">
               <time dateTime={item.sessionDate}>{formatDate(item.sessionDate)}</time>
-              <span>{sessionTimeRange(item)}</span>
+              <span>{sessionTimeRange(item, rules)}</span>
             </div>
             <div className="training-session-row-info">
               <strong>{[item.intensityName || intensityLabels[item.intensity], item.surfaceName,
@@ -45,6 +47,7 @@ export function OwnerSessions({ token, horseId, onSession, page, setPage }) {
 }
 
 export function SessionList({ token, role, userId, horseIds, date, onDate, onSession, refreshKey }) {
+  const rules = useTrainingRules()
   const groom = role === 'GROOM'
   const board = useApiQuery(loadDay, token, { search: date, size: refreshKey, keepPreviousData: true })
   const restrictions = useApiQuery(getTrainingDashboard, token, { enabled: !groom, size: refreshKey, keepPreviousData: true })
@@ -91,12 +94,12 @@ export function SessionList({ token, role, userId, horseIds, date, onDate, onSes
         <ol className="training-session-list">
           {sessions.map((session) => {
             const time = formatTime(session.startTime)
-            const { exercise } = readSessionVolume(session.volume)
+            const { exercise } = readSessionVolume(session)
             const health = restrictedHorses.get(session.horseId)
-            const blocked = session.status === 'PLANNED' && health && trainingRestriction(health, session.intensity)
+            const blocked = session.status === 'PLANNED' && health && trainingRestriction(health, session.intensity, 'start', session.sessionDate)
             return (
               <li key={session.id} className="training-session-row">
-                <time dateTime={session.sessionDate + (time ? 'T' + time : '')}>{sessionTimeRange(session) || 'Chưa có giờ'}</time>
+                <time dateTime={session.sessionDate + (time ? 'T' + time : '')}>{sessionTimeRange(session, rules) || 'Chưa có giờ'}</time>
                 <div className="training-session-row-info">
                   <strong>{session.horseName}</strong>
                   <span>{[session.horseCode, exerciseLabels[exercise], session.surfaceName || surfaceLabels[session.surface], `${dateNumber.format(session.distanceM)} m`].filter(Boolean).join(' · ')}</span>
@@ -108,7 +111,7 @@ export function SessionList({ token, role, userId, horseIds, date, onDate, onSes
                 <div className="training-row-actions">
                   {groom && session.groomId == null ? <small>Chưa giao trực tiếp cho Groom</small> :
                     <button className="training-button" type="button" onClick={() => onSession(session.id, '', date)} aria-label={'Xem buổi tập của ' + session.horseName + ' #' + session.id}>Xem buổi tập</button>}
-                  {groom && session.groomId != null && requests.data && canRequestTrainingCancellation(session) && (
+                  {groom && session.groomId != null && requests.data && canRequestTrainingCancellation(session, undefined, rules) && (
                     pendingIds.has(String(session.id))
                       ? <span className="training-session-status">Chờ HLV duyệt hủy</span>
                       : <button className="training-button" type="button" onClick={() => onSession(session.id, 'requestCancel', date)}>{actionLabels.requestCancel}</button>

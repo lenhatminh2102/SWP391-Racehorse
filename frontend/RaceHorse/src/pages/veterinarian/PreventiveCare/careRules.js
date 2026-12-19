@@ -76,3 +76,10 @@ export function templatePayload(form) {
   })
   return { dewormingEveryDays: Number(form.get('dewormingEveryDays')), vaccines }
 }
+
+export function nextVaccinationDate(actualDate, interval) {
+  const next = new Date(actualDate)
+  next.setUTCDate(next.getUTCDate() + Number(interval))
+  if (next.getUTCDay() === 0) next.setUTCDate(next.getUTCDate() + 1)
+  return next.toISOString().slice(0, 10)
+}
