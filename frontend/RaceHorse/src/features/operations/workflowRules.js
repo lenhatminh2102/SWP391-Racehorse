@@ -29,6 +29,23 @@ export function reassignChoices(task, grooms, today) {
   return grooms.filter(g => g.active && g.groomId !== task.groomId && !(g.onLeave && task.taskDate === today))
 }
 
+const needsAttention = stock => stock.low || stock.mismatch
+
+/** One area at a time ('attention' and 'all' span every area); a search always covers every area. */
+export function stockView(stocks, view, search = '') {
+  const areas = [...new Map(stocks.map(s => [String(s.areaId), s.areaName]))]
+    .sort((a, b) => a[1].localeCompare(b[1], 'vi', { numeric: true }))
+    .map(([id, name]) => ({ id, name, attention: stocks.filter(s => String(s.areaId) === id && needsAttention(s)).length }))
+  const selected = view === 'all' || view === 'attention' || areas.some(a => a.id === view) ? view : areas[0]?.id
+  const text = search.trim().toLowerCase()
+  const rows = stocks.filter(s => text
+    ? [s.areaName, s.supplyCode, s.supplyName].join(' ').toLowerCase().includes(text)
+    : selected === 'all' || (selected === 'attention' ? needsAttention(s) : String(s.areaId) === selected))
+    .sort((a, b) => a.supplyName.localeCompare(b.supplyName, 'vi') || a.areaName.localeCompare(b.areaName, 'vi', { numeric: true }))
+  return { areas, selected, rows, attention: stocks.filter(needsAttention).length,
+    showArea: Boolean(text) || selected === 'all' || selected === 'attention' }
+}
+
 function withParams(path, params) {
   const search = new URLSearchParams()
   for (const [name, value] of Object.entries(params)) {

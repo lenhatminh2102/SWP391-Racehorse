@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, reassignChoices, raceListPath, entryListPath, isUpcoming, canDecide } from '../src/features/operations/workflowRules.js'
+import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, reassignChoices, stockView, raceListPath, entryListPath, isUpcoming, canDecide } from '../src/features/operations/workflowRules.js'
 
 test('diet display and edit keep meals in chronological order without changing API data', () => {
   const items = [{ meal: 'EVENING' }, { meal: 'MORNING' }, { meal: 'NOON' }]
@@ -60,4 +60,22 @@ test('only unfinished work from today onward can move to another available groom
   assert.deepEqual(ids({ taskDate: '2026-12-20' }), [2, 4])
   assert.deepEqual(ids({ taskDate: '2026-12-18' }), [])
   for (const status of ['DONE', 'MISSED']) assert.deepEqual(ids({ status }), [])
+})
+
+test('stock opens on one area, flags what runs low and searches every area', () => {
+  const stocks = [
+    { areaId: 2, areaName: 'Khu B', supplyId: 1, supplyCode: 'FEED-HAY', supplyName: 'Cỏ khô', low: true },
+    { areaId: 1, areaName: 'Khu A', supplyId: 1, supplyCode: 'FEED-HAY', supplyName: 'Cỏ khô' },
+    { areaId: 1, areaName: 'Khu A', supplyId: 2, supplyCode: 'TOOL-BRUSH', supplyName: 'Bàn chải', mismatch: true },
+  ]
+  const keys = (...args) => stockView(stocks, ...args).rows.map(s => s.areaId + '-' + s.supplyId)
+  const first = stockView(stocks, '')
+  assert.deepEqual([first.selected, first.showArea, first.attention], ['1', false, 2])
+  assert.deepEqual(first.areas, [{ id: '1', name: 'Khu A', attention: 1 }, { id: '2', name: 'Khu B', attention: 1 }])
+  assert.deepEqual(keys(''), ['1-2', '1-1'])
+  assert.deepEqual(keys('2'), ['2-1'])
+  assert.deepEqual(keys('attention'), ['1-2', '2-1'])
+  assert.equal(keys('all').length, 3)
+  assert.deepEqual(keys('1', ' cỏ KHÔ '), ['1-1', '2-1'])
+  assert.deepEqual(stockView([], '').rows, [])
 })
