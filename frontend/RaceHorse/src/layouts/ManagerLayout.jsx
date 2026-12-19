@@ -16,7 +16,6 @@ const sections = [
       { id: 'races', href: '/manager/races', label: 'Giải đua', icon: 'horse' },
       { id: 'health', href: '/manager/health', label: 'Giám sát sức khỏe', icon: 'heart' },
       { id: 'incidents', href: '/manager/incidents', label: 'Sự cố chuồng trại', icon: 'list' },
-      { id: 'routine', href: '/manager/routine', label: 'Kế hoạch khám', icon: 'calendar' },
       { id: 'vet-shifts', href: '/manager/vet-shifts', label: 'Lịch trực thú y', icon: 'calendar' },
       { id: 'groom-leaves', href: '/manager/groom-leaves', label: 'Groom nghỉ và trực thay', icon: 'users' },
     ],
@@ -24,12 +23,9 @@ const sections = [
   {
     title: 'Quản trị',
     links: [
-      { id: 'medical-care', href: '/manager/settings/medical-care', label: 'Cài đặt y tế', icon: 'heart' },
       { id: 'inventory', href: '/manager/inventory', label: 'Kho vật tư', icon: 'box' },
-      { id: 'finance', href: '/manager/finance', label: 'Chi phí theo ngựa', icon: 'chart' },
       { id: 'package-fees', href: '/manager/package-fees', label: 'Phí gói', icon: 'list' },
       { id: 'staff', href: '/manager/staff', label: 'Nhân sự', icon: 'users' },
-      { id: 'access', href: '/manager/access', label: 'Phân quyền', icon: 'shield' },
     ],
   },
 ]
