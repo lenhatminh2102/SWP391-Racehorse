@@ -41,7 +41,8 @@ function CheckFields({ template, previous, clearance }) {
     <label className="vet-field">Kết luận
       <select required name="decision" defaultValue={clearance ? 'READY_FOR_CLEARANCE' : ''}><Options values={decisions} /></select>
     </label>
-    <small>Đề nghị tái khám hoặc gỡ khóa cần bác sĩ xử lý riêng.</small>
+    <small>{clearance ? 'Phiếu đề nghị gỡ khóa xác nhận luôn hồi phục, không cần lập thêm phiếu tái khám.'
+      : 'Đề nghị tái khám hoặc gỡ khóa cần bác sĩ xử lý riêng.'}</small>
     <label className="vet-field">Nhận xét<textarea name="note" required maxLength={1000} /></label>
   </>
 }

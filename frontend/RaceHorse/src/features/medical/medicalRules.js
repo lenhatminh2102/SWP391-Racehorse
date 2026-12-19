@@ -64,14 +64,6 @@ export function clinicalDateTime(value) {
   return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : value + '+07:00')
 }
 
-export function canLiftTrainingLock(horse, lock, exam) {
-  if (!horse?.trainingLocked || !lock || lock.liftedAt || horse.healthStatus !== 'ELIGIBLE'
-    || exam?.examType !== 'FOLLOW_UP' || exam.recovered !== true) return false
-  const elapsed = clinicalDateTime(exam.examDate) - clinicalDateTime(lock.placedAt)
-  // The server also compares record IDs when timestamps have the same precision.
-  return lock.medicalRecordId == null ? elapsed > 0 : elapsed >= 0 && Number(exam.id) > Number(lock.medicalRecordId)
-}
-
 export function recordLocations(entry) {
   return entry.injuryLocations ?? (entry.injuryLocation ? [entry.injuryLocation] : [])
 }

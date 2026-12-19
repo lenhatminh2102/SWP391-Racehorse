@@ -98,7 +98,7 @@ export default function MonitoringPanel({ token, horse, plan, onExam, onCheck })
       <header className="vet-panel-header"><h2>Khám theo ngày</h2></header>
       <div className="vet-medical-stack">
         <QueryNotice query={plan} />
-        {current?.status === 'WAITING_UNLOCK' && <p className="vet-message vet-warning">Kiểm tra phiếu hôm nay và kết luận hồi phục trước khi gỡ khóa thủ công.</p>}
+        {current?.status === 'WAITING_UNLOCK' && <p className="vet-message vet-warning">Ngựa đã hồi phục. Lập phiếu gỡ khóa hôm nay ở trang Khóa huấn luyện để gỡ khóa tập.</p>}
         {current?.status === 'REVIEW_REQUIRED' && <p className="vet-message vet-warning">Tái khám để gia hạn, đổi giai đoạn, hẹn ngày hoặc xác nhận hồi phục.</p>}
         {active && <div className="vet-actions">
           {onExam && <button type="button" className="vet-button" disabled={future} onClick={onExam}>

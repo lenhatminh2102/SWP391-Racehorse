@@ -1,19 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canLiftTrainingLock, readMedicines } from '../src/features/medical/medicalRules.js'
+import { readMedicines } from '../src/features/medical/medicalRules.js'
 import { getLoginDestination, getMedicalNotificationPath } from '../src/routes/workspaceRoutes.js'
-
-test('a recovery record must belong after the active training lock', () => {
-  const horse = { healthStatus: 'ELIGIBLE', trainingLocked: true }
-  const lock = { medicalRecordId: 40, placedAt: '2026-12-12T09:00:00' }
-  const exam = { id: 41, examType: 'FOLLOW_UP', recovered: true, examDate: '2026-12-12T02:00:00Z' }
-  assert.equal(canLiftTrainingLock(horse, lock, exam), true)
-  assert.equal(canLiftTrainingLock({ ...horse, trainingLocked: false }, lock, exam), false)
-  assert.equal(canLiftTrainingLock(horse, lock, { ...exam, id: 39 }), false)
-  assert.equal(canLiftTrainingLock(horse, lock, { ...exam, examDate: '2026-12-12T01:59:59Z' }), false)
-  assert.equal(canLiftTrainingLock(horse, lock, { ...exam, recovered: false }), false)
-  assert.equal(canLiftTrainingLock({ ...horse, healthStatus: 'QUARANTINE' }, lock, exam), false)
-})
 
 test('prescriptions retain quantities and reject duplicates and insufficient stock', () => {
   const form = new FormData()

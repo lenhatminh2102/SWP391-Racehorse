@@ -12,7 +12,9 @@ export const decisions = { CONTINUE_MONITORING: 'Tiếp tục theo dõi', REQUES
 export const core = { appetite: 'Ăn uống', behavior: 'Hành vi', injurySite: 'Vùng tổn thương', discomfort: 'Dấu hiệu khó chịu', mobility: 'Vận động' }
 
 export function checkTemplateForSlot(data, date, shift) {
-  return data?.days?.find(day => day.date === date)?.shifts?.find(slot => slot.template?.shift === shift)?.template
+  const scheduled = data?.days?.find(day => day.date === date)?.shifts?.find(slot => slot.template?.shift === shift)?.template
+  // currentTemplate covers days without a schedule, such as a locked horse waiting for an appointment.
+  return scheduled ?? (data?.currentTemplate?.shift === shift ? data.currentTemplate : undefined)
 }
 
 export function clearanceRecorded(data, locks, today = getOwnerToday(), shift = currentShift()) {

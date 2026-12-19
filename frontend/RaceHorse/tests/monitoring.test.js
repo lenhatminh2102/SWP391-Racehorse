@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkBody, checkDay, checkLabels, clearanceRecorded, core, currentShift, missedChecks, readMonitoring, slotTiming } from '../src/features/medical/monitoring.js'
+import { checkBody, checkDay, checkLabels, checkTemplateForSlot, clearanceRecorded, core, currentShift, missedChecks, readMonitoring, slotTiming } from '../src/features/medical/monitoring.js'
 import { vetWeek } from '../src/features/schedule/schedule.js'
 
 const today = '2030-02-11'
@@ -93,4 +93,14 @@ test('only latest check for the active lock, day and applicable template can sup
   assert.equal(ready([{ ...entry, template: { id: 1 } }]), false)
   assert.equal(ready([{ ...entry, lockId: 1 }]), false)
   assert.equal(ready([{ ...entry, checkedAt: '2030-02-10T09:00:00' }]), false)
+})
+
+test('the current template applies when today has no scheduled check', () => {
+  const data = { days: [], history: [], currentTemplate: template }
+  assert.equal(checkTemplateForSlot(data, today, 'MORNING'), template)
+  assert.equal(checkTemplateForSlot(data, today, 'AFTERNOON'), undefined)
+  const other = { ...template, id: 9 }
+  assert.equal(checkTemplateForSlot({ days: [day], currentTemplate: other }, today, 'MORNING'), template)
+  const entry = { template: { id: 1 }, checkedAt: today + 'T09:00:00', lockId: 7, answers: { decision: 'READY_FOR_CLEARANCE' } }
+  assert.equal(clearanceRecorded({ ...data, history: [entry] }, [{ id: 7 }], today, 'MORNING'), false)
 })
