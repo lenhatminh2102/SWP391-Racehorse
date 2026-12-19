@@ -29,6 +29,14 @@ export function reassignChoices(task, grooms, today) {
   return grooms.filter(g => g.active && g.groomId !== task.groomId && !(g.onLeave && task.taskDate === today))
 }
 
+export const supplyCategories = [['FEED', 'Thức ăn'], ['SUPPLEMENT', 'Thực phẩm bổ sung'], ['MEDICINE', 'Thuốc'], ['TOOL', 'Dụng cụ']]
+
+/** What a diet can contain, grouped for a select: main feed, then supplements. */
+export function dietChoices(supplies) {
+  return supplyCategories.slice(0, 2).map(([category, name]) => [name, supplies.filter(s => s.category === category)
+    .map(s => [s.id, s.name + ' (' + s.unit + ')'])]).filter(([, items]) => items.length)
+}
+
 const needsAttention = stock => stock.low || stock.mismatch
 
 /** One area at a time ('attention' and 'all' span every area); a search always covers every area. */

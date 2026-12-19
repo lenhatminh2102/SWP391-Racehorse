@@ -4,9 +4,8 @@ import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { saveOperation } from '../../../api/operationsService.js'
 import { Action, DataTable, Field, Filters, Notice, Pager, Select, Tabs, Text } from './Controls.jsx'
 import { linkedId, dateLabel, money, useResource } from './resources.js'
-import { stockView } from './workflowRules.js'
+import { stockView, supplyCategories as categories } from './workflowRules.js'
 
-const categories = [['FEED','Thức ăn'],['MEDICINE','Thuốc'],['TOOL','Dụng cụ']]
 const movements = { STOCK_IN: 'Nhập kho', FEEDING: 'Cho ăn', PRESCRIPTION: 'Kê đơn', ADJUSTMENT: 'Điều chỉnh', LOSS: 'Hao hụt', SHARED_USE: 'Dùng chung theo khu' }
 
 function CatalogAction({ item, token, saved }) {

@@ -32,6 +32,9 @@ test('daily care is restricted to groom, vet and manager, including login and no
   assert.equal(getMedicalNotificationPath('/horses/18/diet', 'GROOM'), '/groom/daily?dietHorse=18')
   assert.equal(getMedicalNotificationPath('/horses/18/diet', 'CLUB_MANAGER'), null)
   assert.equal(getMedicalNotificationPath('/horses/18', 'VETERINARIAN'), '/medical/daily?horse=18')
+  assert.equal(getMedicalNotificationPath('/training/care?horse=18', 'HEAD_TRAINER'), '/training/care?horse=18')
+  assert.equal(getMedicalNotificationPath('/training/care?horse=18', 'GROOM'), null)
+  assert.equal(getMedicalNotificationPath('/training/care?horse=x', 'HEAD_TRAINER'), null)
 })
 
 test('trainers and owners follow care on their own page', () => {

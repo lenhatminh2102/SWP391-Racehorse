@@ -61,10 +61,13 @@ export function DateRange({ from, to, onChange }) {
   </>
 }
 
+/** options: [value, text], or [group name, options] for a grouped list. */
 export function Select({ label, options, placeholder = 'Chọn…', ...props }) {
   return <label>{label}<select required {...props}>
     <option value="">{placeholder}</option>
-    {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+    {options.map(([id, text]) => Array.isArray(text)
+      ? <optgroup key={id} label={id}>{text.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</optgroup>
+      : <option key={id} value={id}>{text}</option>)}
   </select></label>
 }
 

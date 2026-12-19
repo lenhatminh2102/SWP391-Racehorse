@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, reassignChoices, stockView, raceListPath, entryListPath, isUpcoming, canDecide } from '../src/features/operations/workflowRules.js'
+import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, reassignChoices, dietChoices, stockView, raceListPath, entryListPath, isUpcoming, canDecide } from '../src/features/operations/workflowRules.js'
 
 test('diet display and edit keep meals in chronological order without changing API data', () => {
   const items = [{ meal: 'EVENING' }, { meal: 'MORNING' }, { meal: 'NOON' }]
@@ -78,4 +78,12 @@ test('stock opens on one area, flags what runs low and searches every area', () 
   assert.equal(keys('all').length, 3)
   assert.deepEqual(keys('1', ' cỏ KHÔ '), ['1-1', '2-1'])
   assert.deepEqual(stockView([], '').rows, [])
+})
+
+test('a diet offers feed and supplements in separate groups, never medicine or tools', () => {
+  const supply = (id, name, unit, category) => ({ id, name, unit, category })
+  assert.deepEqual(dietChoices([supply(1, 'Dầu hạt lanh', 'ml', 'SUPPLEMENT'), supply(2, 'Cỏ khô', 'kg', 'FEED'),
+    supply(3, 'Penicillin', 'lọ', 'MEDICINE'), supply(4, 'Bàn chải', 'cái', 'TOOL')]),
+  [['Thức ăn', [[2, 'Cỏ khô (kg)']]], ['Thực phẩm bổ sung', [[1, 'Dầu hạt lanh (ml)']]]])
+  assert.deepEqual(dietChoices([]), [])
 })
