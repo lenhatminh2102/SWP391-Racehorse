@@ -50,6 +50,8 @@ export function getMedicalNotificationPath(link, role, unreadId) {
   if (incidentId && role === 'VETERINARIAN' && incident[1] === 'vet') return medicalPaths.incidents + '?incidentId=' + incidentId + notification
   const ownerHorse = readMedicalId(/^\/horses\/(\d+)$/.exec(link)?.[1])
   if (ownerHorse && role === 'HORSE_OWNER') return '/owner/health?horseId=' + ownerHorse
+  // Low intake alert: open the horse's diet and care log.
+  if (ownerHorse && role === 'VETERINARIAN') return prefix + '/daily?horse=' + ownerHorse
   const raceEntry = readMedicalId(/^\/race-entries\/(\d+)$/.exec(link)?.[1])
   if (raceEntry && ['HORSE_OWNER', 'HEAD_TRAINER', 'CLUB_MANAGER'].includes(role)) return '/race-entries/' + raceEntry
   if (/^\/(owner|manager)\/package-fees$/.test(link) && operationRole(link) === role) return link
