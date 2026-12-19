@@ -165,17 +165,21 @@ function Quantities({ items }) {
 function DietFields({ plan, token }) {
   const horses = useHorses(token, !plan)
   const feed = useResource(token, 'supplies?category=FEED')
-  const [lines, setLines] = useState(() => plan ? orderByMeal(plan.items) : [{}])
+  const [lines, setLines] = useState(() => (plan?.items ?? meals.map(([meal]) => ({ meal }))).map(item => ({ ...item, key: crypto.randomUUID() })))
+  const foods = (feed.data ?? []).map(f => [f.id, f.name + ' (' + f.unit + ')'])
   return <>
     {plan ? <><strong>{plan.horseName}</strong><input type="hidden" name="horseId" value={plan.horseId} /></> : <HorseSelect query={horses} />}
     <Notice query={feed} empty={feed.data?.length === 0 && 'Kho chưa có thức ăn.'} />
-    {lines.map(line => <div className="op-line op-wide" key={line.id ?? 'first'}>
-      <Select label="Bữa ăn" name="meal" options={meals} defaultValue={line.meal} />
-      <Select label="Thức ăn" name="supplyId" options={(feed.data ?? []).map(f => [f.id, f.name + ' (' + f.unit + ')'])} defaultValue={line.supplyId} key={feed.data?.length} />
-      <Field label="Số lượng" name="quantity" type="number" min="0.001" step="any" defaultValue={line.quantity} />
-      <button type="button" disabled={lines.length === 1} onClick={() => setLines(lines.filter(l => l !== line))}>Bỏ</button>
-    </div>)}
-    <button type="button" onClick={() => setLines([...lines, { id: crypto.randomUUID() }])}>Thêm món</button>
+    {meals.map(([meal, name]) => <section className="op-meal op-wide" aria-label={name} key={meal}>
+      <h3>{name}</h3>
+      {lines.filter(line => line.meal === meal).map(line => <div className="op-line" key={line.key}>
+        <input type="hidden" name="meal" value={meal} />
+        <Select label="Thức ăn" name="supplyId" options={foods} defaultValue={line.supplyId} key={feed.data?.length} />
+        <Field label="Số lượng" name="quantity" type="number" min="0.001" step="any" defaultValue={line.quantity} />
+        <button type="button" aria-label={'Bỏ món ' + name.toLowerCase()} disabled={lines.length === 1} onClick={() => setLines(lines.filter(l => l !== line))}>Bỏ</button>
+      </div>)}
+      <button type="button" onClick={() => setLines([...lines, { meal, key: crypto.randomUUID() }])}>Thêm món</button>
+    </section>)}
   </>
 }
 
