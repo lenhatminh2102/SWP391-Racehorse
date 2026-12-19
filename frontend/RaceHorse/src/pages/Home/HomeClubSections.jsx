@@ -40,8 +40,7 @@ const featuredHorses = [
     name: 'Gió Bấc', breed: 'THOROUGHBRED', sex: 'MALE',
     photo: 'https://upload.wikimedia.org/wikipedia/commons/d/de/Nokota_Horses_cropped.jpg',
     source: 'https://commons.wikimedia.org/wiki/File:Nokota_Horses_cropped.jpg',
-    credit: 'François Marchal, cắt ảnh bởi Dana boomer',
-    license: 'https://creativecommons.org/licenses/by-sa/3.0/',
+    credit: 'François Marchal, cắt ảnh bởi Dana boomer · CC BY-SA 3.0',
   },
 ]
 
@@ -143,7 +142,7 @@ export default function HomeClubSections({ workspacePath, token }) {
         <ul className="home-horse-grid">
           {featuredHorses.map(({ name, breed, sex, photo, source, credit }) => <li key={name}>
             {source ? (
-              <a href={source} title={credit} aria-label={`Nguồn ảnh ${name} · ${credit}`} target="_blank" rel="noreferrer">
+              <a href={source} title={credit} aria-label={`Xem ảnh gốc của ${name} · ${credit}`} target="_blank" rel="noreferrer">
                 <HorsePortrait photo={photo} className="home-horse-photo" />
               </a>
             ) : <HorsePortrait photo={photo} name={name} className="home-horse-photo" />}
@@ -153,12 +152,6 @@ export default function HomeClubSections({ workspacePath, token }) {
             </div>
           </li>)}
         </ul>
-        <details className="home-horse-credits">
-          <summary>Nguồn ảnh</summary>
-          {featuredHorses.filter(({ license }) => license).map(({ name, source, credit, license }) => (
-            <small key={name}><a href={source}>{credit}</a>{' · '}<a href={license}>CC BY-SA 3.0</a></small>
-          ))}
-        </details>
       </div>
     </section>
   </>
