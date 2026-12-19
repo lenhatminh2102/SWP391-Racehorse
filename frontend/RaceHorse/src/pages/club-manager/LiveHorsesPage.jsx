@@ -8,7 +8,7 @@ import {
   getHorse, getHorseReview, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseLifeStatuses,
   horseRegistrationStatuses, horseSexes, listHorseDocuments,
 } from '../../../api/horseService.js'
-import { listManagedStalls, listManagerHorses, listStaffWorkload, reviewHorse } from '../../../api/managerService.js'
+import { getStaffAccount, listManagedStalls, listManagerHorses, listStaffWorkload, reviewHorse } from '../../../api/managerService.js'
 import StallSelect from './StallSelect.jsx'
 import { admissionProgressLabel, canAdmit, stallChoices } from './stallRules.js'
 import { getOwnerToday } from '../horse-owner/horseDates.js'
@@ -373,6 +373,8 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
   const listButton = useRef(null)
   const privateDraft = detail.data?.registrationStatus === 'DRAFT'
   const horse = privateDraft ? null : detail.data
+  const trainer = useApiQuery(getStaffAccount, token, { id: horse?.trainerId, enabled: horse?.trainerId != null })
+  const vet = useApiQuery(getStaffAccount, token, { id: horse?.vetId, enabled: horse?.vetId != null })
 
   useEffect(() => { listButton.current?.focus() }, [])
   function refresh(message) {
@@ -393,6 +395,8 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
     ['Đăng ký', horseRegistrationStatuses[horse.registrationStatus]],
     ['Khóa huấn luyện', horse.trainingLocked == null ? null : horse.trainingLocked ? 'Đang khóa' : 'Không khóa'],
     ['Tiền sử sức khỏe', horse.declaredMedicalHistory],
+    ['Người phụ trách (HLV)', trainer.data?.fullName || (horse.trainerId == null ? 'Chưa phân công' : trainer.loading ? 'Đang tải…' : `HLV #${horse.trainerId}`)],
+    ['Bác sĩ phụ trách', vet.data?.fullName || (horse.vetId == null ? 'Chưa phân công' : vet.loading ? 'Đang tải…' : `Bác sĩ #${horse.vetId}`)],
   ]
   return (
     <>
