@@ -4,6 +4,7 @@ import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { saveOperation } from '../../../api/operationsService.js'
 import { Action, Field, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
 import { linkedId, dateLabel, money, useResource } from './resources.js'
+import { stockView } from './workflowRules.js'
 
 const categories = [['FEED','Thức ăn'],['MEDICINE','Thuốc'],['TOOL','Dụng cụ']]
 const movements = { STOCK_IN: 'Nhập kho', FEEDING: 'Cho ăn', PRESCRIPTION: 'Kê đơn', ADJUSTMENT: 'Điều chỉnh', LOSS: 'Hao hụt', SHARED_USE: 'Dùng chung theo khu' }
@@ -110,6 +111,43 @@ function RequestRow({ item, token, manager, saved }) {
   </article>
 }
 
+function Stocks({ query, vet, search, action }) {
+  const [view, setView] = useState('')
+  if (!query.data) return <Notice query={query} />
+  const stocks = query.data.filter(s => !vet || s.category === 'MEDICINE')
+  const { areas, selected, rows, attention, showArea } = stockView(stocks, view, search)
+  const empty = search.trim() ? 'Không tìm thấy vật tư phù hợp.'
+    : selected === 'attention' ? 'Không có vật tư nào sắp hết.' : 'Kho chưa có vật tư.'
+  const views = [...areas.map(a => [a.id, a.name + (a.attention ? ' · ' + a.attention + ' cần chú ý' : '')]),
+    ...(areas.length > 1 ? [['all', 'Tất cả khu']] : []), ['attention', 'Cần chú ý · ' + attention]]
+  return <>
+    {query.error && <Notice query={query} />}
+    {areas.length > 0 && <div className="op-tools op-filters" role="group" aria-label="Lọc tồn kho">
+      {views.map(([key, text]) => <button type="button" key={key} disabled={Boolean(search.trim())}
+        aria-pressed={!search.trim() && selected === key} onClick={() => setView(key)}>{text}</button>)}
+    </div>}
+    {rows.length === 0 && <p className="op-muted">{empty}</p>}
+    {categories.map(([category, name]) => {
+      const items = rows.filter(s => s.category === category)
+      return items.length > 0 && <section className="op-stock" key={category} aria-label={name}>
+        <h2>{name} <small>{items.length} {showArea ? 'dòng' : 'món'}</small></h2>
+        <table>
+          <thead><tr><th>Vật tư</th>{showArea && <th>Khu</th>}<th className="op-number">Tồn kho</th><th className="op-number op-minimum">Tối thiểu</th>
+            {category === 'TOOL' && <th><span className="op-hidden">Thao tác</span></th>}</tr></thead>
+          <tbody>{items.map(s => <tr key={s.areaId + '-' + s.supplyId} data-attention={s.low || s.mismatch}>
+            <td><strong>{s.supplyName}</strong><small>{s.supplyCode}</small></td>
+            {showArea && <td>{s.areaName}</td>}
+            <td className="op-number"><strong>{s.quantity} {s.unit}</strong>
+              {s.mismatch ? <span className="op-badge">Lệch kho</span> : s.low && <span className="op-badge">Sắp hết</span>}</td>
+            <td className="op-number op-minimum">{s.minLevel ?? 0} {s.unit}</td>
+            {category === 'TOOL' && <td className="op-number">{action(s)}</td>}
+          </tr>)}</tbody>
+        </table>
+      </section>
+    })}
+  </>
+}
+
 export default function Inventory({ user, token, notify }) {
   const manager = user.role === 'CLUB_MANAGER'
   const vet = user.role === 'VETERINARIAN'
@@ -137,8 +175,6 @@ export default function Inventory({ user, token, notify }) {
   const options = manager ? (areas.data ?? []).map(a => [a.id, a.name])
     : [...new Map((stocks.data ?? []).map(s => [s.areaId, s.areaName]))]
   const actionProps = { token, areas: options, supplies: supplies.data ?? [], saved, vet }
-  const filtered = stocks.data?.filter(item => (!vet || item.category === 'MEDICINE') &&
-    [item.areaName, item.supplyCode, item.supplyName].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
   return <>
     <Tabs items={tabs} value={tab} onChange={next => { setTab(next); setSingle(null); setPage(0) }} />
     <div className="op-tools">
@@ -158,15 +194,10 @@ export default function Inventory({ user, token, notify }) {
       </Action>}
       {!manager && supplies.data && tab === 'requests' && <StockAction {...actionProps} kind="request" />}
     </div>
-    {tab === 'stocks' && <Records query={stocks} rows={filtered}>{s => <article key={s.areaId + '-' + s.supplyId}>
-      <div><h3>{s.supplyName}</h3><small>{s.supplyCode} · {s.areaName} · Tối thiểu {s.minLevel ?? 0} {s.unit}</small></div>
-      <div className="op-tools">
-        <strong className={s.low || s.mismatch ? 'op-warning' : ''}>{s.quantity} {s.unit}{s.low && ' · Sắp hết'}{s.mismatch && ' · Lệch kho'}</strong>
-        {(manager || user.role === 'GROOM') && s.category === 'TOOL' && s.quantity > 0
-          && supplies.data?.some(item => item.id === s.supplyId && item.active)
-          && <SharedUse stock={s} token={token} onSaved={saved} />}
-      </div>
-    </article>}</Records>}
+    {tab === 'stocks' && <Stocks query={stocks} vet={vet} search={search}
+      action={s => (manager || user.role === 'GROOM') && s.category === 'TOOL' && s.quantity > 0
+        && supplies.data?.some(item => item.id === s.supplyId && item.active)
+        && <SharedUse stock={s} token={token} onSaved={saved} />} />}
     {tab === 'catalog' && <Records query={supplies}>{s => <article key={s.id}>
       <div><h3>{s.name} · {s.code}</h3><small>{s.categoryName} · {money.format(s.unitPrice)} / {s.unit}{!s.active && ' · Ngừng sử dụng'}</small></div>
       <CatalogAction token={token} item={s} saved={saved} />
