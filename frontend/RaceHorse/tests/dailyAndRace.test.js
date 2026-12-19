@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, reassignChoices, dietChoices, stockView, raceListPath, entryListPath, isUpcoming, canDecide } from '../src/features/operations/workflowRules.js'
+import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, dietChoices, stockView, raceListPath, entryListPath, isUpcoming, canDecide } from '../src/features/operations/workflowRules.js'
 
 test('diet display and edit keep meals in chronological order without changing API data', () => {
   const items = [{ meal: 'EVENING' }, { meal: 'MORNING' }, { meal: 'NOON' }]
@@ -48,18 +48,6 @@ test('owner decisions expire at the Vietnam cutoff even while the cancellation j
   assert.equal(canDecide({ ...entry, status: 'CONFIRMED' }, now - 1), false)
   assert.equal(isUpcoming('2026-12-14T02:30:00.123Z', now), true)
   assert.equal(isUpcoming('2026-12-14T09:30', now), false)
-})
-
-test('only unfinished work from today onward can move to another available groom', () => {
-  const today = '2026-12-19'
-  const task = { status: 'PENDING', taskDate: today, groomId: 1 }
-  const grooms = [{ groomId: 1, active: true }, { groomId: 2, active: true }, { groomId: 3, active: false }, { groomId: 4, active: true, onLeave: true }]
-  const ids = change => reassignChoices({ ...task, ...change }, grooms, today).map(g => g.groomId)
-  assert.deepEqual(ids({}), [2])
-  assert.deepEqual(ids({ groomId: null }), [1, 2])
-  assert.deepEqual(ids({ taskDate: '2026-12-20' }), [2, 4])
-  assert.deepEqual(ids({ taskDate: '2026-12-18' }), [])
-  for (const status of ['DONE', 'MISSED']) assert.deepEqual(ids({ status }), [])
 })
 
 test('stock opens on one area, flags what runs low and searches every area', () => {

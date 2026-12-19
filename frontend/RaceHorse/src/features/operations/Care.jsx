@@ -4,13 +4,12 @@ import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { getHorse } from '../../../api/horseService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { careConfirmation, dietRequest } from '../../../api/operationFields.js'
-import { candidateLabel } from '../../../api/groomLeaveFields.js'
 import { saveOperation } from '../../../api/operationsService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
 import { Action, DateRange, Field, HorseSelect, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
 import { linkedId, dateLabel, useApprovedHorses, useHorses, useResource } from './resources.js'
-import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, reassignChoices, dietChoices } from './workflowRules.js'
+import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, dietChoices } from './workflowRules.js'
 
 const meals = [['MORNING', 'Bữa sáng'], ['NOON', 'Bữa trưa'], ['EVENING', 'Bữa tối']]
 
@@ -63,7 +62,6 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
   const today = getOwnerToday()
   const [day, setDay] = useState(today)
   const groom = user.role === 'GROOM'
-  const manager = user.role === 'CLUB_MANAGER'
   const create = ['VETERINARIAN', 'HEAD_TRAINER'].includes(user.role)
   const [filter, setFilter] = useState(() => {
     const params = new URLSearchParams(window.location.search)
@@ -73,7 +71,6 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
   const [horse, setHorse] = useState('')
   const [employee, setEmployee] = useState('')
   const tasks = useResource(token, groom ? 'care-tasks/today' : 'care-tasks?date=' + day)
-  const workload = useResource(token, manager && 'grooms/workload')
   const reportable = useResource(token, groom && 'incidents/reportable-horses')
   const horseChoices = new Map((tasks.data ?? []).map(t => [t.horseId, t.horseName + ' · ' + t.horseCode]))
   const people = new Map((tasks.data ?? []).filter(t => t.groomId).map(t => [t.groomId, t.groomName]))
@@ -115,11 +112,9 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
       <button type="button" onClick={() => { tasks.reload(); packages.reload() }}>Làm mới</button>
       {groom && <a className="op-link" href="/groom/inventory?tab=requests">Yêu cầu vật tư</a>}
     </div>
-    {manager && workload.error && <Notice query={workload} />}
     {tasks.data && <TaskProgress tasks={assigned} value={filter} onFilter={setFilter} />}
-    <Records query={tasks} rows={tasks.data && visible} empty={tasks.data?.length ? 'Không có việc phù hợp với bộ lọc.' : 'Chưa có việc chăm sóc trong ngày này.'}>{task => {
-      const grooms = reassignChoices(task, workload.data ?? [], today)
-      return <article key={task.id} data-overdue={task.overdue}>
+    <Records query={tasks} rows={tasks.data && visible} empty={tasks.data?.length ? 'Không có việc phù hợp với bộ lọc.' : 'Chưa có việc chăm sóc trong ngày này.'}>
+      {task => <article key={task.id} data-overdue={task.overdue}>
         {requestedTask === String(task.id) && <strong>Đã chọn từ thời khóa biểu</strong>}
         <div><h3>{task.dueTime?.slice(0, 5) || 'Trong ngày'} · {task.taskTypeName} {task.mealName} · {task.horseName}</h3>
           <ServicePackageBadge code={packages.data?.get(String(task.horseId))} fallback={<small>
@@ -138,19 +133,13 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
             {groom && task.meal && <button type="button" className="op-link op-task-reference" onClick={() => onDiet(String(task.horseId))}>Xem khẩu phần</button>}
             {groom && <a className="op-link" href={groomIncidentReportPath(task.horseId)}>Báo sự cố</a>}
           </>}
-          {grooms.length > 0 && <Action label={task.groomId ? 'Giao lại' : 'Giao việc'} title={task.horseName + ' · ' + task.taskTypeName} confirm="Giao việc"
-            onSaved={result => { tasks.reload(); notify('Đã giao việc cho ' + result.groomName + '.') }}
-            submit={fields => saveOperation(token, 'care-tasks/' + task.id + '/reassign', 'PUT', { groomId: Number(fields.get('groomId')) })}>
-            <Select name="groomId" label="Groom nhận việc" options={grooms.map(g => [g.groomId, candidateLabel(g)])} />
-            <p className="op-wide">Chỉ đổi người làm việc này. Groom chính của ngựa không đổi.</p>
-          </Action>}
           {task.status === 'PENDING' && groom && <Action primary label={task.taskType === 'MEDICATION' ? 'Xác nhận cho thuốc' : 'Xác nhận đã làm'} title={task.horseName + ' · ' + task.taskTypeName}
             onSaved={saved} submit={fields => saveOperation(token, 'care-tasks/' + task.id + '/confirm', 'POST', careConfirmation(task, fields))}>
             <ConfirmTask task={task} token={token} />
           </Action>}
         </div>
-      </article>
-    }}</Records>
+      </article>}
+    </Records>
   </>
 }
 
@@ -317,7 +306,7 @@ export default function Care(props) {
     setTab(next)
   }
   return <>
-    {props.user.role === 'CLUB_MANAGER' && <p className="op-muted">Theo dõi công việc, khẩu phần và nhật ký chăm sóc. Việc chưa làm có thể giao lại cho Groom khác.</p>}
+    {props.user.role === 'CLUB_MANAGER' && <p className="op-muted">Theo dõi công việc, khẩu phần và nhật ký chăm sóc.</p>}
     {!owner && <Tabs items={items} value={tab} onChange={setTab} />}
     {tab === 'tasks' && <Tasks {...props} onHistory={id => openHorse(id, 'history')} onDiet={id => openHorse(id, 'diets')} />}
     {tab === 'diets' && (groom

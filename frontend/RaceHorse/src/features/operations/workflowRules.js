@@ -23,12 +23,6 @@ export function filterTasks(tasks, status, horse, groom) {
     && (!status || (status === 'OVERDUE' ? t.status === 'PENDING' && t.overdue : t.status === status)))
 }
 
-// Only unfinished work from today onward can move. A groom on leave today cannot take today's work.
-export function reassignChoices(task, grooms, today) {
-  if (task.status !== 'PENDING' || task.taskDate < today) return []
-  return grooms.filter(g => g.active && g.groomId !== task.groomId && !(g.onLeave && task.taskDate === today))
-}
-
 export const supplyCategories = [['FEED', 'Thức ăn'], ['SUPPLEMENT', 'Thực phẩm bổ sung'], ['MEDICINE', 'Thuốc'], ['TOOL', 'Dụng cụ']]
 
 /** What a diet can contain, grouped for a select: main feed, then supplements. */
