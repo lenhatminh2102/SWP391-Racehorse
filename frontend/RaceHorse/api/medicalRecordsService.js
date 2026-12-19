@@ -14,12 +14,12 @@ export function saveCheckTemplate({ id, token, body }) {
   return apiRequest(`/api/horses/${encodeURIComponent(id)}/injury-checks/plans`, { token, method: 'POST', body })
 }
 
-export function saveInjuryCheck({ id, token, body, planId, checkDate, shift, supplemental = false }) {
+export function saveInjuryCheck({ id, token, body, planId, checkDate, shift, supplemental = false, clearance = false }) {
   const query = new URLSearchParams()
   if (planId) query.set('planId', planId)
   if (checkDate) query.set('checkDate', checkDate)
   if (shift) query.set('shift', shift)
-  const path = `/api/horses/${encodeURIComponent(id)}/injury-checks` + (supplemental ? '/supplements' : '')
+  const path = `/api/horses/${encodeURIComponent(id)}/injury-checks` + (clearance ? '/clearance' : supplemental ? '/supplements' : '')
   return apiRequest(query.size ? path + '?' + query : path, { token, method: 'POST', body })
 }
 

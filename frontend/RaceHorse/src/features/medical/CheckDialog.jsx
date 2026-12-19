@@ -3,7 +3,7 @@ import { saveCheckTemplate, saveInjuryCheck } from '../../../api/medicalRecordsS
 import { VetDialog } from '../../components/ui/VetControls.jsx'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { ExamHorse, MedicalError } from './MedicalFeedback.jsx'
-import { checkBody, checkLabels, core, currentShift, decisions, findings, shifts, slotTiming } from './monitoring.js'
+import { activeCheckShift, checkBody, checkHasEnded, checkLabels, core, currentShift, decisions, findings, shifts } from './monitoring.js'
 import './CheckDialog.css'
 
 function Options({ values }) {
@@ -39,7 +39,9 @@ function CheckFields({ template, previous, clearance }) {
         <button type="button" className="vet-button" onClick={() => add(recent)}>Dùng lại tên mục phiếu gần nhất</button>}
     </div>
     <label className="vet-field">Kết luận
-      <select required name="decision" defaultValue={clearance ? 'READY_FOR_CLEARANCE' : ''}><Options values={decisions} /></select>
+      <select required name="decision" defaultValue={clearance ? 'READY_FOR_CLEARANCE' : ''}>
+        {clearance ? <option value="READY_FOR_CLEARANCE">{decisions.READY_FOR_CLEARANCE}</option> : <Options values={decisions} />}
+      </select>
     </label>
     <small>{clearance ? 'Phiếu đề nghị gỡ khóa xác nhận luôn hồi phục, không cần lập thêm phiếu tái khám.'
       : 'Đề nghị tái khám hoặc gỡ khóa cần bác sĩ xử lý riêng.'}</small>
@@ -74,16 +76,20 @@ export default function CheckDialog({ token, horse, editing, template, previous,
         onSaved('Đã lưu mẫu cho ca ' + shifts[selected].toLowerCase() + '.', effectiveFrom)
       } else {
         const selectedShift = shift || form.get('checkShift')
-        if (!shifts[selectedShift] || slotTiming(checkDate, selectedShift) !== (supplemental ? 'past' : 'current')) {
+        const validSlot = supplemental ? checkHasEnded(checkDate, selectedShift)
+          : checkDate === getOwnerToday() && selectedShift === activeCheckShift()
+        if (!shifts[selectedShift] || !validSlot) {
           setStale(true)
-          throw new Error('Ngày hoặc ca không phù hợp. Tải lại lịch trước khi ghi phiếu.')
+          onReload()
+          throw new Error('Ngày hoặc ca không còn phù hợp. Hãy kiểm tra lại lịch.')
         }
         const body = checkBody(form)
-        await saveInjuryCheck({ ...options, planId: template?.id, body, checkDate, shift: selectedShift, supplemental })
+        await saveInjuryCheck({ ...options, planId: template?.id, body, checkDate, shift: selectedShift, supplemental, clearance })
         onSaved(`Đã ${supplemental ? 'ghi bổ sung' : 'lưu'} phiếu ca ${shifts[selectedShift].toLowerCase()} ngày ${checkDate.split('-').reverse().join('/')} cho ${horse.name}.`, checkDate)
       }
     } catch (failure) {
       setError(failure)
+      if (failure.status === 409) onReload()
       if (failure.status === 409 || failure.status >= 500 || failure.cause) setStale(true)
     } finally {
       setBusy(false)
@@ -93,7 +99,7 @@ export default function CheckDialog({ token, horse, editing, template, previous,
   return <VetDialog title={editing ? 'Thiết lập mẫu kiểm tra' : title + horse.name} onClose={() => { if (!busy) onClose() }}>
     <form onSubmit={submit}>
       <ExamHorse horse={horse} />
-      <fieldset className="vet-medical-form vet-check-form" disabled={busy || stale}>
+      <fieldset className="vet-medical-form vet-check-form" disabled={busy}>
         {editing ? <>
           <label className="vet-field">Giai đoạn<input name="stage" required maxLength={100} /></label>
           <label className="vet-field">Ca áp dụng<select name="shift" defaultValue={shift}>
@@ -113,8 +119,9 @@ export default function CheckDialog({ token, horse, editing, template, previous,
         </>}
       </fieldset>
       <MedicalError error={error} />
+      {stale && <p role="status">Nội dung vẫn được giữ trong phiếu này. Đóng phiếu để xem lại lịch trước khi ghi tiếp.</p>}
       <div className="vet-actions">
-        <button className="vet-button" type="button" disabled={busy} onClick={onClose}>Hủy</button>
+        <button className="vet-button" type="button" disabled={busy} onClick={onClose}>{stale ? 'Đóng phiếu' : 'Hủy'}</button>
         {stale ? <button className="vet-button" type="button" onClick={onReload}>Tải lại lịch và phiếu</button>
           : <button className="vet-button vet-primary" disabled={busy}>{busy ? 'Đang lưu…' : editing ? 'Lưu mẫu' : supplemental ? 'Lưu phiếu bổ sung' : 'Lưu phiếu cho ' + horse.name}</button>}
       </div>

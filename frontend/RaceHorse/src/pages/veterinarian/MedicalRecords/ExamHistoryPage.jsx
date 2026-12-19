@@ -1,25 +1,25 @@
 import { useState } from 'react'
+import { loadAssignedHorses, searchHorses } from '../../../features/medical/assignedHorses.js'
 import { getHorse } from '../../../../api/horseService.js'
-import { listMedicalHorses } from '../../../../api/medicalRecordsService.js'
 import { VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
 import { ExamHorse, HorsePhoto, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
 import MedicalHistory from '../../../features/medical/MedicalHistory.jsx'
-import { isSickHorse } from '../../../features/medical/medicalRules.js'
+import { isAssignedVet, isSickHorse } from '../../../features/medical/medicalRules.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { medicalPaths, readMedicalId } from '../../../routes/workspaceRoutes.js'
 
-function HorseHistory({ token, horseId, back }) {
+function HorseHistory({ vetId, token, horseId, back }) {
   const query = useApiQuery(getHorse, token, { id: horseId })
-  const horse = query.data
+  const horse = isAssignedVet(query.data, vetId) ? query.data : null
   return <div className="vet-medical-detail">
     <div className="vet-actions">
       <a className="vet-button" href={back}><VetIcon name="chevronLeft" />Danh sách lịch sử khám</a>
-      {horse && isSickHorse(horse) && <a className="vet-button" href={medicalPaths.health + '?horseId=' + horseId}>
+      {horse && (isSickHorse(horse) || horse.trainingLocked) && <a className="vet-button" href={medicalPaths.health + '?horseId=' + horseId}>
         <VetIcon name="calendar" />Khám theo ngày
       </a>}
     </div>
-    <QueryNotice query={query} />
+    <QueryNotice query={query} empty={query.data && !horse && "Ngựa này không thuộc danh sách bạn phụ trách."} />
     {horse && <>
       <div className="vet-panel vet-medical-stack"><ExamHorse horse={horse} /></div>
       <MedicalHistory token={token} horseId={horseId} showFirstExam
@@ -28,12 +28,15 @@ function HorseHistory({ token, horseId, back }) {
   </div>
 }
 
-export default function ExamHistoryPage({ token, horseId }) {
+export default function ExamHistoryPage({ vetId, token, horseId }) {
   const params = new URLSearchParams(window.location.search)
   const [search, setSearch] = useState(params.get('search') || '')
-  const [page, setPage] = useState(Number(readMedicalId(params.get('page')) || 1))
-  const roster = useApiQuery(listMedicalHorses, token, { search: search.trim(), page: page - 1 })
-  const horses = roster.data?.items ?? []
+  const [requestedPage, setPage] = useState(Number(readMedicalId(params.get('page')) || 1))
+  const roster = useApiQuery(loadAssignedHorses, token, { id: vetId, enabled: vetId != null })
+  const matches = searchHorses(roster.data ?? [], search)
+  const totalPages = Math.ceil(matches.length / 10)
+  const page = Math.min(requestedPage, Math.max(1, totalPages))
+  const horses = matches.slice((page - 1) * 10, page * 10)
   const filters = new URLSearchParams({ view: 'history' })
   if (search.trim()) filters.set('search', search.trim())
   if (page > 1) filters.set('page', page)
@@ -45,8 +48,8 @@ export default function ExamHistoryPage({ token, horseId }) {
     <div className="vet-medical-columns" data-detail={Boolean(horseId)}>
       <section className="vet-panel">
         <header className="vet-panel-header">
-          <h2>Danh sách ngựa</h2>
-          {roster.data?.totalItems != null && <span className="vet-badge">{roster.data.totalItems} ngựa</span>}
+          <h2>Ngựa bạn phụ trách</h2>
+          {roster.data && <span className="vet-badge">{matches.length} ngựa</span>}
         </header>
         <div className="vet-medical-stack">
           <label className="vet-field">Tìm ngựa
@@ -67,11 +70,11 @@ export default function ExamHistoryPage({ token, horseId }) {
               </a>
             </li>
           ))}</ul>
-          {roster.data?.totalPages > 1 && <VetPagination page={page} totalPages={roster.data.totalPages}
+          {totalPages > 1 && <VetPagination page={page} totalPages={totalPages}
             onPage={setPage} label="Phân trang danh sách ngựa" />}
         </div>
       </section>
-      {horseId && <HorseHistory key={horseId} token={token} horseId={horseId} back={back} />}
+      {horseId && <HorseHistory vetId={vetId} key={horseId} token={token} horseId={horseId} back={back} />}
     </div>
   </div>
 }

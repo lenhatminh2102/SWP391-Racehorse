@@ -1,5 +1,28 @@
 export const sickStatuses = ['MONITORING', 'INJURED', 'QUARANTINE']
 
+export function dailyFollowUp(items, today) {
+  // The API returns Vietnamese local date-time without an offset.
+  const latest = items.find(item => item.examType === 'FOLLOW_UP' || item.examType == null)
+  if (!latest) return null
+  if (!latest.examDate) throw new Error('Không xác định được ngày tái khám gần nhất.')
+  return latest.examDate.slice(0, 10) === today ? latest : null
+}
+
+export function wouldDuplicateRecovery(entry, horse, locks) {
+  if (!entry) return false
+  return !entry.recovered || horse?.healthStatus !== 'ELIGIBLE'
+    || locks.some(lock => entry.id <= lock.medicalRecordId || entry.examDate < lock.placedAt)
+}
+
+export function isAssignedVet(horse, vetId) {
+  return vetId != null && String(vetId).trim() !== '' && horse?.vetId != null
+    && String(horse.vetId) === String(vetId)
+}
+
+export function isAssignedLockedHorse(horse, vetId) {
+  return isAssignedVet(horse, vetId) && horse.trainingLocked === true
+}
+
 export function isSickHorse(horse) {
   return sickStatuses.includes(horse.healthStatus)
 }

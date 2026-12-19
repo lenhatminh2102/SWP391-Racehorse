@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { assignedCare, careAreas } from '../src/pages/veterinarian/PreventiveCare/careRules.js'
+import { assignedCare, careAreas, pendingCare } from '../src/pages/veterinarian/PreventiveCare/careRules.js'
+
+test('overdue appointments still block only the same horse and preventive type', () => {
+  const vaccine = { id: 12, horseId: 5, type: 'VACCINATION', dueDate: '2026-01-01', status: 'SCHEDULED', overdue: true }
+  const worm = { ...vaccine, id: 13, type: 'DEWORMING' }
+  const appointments = [vaccine, worm, { ...vaccine, type: 'FARRIER' }]
+  assert.equal(pendingCare(appointments, '5', 'VACCINATION'), vaccine)
+  assert.equal(pendingCare(appointments, 5, 'DEWORMING'), worm)
+  assert.equal(pendingCare(appointments, 5, 'FARRIER'), null)
+  assert.equal(pendingCare(appointments, 6, 'VACCINATION'), null)
+  assert.equal(pendingCare([worm], 5, 'VACCINATION'), null)
+  for (const status of ['COMPLETED', 'CANCELED']) {
+    assert.equal(pendingCare([{ ...vaccine, status }], 5, 'VACCINATION'), null)
+  }
+})
 
 test('preventive care scopes schedules and both boards to the assigned vet', () => {
   const mine = { id: 1, vetId: 8, stallCode: 'A1' }

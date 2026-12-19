@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listIncidentNotifications } from '../../../api/incidentService.js'
+import { listDutyNotifications, listIncidentNotifications } from '../../../api/incidentService.js'
 import { getRoutineReminders } from '../../../api/medicalRecordsService.js'
 import { markNotificationRead } from '../../../api/notificationService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
@@ -23,8 +23,9 @@ export function OpenedNotice({ token }) {
   return <MedicalError error={error} />
 }
 
-export default function MedicalNotices({ token, role, routine = false }) {
-  const query = useApiQuery(routine ? getRoutineReminders : listIncidentNotifications, token, { keepPreviousData: true })
+export default function MedicalNotices({ token, role, vetId, routine = false }) {
+  const request = role === 'VETERINARIAN' ? listDutyNotifications : listIncidentNotifications
+  const query = useApiQuery(routine ? getRoutineReminders : request, token, { id: vetId, keepPreviousData: true })
   const { reload } = query
   useEffect(() => {
     const timer = window.setInterval(reload, 30000)

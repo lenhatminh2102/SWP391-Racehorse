@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkBody, checkDay, checkLabels, checkTemplateForSlot, clearanceRecorded, core, currentShift, missedChecks, readMonitoring, slotTiming } from '../src/features/medical/monitoring.js'
+import { activeCheckShift, canRecordCheck, checkBody, checkDay, checkLabels, checkTemplateForSlot, clearanceRecorded, core, currentShift, dueCheck, missedChecks, readMonitoring, slotTiming } from '../src/features/medical/monitoring.js'
 import { vetWeek } from '../src/features/schedule/schedule.js'
 
 const today = '2030-02-11'
@@ -16,11 +16,46 @@ test('future appointments and later shifts cannot be completed', () => {
   assert.equal(slotTiming('2030-02-10', null, today, 'MORNING'), 'past')
 })
 
+test('ordinary checks require a DUE slot inside actual working hours', () => {
+  const localTime = time => new Date(today + 'T' + time + ':00+07:00')
+  assert.equal(activeCheckShift(localTime('07:59')), null)
+  assert.equal(activeCheckShift(localTime('08:00')), 'MORNING')
+  assert.equal(activeCheckShift(localTime('12:00')), null)
+  assert.equal(activeCheckShift(localTime('13:00')), 'AFTERNOON')
+  assert.equal(activeCheckShift(localTime('17:00')), null)
+  assert.equal(dueCheck(day, 'MORNING'), true)
+  assert.equal(dueCheck(day, 'AFTERNOON'), false)
+  assert.equal(dueCheck(day, null), false)
+  assert.equal(dueCheck(undefined, 'MORNING'), false)
+  assert.equal(dueCheck({ ...day, shifts: [{ template, status: 'DONE' }] }, 'MORNING'), false)
+  assert.equal(dueCheck({ status: 'DUE', shift: 'MORNING' }, 'AFTERNOON'), false)
+  assert.equal(dueCheck({ status: 'DUE' }, 'AFTERNOON'), true)
+})
+
+test('no check is offered for ended monitoring, missing dates or an already saved slot', () => {
+  const active = { status: 'ACTIVE', endDate: today }
+  const allowed = (plan, row) => canRecordCheck(plan, row, today, 'MORNING')
+  assert.ok(allowed(active, day))
+  for (const status of ['CLOSED', 'WAITING_UNLOCK', 'SCHEDULED', 'REVIEW_REQUIRED']) {
+    assert.equal(allowed({ status }, day), false)
+  }
+  assert.equal(allowed(active, undefined), false)
+  assert.equal(allowed({ ...active, endDate: '2030-02-10' }, day), false)
+  assert.equal(allowed(active, { ...day, date: '2030-02-10' }), false)
+  assert.equal(allowed(active, { ...day, shifts: [{ template, status: 'DUE', checkId: 9 }] }), false)
+  assert.equal(allowed(active, { date: today, status: 'DUE', checkId: 1 }), false)
+})
+
 test('only missing checks from past slots are offered for supplementation', () => {
   const earlier = { ...day, shifts: [{ template, status: 'MISSED' },
     { template: { ...template, id: 9, shift: 'AFTERNOON' }, status: 'UPCOMING' }] }
-  assert.deepEqual(missedChecks(earlier, today, 'AFTERNOON'), [{ shift: 'MORNING', template }])
-  assert.deepEqual(missedChecks(earlier, today, 'MORNING'), [])
+  const at = time => new Date(today + 'T' + time + ':00+07:00')
+  assert.deepEqual(missedChecks(earlier, today, at('13:00')), [{ shift: 'MORNING', template }])
+  assert.deepEqual(missedChecks(earlier, today, at('12:00')), [{ shift: 'MORNING', template }])
+  assert.deepEqual(missedChecks(earlier, today, at('11:59')), [])
+  const afternoon = { date: today, shift: 'AFTERNOON', status: 'MISSED' }
+  assert.deepEqual(missedChecks(afternoon, today, at('16:59')), [])
+  assert.deepEqual(missedChecks(afternoon, today, at('17:00')), [{ shift: 'AFTERNOON' }])
   const past = { date: '2030-02-09', status: 'MISSED', shift: 'MORNING' }
   assert.deepEqual(missedChecks(past, today), [{ shift: 'MORNING' }])
   assert.deepEqual(missedChecks({ ...past, status: 'DONE' }, today), [])
