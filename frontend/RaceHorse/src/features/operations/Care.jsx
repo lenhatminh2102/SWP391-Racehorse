@@ -10,7 +10,7 @@ import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
 import { Action, DateRange, Field, HorseSelect, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
 import { linkedId, dateLabel, useApprovedHorses, useHorses, useResource } from './resources.js'
-import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, reassignChoices } from './workflowRules.js'
+import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, reassignChoices, dietChoices } from './workflowRules.js'
 
 const meals = [['MORNING', 'Bữa sáng'], ['NOON', 'Bữa trưa'], ['EVENING', 'Bữa tối']]
 
@@ -164,17 +164,17 @@ function Quantities({ items }) {
 
 function DietFields({ plan, token }) {
   const horses = useHorses(token, !plan)
-  const feed = useResource(token, 'supplies?category=FEED')
+  const feed = useResource(token, 'supplies')
   const [lines, setLines] = useState(() => (plan?.items ?? meals.map(([meal]) => ({ meal }))).map(item => ({ ...item, key: crypto.randomUUID() })))
-  const foods = (feed.data ?? []).map(f => [f.id, f.name + ' (' + f.unit + ')'])
+  const foods = dietChoices(feed.data ?? [])
   return <>
     {plan ? <><strong>{plan.horseName}</strong><input type="hidden" name="horseId" value={plan.horseId} /></> : <HorseSelect query={horses} />}
-    <Notice query={feed} empty={feed.data?.length === 0 && 'Kho chưa có thức ăn.'} />
+    <Notice query={feed} empty={feed.data && !foods.length && 'Kho chưa có thức ăn.'} />
     {meals.map(([meal, name]) => <section className="op-meal op-wide" aria-label={name} key={meal}>
       <h3>{name}</h3>
       {lines.filter(line => line.meal === meal).map(line => <div className="op-line" key={line.key}>
         <input type="hidden" name="meal" value={meal} />
-        <Select label="Thức ăn" name="supplyId" options={foods} defaultValue={line.supplyId} key={feed.data?.length} />
+        <Select label="Món ăn" name="supplyId" options={foods} defaultValue={line.supplyId} key={feed.data?.length} />
         <Field label="Số lượng" name="quantity" type="number" min="0.001" step="any" defaultValue={line.quantity} />
         <button type="button" aria-label={'Bỏ món ' + name.toLowerCase()} disabled={lines.length === 1} onClick={() => setLines(lines.filter(l => l !== line))}>Bỏ</button>
       </div>)}
