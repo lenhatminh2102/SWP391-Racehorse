@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canApplyTemplate, checkHeavyPlanAge, horsePackageLabel, readTargets, readTemplate, trainingLimits } from '../src/features/training/planTargets.js'
+import { canApplyTemplate, canCreatePlanForHorse, checkHeavyPlanAge, horsePackageLabel, readTargets, readTemplate, trainingLimits } from '../src/features/training/planTargets.js'
 
 const catalog = { packages: [{ code: 'BASIC', maxSessionsPerWeek: 2 }, { code: 'ADVANCED', maxSessionsPerWeek: null }] }
 const targets = {
@@ -21,6 +21,23 @@ test('template package is required and recovery is explicit, independent of the 
   assert.deepEqual(readTemplate(form, catalog), { ...targets, servicePackage: 'BASIC', recovery: false })
   form.set('recovery', 'on')
   assert.equal(readTemplate(form, catalog).recovery, true)
+})
+
+test('new plans require confirmed initial payment, a supported package and clearance to train', () => {
+  for (const servicePackage of ['BASIC', 'ADVANCED']) {
+    const paid = { servicePackage, initialPackagePaid: true }
+    assert.equal(canCreatePlanForHorse(paid), true)
+    for (const initialPackagePaid of [false, undefined, null, 'true', 1]) {
+      assert.equal(canCreatePlanForHorse({ servicePackage, initialPackagePaid }), false)
+    }
+    assert.equal(canCreatePlanForHorse({ ...paid, trainingLocked: true }), false)
+    for (const healthStatus of ['INJURED', 'QUARANTINE']) {
+      assert.equal(canCreatePlanForHorse({ ...paid, healthStatus }), false)
+    }
+  }
+  for (const servicePackage of [undefined, null, 'PREMIUM']) {
+    assert.equal(canCreatePlanForHorse({ servicePackage, initialPackagePaid: true }), false)
+  }
 })
 
 test('unclassified templates are never applied, unknown horses keep both choices without a fabricated label', () => {
