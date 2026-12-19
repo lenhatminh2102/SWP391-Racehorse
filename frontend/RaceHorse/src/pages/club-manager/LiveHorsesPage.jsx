@@ -56,6 +56,24 @@ function loadAdmission({ id, token, signal }) {
   return getAdmission(id, { token, signal })
 }
 
+function loadReviewOptions(request) {
+  return async (options) => {
+    const timeout = AbortSignal.timeout(10000)
+    const signal = AbortSignal.any([options.signal, timeout])
+    try {
+      return await request({ ...options, signal })
+    } catch (error) {
+      if (timeout.aborted && !options.signal.aborted) {
+        throw new Error('Hệ thống phản hồi chậm. Vui lòng thử lại.', { cause: error })
+      }
+      throw error
+    }
+  }
+}
+
+const loadExamStalls = loadReviewOptions(listHorseStalls)
+const loadExamShifts = loadReviewOptions(listVetShifts)
+
 function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   const registrationOnly = Boolean(onClose)
   const statusDialog = useRef(null)
@@ -82,7 +100,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   const actionLabel = approvingRequest ? 'Chấp thuận và đổi lịch' : reviewActions[action]?.[0]
   const admitting = action === 'admit'
   const stalls = useApiQuery(listManagedStalls, token, { enabled: admitting })
-  const examStalls = useApiQuery(listHorseStalls, token, { enabled: sendingForExam })
+  const examStalls = useApiQuery(loadExamStalls, token, { enabled: sendingForExam, showPageLoading: false })
   const noExamStalls = examStalls.data?.length === 0
   const examStallUnavailable = Boolean(examStalls.data && stallId && !examStalls.data.some((stall) => String(stall.id) === stallId))
   const examStallPending = sendingForExam && (!examStalls.data || examStallUnavailable)
@@ -97,7 +115,9 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
   const changesVet = action === 'assigned-vet'
   const usesVetShifts = selectsArrivalDate || changesVet
   const emergencyOnly = new Date(arrivalDate).getUTCDay() === 0
-  const shifts = useApiQuery(listVetShifts, token, { id: arrivalDate, enabled: usesVetShifts && !emergencyOnly && Boolean(arrivalDate && shiftType) })
+  const shifts = useApiQuery(loadExamShifts, token, {
+    id: arrivalDate, enabled: usesVetShifts && !emergencyOnly && Boolean(arrivalDate && shiftType), showPageLoading: false,
+  })
   const onDuty = shifts.data?.filter((shift) => shift.shiftDate === arrivalDate && shift.shiftType === shiftType) ?? []
   const shiftUnavailable = usesVetShifts && (!onDuty.length || shifts.loading || Boolean(shifts.error))
   const examApproved = canAdmit(dossier, today)
