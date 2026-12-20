@@ -1,3 +1,9 @@
+export function pendingCare(schedules, horseId, type) {
+  if (!horseId || !['VACCINATION', 'DEWORMING'].includes(type)) return null
+  return schedules?.find(item => String(item.horseId) === String(horseId)
+    && item.type === type && item.status === 'SCHEDULED') ?? null
+}
+
 export function assignedCare(vetId, roster = [], schedules = [], areas = []) {
   const horses = roster.filter(horse => vetId != null && horse.vetId != null && horse.id != null && String(horse.vetId) === String(vetId))
   const ids = new Set(horses.map(horse => String(horse.id)))

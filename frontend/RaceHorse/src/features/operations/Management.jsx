@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { saveOperation } from '../../../api/operationsService.js'
+import { useMemo, useState } from 'react'
+import { getMonthlyCosts, saveOperation } from '../../../api/operationsService.js'
+import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { Action, Field, HorseSelect, Notice, Records, Select } from './Controls.jsx'
 import { linkedId, dateLabel, money, useApprovedHorses, useResource } from './resources.js'
@@ -57,27 +58,32 @@ export function Routine({ token, notify }) {
   </>
 }
 
-export function Costs({ token }) {
+export function Costs({ token, user }) {
+  const owner = user.role === 'HORSE_OWNER'
   const [horse, setHorse] = useState(() => linkedId('horse') ?? '')
   const [month, setMonth] = useState(() => {
     const value = new URLSearchParams(window.location.search).get('month')
     return /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : getOwnerToday().slice(0, 7)
   })
   const horses = useApprovedHorses(token)
-  const allowed = horse && horses.data?.some(h => String(h.id) === horse)
-  const costs = useResource(token, allowed && month && 'horses/' + horse + '/costs?month=' + month)
+  const horseIds = useMemo(() => (horses.data ?? [])
+    .filter(h => !horse || String(h.id) === horse).map(h => h.id), [horses.data, horse])
+  const costs = useApiQuery(getMonthlyCosts, token, {
+    id: horseIds, search: month, enabled: horseIds.length > 0 && Boolean(month),
+  })
   return <>
+    {owner && <p className="op-muted">Gồm phí gói và phí đăng ký đua. Thức ăn, thuốc, khám và vật tư đã nằm trong gói.</p>}
     <div className="op-tools">
-      <HorseSelect query={horses} value={horse} onChange={e => setHorse(e.target.value)} />
+      <HorseSelect query={horses} placeholder="Tất cả" required={false} value={horse} onChange={e => setHorse(e.target.value)} />
       <Field label="Tháng" type="month" value={month} onChange={e => setMonth(e.target.value)} />
     </div>
-    {horse && horses.data && !allowed && <p role="alert">Ngựa này không thuộc danh sách bạn được xem.</p>}
+    {horse && horses.data && !horseIds.length && <p role="alert">Ngựa này không thuộc danh sách bạn được xem.</p>}
     <Notice query={costs} />
     {costs.data && <>
-      <div className="op-balance"><span>{costs.data.horseName} · Tổng chi phí tháng {month}</span><strong>{money.format(costs.data.total)}</strong></div>
-      <Records query={costs} rows={costs.data.entries} empty="Tháng này chưa phát sinh chi phí.">{entry => <article key={entry.id}>
+      <div className="op-balance"><span>{horse ? costs.data.horseName : 'Tất cả ngựa'} · {owner ? 'Tổng phải trả tháng' : 'Tổng chi phí tháng'} {month}</span><strong>{money.format(costs.data.total)}</strong></div>
+      <Records query={costs} rows={costs.data.entries} empty={owner ? 'Tháng này không có khoản phải trả.' : 'Tháng này chưa phát sinh chi phí.'}>{entry => <article key={entry.id}>
         <div><h3>{entry.category === 'TRAINING' ? 'Phí vào CLB' : entry.categoryName}</h3>
-          <small>{dateLabel(entry.costDate)} · {entry.billed ? 'Đã lập hóa đơn' : 'Chưa lập hóa đơn'}</small>
+          <small>{!horse && entry.horseName + ' · '}{dateLabel(entry.costDate)} · {entry.billed ? 'Đã lập hóa đơn' : 'Chưa lập hóa đơn'}</small>
           <p>{entry.description}</p>
         </div>
         <strong>{money.format(entry.amount)}</strong>

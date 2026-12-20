@@ -24,9 +24,34 @@ export function clearanceRecorded(data, locks, today = getOwnerToday(), shift = 
   return entry?.answers.decision === 'READY_FOR_CLEARANCE' && (!template?.labels.length || entry.template?.id === template.id)
 }
 
+const hourFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' })
+
 export function currentShift(now = new Date()) {
-  const hour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hourCycle: 'h23' }).format(now)
-  return Number(hour) < 13 ? 'MORNING' : 'AFTERNOON'
+  return Number(hourFormatter.format(now)) < 13 ? 'MORNING' : 'AFTERNOON'
+}
+
+export function activeCheckShift(now = new Date()) {
+  const value = Number(hourFormatter.format(now))
+  if (value >= 8 && value < 12) return 'MORNING'
+  if (value >= 13 && value < 17) return 'AFTERNOON'
+  return null
+}
+
+export function dueCheck(day, shift) {
+  if (!day || !shift || day.status === 'DONE') return false
+  if (day.shifts?.length) return day.shifts.some(slot => slot.template.shift === shift && slot.status === 'DUE' && slot.checkId == null)
+  return day.status === 'DUE' && day.checkId == null && (!day.shift || day.shift === shift)
+}
+
+export function canRecordCheck(plan, day, today = getOwnerToday(), shift = activeCheckShift()) {
+  return day?.date === today && ['ACTIVE', 'DUE'].includes(plan?.status)
+    && (!plan.startDate || plan.startDate <= today) && (!plan.endDate || plan.endDate >= today)
+    && dueCheck(day, shift)
+}
+
+export function checkHasEnded(date, shift, today = getOwnerToday(), now = new Date()) {
+  if (date !== today) return date < today
+  return Number(hourFormatter.format(now)) >= (shift === 'MORNING' ? 12 : 17)
 }
 
 export function checkDay(entry) {
@@ -40,14 +65,14 @@ export function slotTiming(date, shift, today = getOwnerToday(), nowShift = curr
   return shift === 'AFTERNOON' ? 'future' : 'past'
 }
 
-export function missedChecks(day, today = getOwnerToday(), nowShift = currentShift()) {
+export function missedChecks(day, today = getOwnerToday(), now = new Date()) {
   if (!day) return []
   if (day.shifts?.length) {
-    return day.shifts.filter(slot => slot.status === 'MISSED' &&
-      slotTiming(day.date, slot.template.shift, today, nowShift) === 'past')
+    return day.shifts.filter(slot => slot.status === 'MISSED' && slot.checkId == null &&
+      checkHasEnded(day.date, slot.template.shift, today, now))
       .map(slot => ({ shift: slot.template.shift, template: slot.template }))
   }
-  if (day.status !== 'MISSED' || slotTiming(day.date, day.shift, today, nowShift) !== 'past') return []
+  if (day.status !== 'MISSED' || day.checkId != null || !checkHasEnded(day.date, day.shift, today, now)) return []
   return [{ shift: day.shift }]
 }
 

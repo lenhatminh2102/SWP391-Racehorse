@@ -43,11 +43,12 @@ export function getMedicalNotificationPath(link, role, unreadId) {
   }
   const race = readMedicalId(/^\/races\/(\d+)$/.exec(link)?.[1])
   if (race && operationRoles.races.includes(role)) return prefix + '/races?race=' + race
-  const incident = /^\/(vet|groom)\/incidents\/(\d+)$/.exec(link)
+  const incident = /^\/(vet|groom|manager)\/incidents\/(\d+)$/.exec(link)
   const notification = readMedicalId(unreadId) ? '&notificationId=' + unreadId : ''
   const incidentId = readMedicalId(incident?.[2])
   if (incidentId && role === 'GROOM' && incident[1] === 'groom') return '/groom/incidents?incidentId=' + incidentId + notification
   if (incidentId && role === 'VETERINARIAN' && incident[1] === 'vet') return medicalPaths.incidents + '?incidentId=' + incidentId + notification
+  if (incidentId && role === 'CLUB_MANAGER' && incident[1] === 'manager') return '/manager/incidents?incidentId=' + incidentId + notification
   const ownerHorse = readMedicalId(/^\/horses\/(\d+)$/.exec(link)?.[1])
   if (ownerHorse && role === 'HORSE_OWNER') return '/owner/health?horseId=' + ownerHorse
   // Low intake alert: open the horse's diet and care log.

@@ -99,7 +99,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
   const assignment = useApiQuery(getHorse, token, {
     enabled: checkTrainer, id: session?.horseId, keepPreviousData: true, retainOnFailure: true,
   })
-  const canCheckPlan = !readOnly && session?.planId != null && planned && (trainer || role === 'CLUB_MANAGER')
+  const canCheckPlan = trainer && !readOnly && session?.planId != null && planned
   const plan = useApiQuery(getTrainingPlan, token, { enabled: canCheckPlan, id: session?.planId, size: refreshKey })
   const trainerId = assignment.data?.trainerId
   const responsible = checkTrainer && sameTrainingId(trainerId, userId)

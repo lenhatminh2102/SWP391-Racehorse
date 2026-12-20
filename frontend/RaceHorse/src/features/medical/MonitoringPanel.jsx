@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { getCheckWeek } from '../../../api/medicalRecordsService.js'
 import { ExamHorse, HorsePhoto, QueryNotice } from './MedicalFeedback.jsx'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { move, vietnamToday, week } from '../schedule/schedule.js'
-import { checkDay, core, currentShift, decisions, findings, missedChecks, shifts, slotTiming, statuses } from './monitoring.js'
+import { activeCheckShift, canRecordCheck, checkDay, core, currentShift, decisions, findings, missedChecks, shifts, slotTiming, statuses } from './monitoring.js'
 import CheckDialog from './CheckDialog.jsx'
+import { useCheckWindow } from './useCheckWindow.js'
 import './MonitoringPanel.css'
 
 const dateLabel = date => date?.slice(0, 10).split('-').reverse().join('/')
@@ -51,35 +52,21 @@ export default function MonitoringPanel({ token, horse, plan, onExam, onCheck })
   const days = week(date)
   const checks = useApiQuery(getCheckWeek, token, { id: horse.id, search: days[0] })
   const current = plan.data
-  const active = current && current.status !== 'CLOSED' && horse.lifeStatus === 'ACTIVE'
+  const active = current && !['CLOSED', 'WAITING_UNLOCK'].includes(current.status) && horse.lifeStatus === 'ACTIVE'
   const history = checks.data?.history ?? []
   const rows = checks.data?.days ?? []
   const shift = currentShift()
-  const reloadChecks = checks.reload
-  const reloadPlan = plan.reload
-  useEffect(() => {
-    function updateSlot() {
-      if (today === vietnamToday() && shift === currentShift()) return
-      reloadChecks()
-      reloadPlan()
-    }
-    const timer = window.setInterval(updateSlot, 30000)
-    window.addEventListener('focus', updateSlot)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('focus', updateSlot)
-    }
-  }, [today, shift, reloadChecks, reloadPlan])
+  const workingShift = activeCheckShift()
+  useCheckWindow(checks.reload, plan.reload)
 
   const selected = rows.find(day => day.date === date)
   const entries = history.filter(entry => checkDay(entry) === date)
   const slot = selected?.shifts?.find(item => item.template.shift === shift)
-  const missed = missedChecks(selected, today, shift)
+  const missed = missedChecks(selected, today)
   const scheduledShift = selected?.shift || (selected || current?.followUpDate === date ? current?.shiftType : null)
   const timing = slotTiming(date, scheduledShift, today, shift)
-  const currentSlot = selected?.shifts?.length ? Boolean(slot) : timing === 'current'
   const future = timing === 'future' || (date === today && selected?.status === 'UPCOMING')
-  const canRecord = active && date === today && currentSlot && !future && current.status !== 'SCHEDULED'
+  const canRecord = active && !plan.loading && canRecordCheck(current, selected, today, workingShift)
   function selectDay(value) {
     setDate(value)
     setMessage('')
@@ -98,7 +85,7 @@ export default function MonitoringPanel({ token, horse, plan, onExam, onCheck })
       <header className="vet-panel-header"><h2>Khám theo ngày</h2></header>
       <div className="vet-medical-stack">
         <QueryNotice query={plan} />
-        {current?.status === 'WAITING_UNLOCK' && <p className="vet-message vet-warning">Ngựa đã hồi phục. Lập phiếu gỡ khóa hôm nay ở trang Khóa huấn luyện để gỡ khóa tập.</p>}
+        {current?.status === 'WAITING_UNLOCK' && <p className="vet-message vet-warning">Ngựa đã hồi phục. Chọn “Gỡ khóa tập” để kiểm tra phiếu hôm nay và xác nhận mở khóa.</p>}
         {current?.status === 'REVIEW_REQUIRED' && <p className="vet-message vet-warning">Tái khám để gia hạn, đổi giai đoạn, hẹn ngày hoặc xác nhận hồi phục.</p>}
         {active && <div className="vet-actions">
           {onExam && <button type="button" className="vet-button" disabled={future} onClick={onExam}>
@@ -107,7 +94,6 @@ export default function MonitoringPanel({ token, horse, plan, onExam, onCheck })
               ? 'Ghi bổ sung tái khám' : 'Tái khám'} · {horse.name}
           </button>}
           <button type="button" className="vet-button" onClick={() => setDialog({ editing: true, shift, today })}>Thiết lập mẫu theo ca</button>
-          {horse.trainingLocked && <a className="vet-button" href={'/medical/training-locks?horseId=' + horse.id}>Kiểm tra khóa tập</a>}
         </div>}
         <div className="vet-actions">
           <button type="button" className="vet-button" onClick={() => selectDay(move(date,-7))}>Tuần trước</button>
@@ -132,7 +118,7 @@ export default function MonitoringPanel({ token, horse, plan, onExam, onCheck })
             <strong>{date === today && 'Hôm nay · '}<time dateTime={date}>{dateLabel(date)}</time></strong>
             {future && <small>Chưa đến ngày hoặc ca khám. Chỉ có thể xem lịch.</small>}
             {canRecord && <button type="button" className="vet-button vet-primary"
-              onClick={() => setDialog({ shift, today, template: slot?.template })}>
+              onClick={() => setDialog({ shift: workingShift, today, checkDate: date, template: slot?.template })}>
               <VetIcon name="clipboard" />Ghi phiếu ca {shifts[shift].toLowerCase()} cho {horse.name}
             </button>}
             {active && missed.map(item => <button key={item.shift ?? 'day'} type="button" className="vet-button vet-primary"
@@ -155,6 +141,6 @@ export default function MonitoringPanel({ token, horse, plan, onExam, onCheck })
     </section>
     {dialog && <CheckDialog {...dialog} token={token} horse={horse} onClose={() => setDialog(null)}
       previous={history[0]?.answers.items?.map(item => item.label) ?? []}
-      onSaved={refresh} onReload={() => refresh('', dialog.supplemental ? dialog.checkDate : vietnamToday())} />}
+      onSaved={refresh} onReload={() => { checks.reload(); plan.reload() }} />}
   </div>
 }

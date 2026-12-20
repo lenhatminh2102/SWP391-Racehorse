@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { getUnreadNotificationCount, listNotifications, markNotificationRead } from '../../../api/notificationService.js'
+import { getUnreadNotificationCount, listNotifications, markNotificationRead, vetBell } from '../../../api/notificationService.js'
 import { getAdmissionRoute, getMedicalNotificationPath } from '../../routes/workspaceRoutes.js'
 import { trainingNotificationPath } from '../../features/training/trainingRules.js'
 import { VetIcon, VetPagination } from '../ui/VetControls.jsx'
 import '../../layouts/VetLayout.css'
 import './OwnerNotifications.css'
 
-export default function AdmissionNotifications({ token, role, open: controlledOpen, toggle: controlledToggle }) {
+export default function AdmissionNotifications({ token, role, vetId, open: controlledOpen, toggle: controlledToggle }) {
   const [localOpen, setLocalOpen] = useState(false)
   const open = controlledOpen ?? localOpen
   const toggle = controlledToggle ?? (() => setLocalOpen((value) => !value))
@@ -52,6 +52,7 @@ export default function AdmissionNotifications({ token, role, open: controlledOp
   }, [open, controlledOpen])
 
   useEffect(() => {
+    if (role === 'VETERINARIAN') return
     const controller = new AbortController()
     getUnreadNotificationCount({ token, signal: controller.signal })
       .then(({ count }) => {
@@ -59,20 +60,25 @@ export default function AdmissionNotifications({ token, role, open: controlledOp
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [token, refresh])
+  }, [token, refresh, role])
 
   useEffect(() => {
-    if (!open) return
+    const vet = role === 'VETERINARIAN'
+    if (!open && !vet) return
     const controller = new AbortController()
-    listNotifications({ page: page - 1, size: 4, token, signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) setResult({ data, page })
+    const options = { page: page - 1, token, signal: controller.signal }
+    const request = vet ? vetBell({ ...options, vetId, open })
+      : listNotifications({ ...options, size: 4 }).then(data => ({ data }))
+    request.then(({ unread, data }) => {
+        if (controller.signal.aborted) return
+        if (vet) setUnread(unread)
+        if (open) setResult({ data, page })
       })
       .catch((error) => {
         if (!controller.signal.aborted) setResult({ error: error.message, page })
       })
     return () => controller.abort()
-  }, [open, page, token, refresh])
+  }, [open, page, token, refresh, role, vetId])
 
   async function markRead(notice) {
     setReadError('')
