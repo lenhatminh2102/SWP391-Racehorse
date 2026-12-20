@@ -22,12 +22,13 @@ const screens = {
 export default function Operations({ page, ...props }) {
   const [title, Screen] = screens[page]
   const ownerPayments = props.user?.role === 'HORSE_OWNER' && page === 'package-fees'
+  const ownerCosts = props.user?.role === 'HORSE_OWNER' && page === 'finance'
   const [notice, setNotice] = useState(null)
   function notify(message) {
     setNotice({ message })
   }
   return <section className="ops">
-    <h1>{ownerPayments ? 'Thanh toán' : title}</h1>
+    <h1>{ownerPayments ? 'Thanh toán' : ownerCosts ? 'Khoản phải trả theo tháng' : title}</h1>
     {notice && <div role="status" className="op-success">{notice.message}
       <button type="button" onClick={() => setNotice(null)}>Đóng</button>
     </div>}

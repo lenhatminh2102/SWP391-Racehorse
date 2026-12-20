@@ -58,7 +58,8 @@ export function Routine({ token, notify }) {
   </>
 }
 
-export function Costs({ token }) {
+export function Costs({ token, user }) {
+  const owner = user.role === 'HORSE_OWNER'
   const [horse, setHorse] = useState(() => linkedId('horse') ?? '')
   const [month, setMonth] = useState(() => {
     const value = new URLSearchParams(window.location.search).get('month')
@@ -71,6 +72,7 @@ export function Costs({ token }) {
     id: horseIds, search: month, enabled: horseIds.length > 0 && Boolean(month),
   })
   return <>
+    {owner && <p className="op-muted">Gồm phí gói và phí đăng ký đua. Thức ăn, thuốc, khám và vật tư đã nằm trong gói.</p>}
     <div className="op-tools">
       <HorseSelect query={horses} placeholder="Tất cả" required={false} value={horse} onChange={e => setHorse(e.target.value)} />
       <Field label="Tháng" type="month" value={month} onChange={e => setMonth(e.target.value)} />
@@ -78,8 +80,8 @@ export function Costs({ token }) {
     {horse && horses.data && !horseIds.length && <p role="alert">Ngựa này không thuộc danh sách bạn được xem.</p>}
     <Notice query={costs} />
     {costs.data && <>
-      <div className="op-balance"><span>{horse ? costs.data.horseName : 'Tất cả ngựa'} · Tổng chi phí tháng {month}</span><strong>{money.format(costs.data.total)}</strong></div>
-      <Records query={costs} rows={costs.data.entries} empty="Tháng này chưa phát sinh chi phí.">{entry => <article key={entry.id}>
+      <div className="op-balance"><span>{horse ? costs.data.horseName : 'Tất cả ngựa'} · {owner ? 'Tổng phải trả tháng' : 'Tổng chi phí tháng'} {month}</span><strong>{money.format(costs.data.total)}</strong></div>
+      <Records query={costs} rows={costs.data.entries} empty={owner ? 'Tháng này không có khoản phải trả.' : 'Tháng này chưa phát sinh chi phí.'}>{entry => <article key={entry.id}>
         <div><h3>{entry.category === 'TRAINING' ? 'Phí vào CLB' : entry.categoryName}</h3>
           <small>{!horse && entry.horseName + ' · '}{dateLabel(entry.costDate)} · {entry.billed ? 'Đã lập hóa đơn' : 'Chưa lập hóa đơn'}</small>
           <p>{entry.description}</p>

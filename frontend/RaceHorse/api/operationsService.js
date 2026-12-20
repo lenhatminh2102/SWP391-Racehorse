@@ -21,6 +21,17 @@ export function readOperations({ id: path, token, signal }) {
   return apiRequest('/api/' + path, { token, signal })
 }
 
+/** Every care task of a horse in a date range. A month can span several pages of the care log. */
+export async function readCareLog({ id: path, token, signal }) {
+  const items = []
+  for (let page = 0, total = 1; page < total; page++) {
+    const data = await readOperations({ id: path + '&size=100&page=' + page, token, signal })
+    items.push(...data.items)
+    total = data.totalPages
+  }
+  return items
+}
+
 export function saveOperation(token, path, method, body) {
   return apiRequest('/api/' + path, { token, method, body })
 }
