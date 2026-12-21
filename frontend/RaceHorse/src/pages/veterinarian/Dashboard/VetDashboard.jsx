@@ -22,7 +22,7 @@ function PanelNotice({ query, loading, empty }) {
   return empty ? <p className="dashboard-panel-note">{empty}</p> : null
 }
 
-export default function VetDashboard({ token }) {
+export default function VetDashboard({ token, vetId }) {
   const queue = useApiQuery(listAdmissionExamQueue, token)
   const training = useApiQuery(getTrainingDashboard, token)
   const treatment = useApiQuery(listTreatmentQueue, token)
@@ -44,7 +44,7 @@ export default function VetDashboard({ token }) {
         { title: 'Ngựa chờ điều trị', value: treatment.data?.length, icon: 'cross' },
         { title: 'Cảnh báo chưa xử lý', value: training.data?.openAlertCount, icon: 'bell', tone: 'attention' },
       ]} />
-      <MedicalNotices token={token} role="VETERINARIAN" />
+      <MedicalNotices token={token} role="VETERINARIAN" vetId={vetId} />
       <section className="dashboard-panel" aria-labelledby="vet-dashboard-treatment">
         <header className="dashboard-panel-header">
           <h2 id="vet-dashboard-treatment">Theo dõi điều trị</h2>

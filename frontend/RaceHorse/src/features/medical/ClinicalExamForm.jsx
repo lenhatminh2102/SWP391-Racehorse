@@ -12,6 +12,7 @@ import { readMonitoring } from './monitoring.js'
 import { HorsePhoto, MedicalError, QueryNotice } from './MedicalFeedback.jsx'
 import PrescriptionFields from './PrescriptionFields.jsx'
 import { readMedicines } from './medicalRules.js'
+import { readDailyExam } from './useDailyExam.js'
 
 export default function ClinicalExamForm({ token, horse, incident, overdueDate, onClose, onSaved, onRefresh }) {
   const currentHorse = useApiQuery(getHorse, token, { id: incident?.horseId, enabled: !!incident })
@@ -29,6 +30,7 @@ export default function ClinicalExamForm({ token, horse, incident, overdueDate, 
   const [uncertain, setUncertain] = useState(false)
   const sending = useRef(false)
   const recovered = outcome === 'true'
+  const reviewLock = !incident && recovered && horseState?.trainingLocked === true
   const hasInjury = injury && !recovered
   const placeLock = !recovered && !horseState?.trainingLocked && (lock || (hasInjury && severity === 'SEVERE'))
   const canChooseHealth = !!incident && !hasInjury && !placeLock && !horseState?.trainingLocked
@@ -66,13 +68,24 @@ export default function ClinicalExamForm({ token, horse, incident, overdueDate, 
     }
     sending.current = true
     setPending(true)
+    let checking = !incident
     try {
+      if (checking) {
+        const { entry } = await readDailyExam({ id: horse.id, token })
+        if (entry) {
+          onClose()
+          onRefresh?.()
+          return
+        }
+        checking = false
+      }
       const result = incident
         ? await updateIncident({ id: incident.id, token, action: 'exam', body })
         : await recordTreatmentExam({ id: horse.id, token, body })
-      onSaved(result)
+      onSaved(result, reviewLock)
     } catch (requestError) {
       setError(requestError)
+      if (checking) return
       if (requestError.status === 409) {
         stock.reload()
         onRefresh?.()
@@ -144,7 +157,7 @@ export default function ClinicalExamForm({ token, horse, incident, overdueDate, 
           {placeLock && <label className="vet-field">Lý do khóa<input name="lockReason" required={!(hasInjury && severity === 'SEVERE')} maxLength={500} /></label>}
         </>}
         {incident && <label className="vet-field">Lưu ý cho người chăm ngựa<textarea name="careWarning" maxLength={250} rows={2} /></label>}
-        {recovered && <p className="vet-message">Phiếu này xác nhận hồi phục. Bác sĩ gỡ khóa bằng thao tác riêng.</p>}
+        {reviewLock && <p className="vet-message">Sau khi lưu, bạn có thể kiểm tra phiếu đánh giá hôm nay và xác nhận gỡ khóa tập ngay tại đây. Ngựa vẫn bị khóa cho đến khi bạn xác nhận.</p>}
         {!recovered && projectedHealth && <p className="vet-medical-summary">Dự kiến sau khám <strong>{horseHealthStatuses[projectedHealth]}</strong></p>}
         {!recovered && (placeLock || horseState?.trainingLocked || ['INJURED', 'QUARANTINE'].includes(projectedHealth)) && <p className="vet-message vet-warning" role="status">Lượt đăng ký đua còn hiệu lực sẽ bị hủy.{placeLock && ' Các buổi Vừa/Nặng đã lên lịch từ hôm nay cũng sẽ bị hủy.'}</p>}
         <PrescriptionFields stock={stock} />
@@ -153,7 +166,7 @@ export default function ClinicalExamForm({ token, horse, incident, overdueDate, 
       {uncertain && <p role="alert">Chưa xác định được kết quả lưu. Xem lại sự cố hoặc bệnh án vừa tải lại trước khi gửi phiếu mới.</p>}
       <div className="vet-actions">
         <button type="button" className="vet-button" disabled={pending} onClick={close}>{uncertain ? 'Về hồ sơ' : 'Quay lại'}</button>
-        <button type="submit" className="vet-button vet-primary" disabled={pending || uncertain || !horseState}>{pending ? 'Đang lưu…' : incident ? 'Lưu bệnh án' : 'Lưu tái khám'}</button>
+        <button type="submit" className="vet-button vet-primary" disabled={pending || uncertain || !horseState}>{pending ? 'Đang lưu…' : incident ? 'Lưu bệnh án' : reviewLock ? 'Lưu và kiểm tra gỡ khóa' : 'Lưu tái khám'}</button>
       </div>
     </form>
   </VetDialog>

@@ -8,7 +8,7 @@ import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { readMedicalId } from '../../../routes/workspaceRoutes.js'
 import { getOwnerToday } from '../../horse-owner/horseDates.js'
 import { MedicalError, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
-import { assignedCare, careAreas, daysLabel, doseLabel, fixedInterval, nextVaccinationDate, schedulePayload } from './careRules.js'
+import { assignedCare, careAreas, daysLabel, doseLabel, fixedInterval, nextVaccinationDate, pendingCare, schedulePayload } from './careRules.js'
 import CareTemplate from './CareTemplate.jsx'
 import './CareSchedule.css'
 
@@ -21,13 +21,22 @@ function formatDay(value) {
   return value?.slice(0, 10).split('-').reverse().join('/')
 }
 
-function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) {
+function CareDialog({ action, item, horses, horseId, token, onClose, onSaved, onOpen, onConflict }) {
   const [error, setError] = useState(null)
   const [uncertain, setUncertain] = useState(false)
   const [pending, setPending] = useState(false)
   const submitting = useRef(false)
   const editing = action === 'edit'
   const creating = action === 'create'
+  const [selectedHorse, setSelectedHorse] = useState(horseId)
+  const [selectedType, setSelectedType] = useState('')
+  const pendingSchedules = useApiQuery(loadSchedules, token, {
+    enabled: creating && !!selectedHorse, id: selectedHorse, search: 'SCHEDULED',
+  })
+  const conflict = creating && error?.status === 409 && error.code === 'PREVENTIVE_CARE_ALREADY_SCHEDULED'
+  const existing = pendingCare(conflict && error.details ? [error.details] : pendingSchedules.data, selectedHorse, selectedType)
+  const blocked = creating && selectedType !== 'FARRIER'
+    && Boolean(pendingSchedules.loading || pendingSchedules.error || existing || conflict)
   const scheduled = creating || editing
   const today = getOwnerToday()
   const vaccine = item?.type === 'VACCINATION'
@@ -41,7 +50,7 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
 
   async function save(event) {
     event.preventDefault()
-    if (submitting.current || uncertain) return
+    if (submitting.current || uncertain || blocked) return
     const form = new FormData(event.currentTarget)
     submitting.current = true
     setPending(true)
@@ -77,7 +86,10 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
       onSaved([message, ...periods].filter(Boolean).join(' '), saved)
     } catch (err) {
       setError(err)
-      if (!err.status || err.status >= 500 || [404, 409].includes(err.status)) setUncertain(true)
+      if (creating && err.status === 409 && err.code === 'PREVENTIVE_CARE_ALREADY_SCHEDULED') {
+        pendingSchedules.reload()
+        onConflict()
+      } else if (!err.status || err.status >= 500 || [404, 409].includes(err.status)) setUncertain(true)
     } finally {
       submitting.current = false
       setPending(false)
@@ -93,16 +105,28 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
         </div>}
         <fieldset className="vet-live-care-form" disabled={pending || uncertain}>
           {creating && <>
-            <label className="vet-field">Ngựa<select name="horseId" required defaultValue={horseId}>
+            <label className="vet-field">Ngựa<select name="horseId" required value={selectedHorse}
+              onChange={event => { setSelectedHorse(event.target.value); setError(null) }}>
               <option value="">Chọn ngựa</option>
               {horses.map((horse) => <option key={horse.id} value={horse.id}>{horse.name} · {horse.code}</option>)}
             </select></label>
-            <label className="vet-field">Loại chăm sóc<select name="type" required defaultValue="">
+            <label className="vet-field">Loại chăm sóc<select name="type" required value={selectedType}
+              onChange={event => { setSelectedType(event.target.value); setError(null) }}>
               <option value="">Chọn loại chăm sóc</option>
               {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
           </>}
-          {scheduled && <>
+          {creating && selectedType !== 'FARRIER' && <QueryNotice query={pendingSchedules} />}
+          {existing && <div className="vet-message vet-warning">
+            <p role="status">{existing.horseName} đã có lịch {types[existing.type].toLowerCase()} ngày {formatDay(existing.dueDate)}
+              {existing.dueDate < today ? ' · Quá hạn' : ' · Đang chờ'}</p>
+            {existing.note && <p>{existing.note}</p>}
+            <div className="vet-actions">
+              <button type="button" className="vet-button" onClick={() => onOpen('edit', existing)}>Sửa lịch</button>
+              <button type="button" className="vet-button vet-delete-button" onClick={() => onOpen('cancel', existing)}>Hủy lịch</button>
+            </div>
+          </div>}
+          {scheduled && !existing && <>
             <label className="vet-field">{vaccine ? 'Ngày tiêm dự kiến' : 'Ngày thực hiện'}<input type="date" name="dueDate" min={today} required disabled={item?.dailyHoof}
               defaultValue={item?.dailyHoof || item?.dueDate >= today ? item.dueDate : today} /></label>
             {fixedInterval(item) ? <p>Giữ chu kỳ chuẩn của câu lạc bộ.</p> : <label className="vet-field">Chu kỳ lặp (ngày)
@@ -123,7 +147,7 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved }) 
         {uncertain && <p role="alert">Quay lại để tải lại lịch và kiểm tra kết quả trước khi thử tiếp.</p>}
         <div className="vet-actions">
           <button type="button" className="vet-button" onClick={close} disabled={pending}>Quay lại</button>
-          <button type="submit" className={`vet-button ${action === 'cancel' ? 'vet-danger-button' : 'vet-primary'}`} disabled={pending || uncertain}>
+          <button type="submit" className={`vet-button ${action === 'cancel' ? 'vet-danger-button' : 'vet-primary'}`} disabled={pending || uncertain || blocked}>
             {pending ? 'Đang lưu…' : scheduled ? 'Lưu lịch' : action === 'complete' ? (vaccine ? 'Xác nhận đã tiêm' : 'Xác nhận hoàn thành') : 'Xác nhận hủy'}
           </button>
         </div>
@@ -294,7 +318,8 @@ export default function CareSchedule({ token, vetId }) {
             <label className="vet-field">Ngày xem lịch<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
           </div>
           <QueryNotice query={query} empty={horses.length > 0 && !records.length && (filtering ? 'Không có lịch phù hợp. Thử xóa bộ lọc.' : 'Chưa có lịch chăm sóc.')} />
-          {roster.data && query.data && noticeId && highlight === noticeId && !all.some((item) => String(item.id) === noticeId) && <p>Không tìm thấy lịch trong phạm vi bạn phụ trách.</p>}
+          {roster.data && query.data && !query.loading && highlight && !all.some((item) => String(item.id) === highlight) &&
+            <p role="status">Chưa tìm thấy lịch #{highlight} trong danh sách hiện tại. <button type="button" className="vet-button" onClick={query.reload}>Tải lại lịch</button></p>}
           {Object.entries(statuses).map(([value, label]) => {
             const group = records.filter((record) => record.status === value)
             if (!group.length) return null
@@ -340,7 +365,9 @@ export default function CareSchedule({ token, vetId }) {
         template.reload()
         setMessage(`Đã lưu mẫu #${result.templateId}. Mẫu mới chỉ áp dụng cho ngựa nhập chuồng sau khi lưu.`)
         detail.current?.scrollIntoView({ block: 'start' })
-      }} /> : operation && <CareDialog action={operation.action} item={operation.item} horses={horses} horseId={horseFilter} token={token} onClose={close} onSaved={saved} />}
+      }} /> : operation && <CareDialog key={operation.action} action={operation.action} item={operation.item} horses={horses}
+        horseId={horseFilter} token={token} onClose={close} onSaved={saved} onOpen={start}
+        onConflict={() => { query.reload(); board.reload() }} />}
     </div>
   )
 }

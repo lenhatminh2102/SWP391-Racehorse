@@ -58,7 +58,7 @@ function VetAccount({ user, token, page }) {
         setOpenMenu('')
       }
     }}>
-      <AdmissionNotifications token={token} role={user.role} open={openMenu === 'notifications'} toggle={() => toggle('notifications')} />
+      <AdmissionNotifications key={user.id} vetId={user.id} token={token} role={user.role} open={openMenu === 'notifications'} toggle={() => toggle('notifications')} />
       <a className="account-profile-link" href={medicalPaths.profile} aria-label={`Hồ sơ cá nhân · ${name}`} aria-current={page === 'profile' ? 'page' : undefined}>
         <span className="vet-avatar" aria-hidden="true">{initials}</span>
         <strong className="vet-profile-text">{name}</strong>
@@ -75,14 +75,14 @@ export default function VetLayout({ children, user, session, page = 'dashboard',
     <DashboardShell className="vet-app" role="Bác sĩ thú y" home={medicalPaths.dashboard} navigation={navigation} page={page}
       mainId="vet-main" actions={<VetAccount user={user} token={session.token} page={page} />}>
       {children}
-      {page === 'dashboard' && <VetDashboard token={session.token} />}
+      {page === 'dashboard' && <VetDashboard token={session.token} vetId={user.id} />}
       {page === 'admissions' && <AdmissionExams session={session} admissionId={admissionId} />}
       {page === 'profile' && <StaffProfile user={user} />}
       {page === 'training' && <TrainingWorkspace user={user} token={session.token} />}
       {page === 'incidents' && <IncidentWorkspace user={user} token={session.token} />}
       {page === 'health' && <MedicalWorkspace user={user} token={session.token} horseId={horseId} />}
       {page === 'care' && <CareSchedule key={user.id} token={session.token} vetId={user.id} />}
-      {page === 'locks' && <TrainingLockWorkspace token={session.token} horseId={horseId} />}
+      {page === 'locks' && <TrainingLockWorkspace key={user.id} vetId={user.id} token={session.token} horseId={horseId} />}
     </DashboardShell>
   )
 }

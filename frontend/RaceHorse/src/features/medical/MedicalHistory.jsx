@@ -108,7 +108,7 @@ function RecordDialog({ token, user, entry, action, latest, onClose, onSaved }) 
   </VetDialog>
 }
 
-function ExamFacts({ entry, injuries, horseId, token }) {
+export function ExamFacts({ entry, injuries = readInjuries(entry), horseId, token }) {
   const health = entry.admissionHealth
   const facts = [
     ['Sức khỏe', horseHealthStatuses[entry.healthStatus]], ['Triệu chứng', injuries.symptoms],

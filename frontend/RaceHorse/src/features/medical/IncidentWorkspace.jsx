@@ -157,6 +157,7 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
   const [result, setResult] = useState(null)
   const sending = useRef(false)
   const vet = user.role === 'VETERINARIAN'
+  const canAcknowledge = vet && incident?.status === 'OPEN' && incident.canAcknowledge === true && !detail.loading
   const assigned = vet && incident?.status === 'IN_PROGRESS' && incident.handledById != null
     && String(incident.handledById) === String(user.id)
   const ready = !detail.loading && !detail.error && !pending
@@ -168,7 +169,7 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
   }
 
   async function process(action, body) {
-    if (sending.current || !ready) return
+    if (sending.current || !ready || !(action === 'acknowledge' ? canAcknowledge : assigned)) return
     sending.current = true
     setPending(true)
     setError(null)
@@ -192,8 +193,11 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
     </header>
     <div className="vet-medical-stack">
       <QueryNotice query={detail} />
+      {action !== 'close' && <MedicalError error={error} />}
+      {error?.status === 403 && action !== 'close' &&
+        <p role="status">Không thể tiếp nhận. Ca trực có thể đã thay đổi hoặc đã hết giờ. Vui lòng kiểm tra lại thông tin trực.</p>}
       {incident && <>
-        {(vet || user.role === 'GROOM') && String(incident.id) === new URLSearchParams(window.location.search).get('incidentId') && <OpenedNotice token={token} />}
+        {(vet || ['GROOM', 'CLUB_MANAGER'].includes(user.role)) && String(incident.id) === new URLSearchParams(window.location.search).get('incidentId') && <OpenedNotice token={token} />}
         <dl className="vet-medical-entry-facts">
           <div><dt>Mã ngựa</dt><dd>{incident.horseCode || 'Chưa cấp mã'}</dd></div>
           <div><dt>Gói dịch vụ</dt><dd><HorseServicePackage token={token} horseId={incident.horseId} /></dd></div>
@@ -209,11 +213,13 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
             return url && <a key={index} href={url} target="_blank" rel="noreferrer"><img src={url} loading="lazy" alt={`Ảnh sự cố ${index + 1}`} /></a>
           })}
         </div>
-        <MedicalError error={error} />
         {result?.exam && <p role="status">Đã lưu bệnh án #{result.exam.id} và đóng sự cố.</p>}
         <LockImpact result={result?.lock} />
+        {user.role === 'CLUB_MANAGER' && incident.status === 'OPEN' && incident.dutyVetId == null &&
+          <p role="alert" className="vet-message vet-warning">Trống ca trực. Sự cố này chưa có bác sĩ trực tiếp nhận.</p>}
+        {vet && incident.status === 'OPEN' && !detail.loading && !canAcknowledge && <p>Chỉ bác sĩ được phân công trực mới có thể tiếp nhận sự cố này.</p>}
         <div className="vet-actions">
-          {vet && incident.status === 'OPEN' && <button className="vet-button vet-primary" type="button" disabled={!ready} onClick={() => process('acknowledge')}>Tiếp nhận</button>}
+          {canAcknowledge && <button className="vet-button vet-primary" type="button" disabled={!ready} onClick={() => process('acknowledge')}>Tiếp nhận</button>}
           {assigned && <>
             <button className="vet-button vet-primary" type="button" disabled={!ready} onClick={() => setAction('exam')}>Lập bệnh án</button>
             <button className="vet-button" type="button" disabled={!ready} onClick={() => setAction('close')}>Đóng kèm ghi chú</button>
@@ -264,7 +270,7 @@ export default function IncidentWorkspace({ user, token }) {
       {user.role === 'GROOM' && <a className="vet-button" href="/groom/schedule"><VetIcon name="calendar" />Xem thời khóa biểu</a>}
     </DashboardHeading>
     {savedId && selected === savedId && <p className="vet-message" role="status">Đã gửi báo cáo sự cố #{savedId}.</p>}
-    {['VETERINARIAN', 'GROOM'].includes(user.role) && <MedicalNotices token={token} role={user.role} />}
+    {['VETERINARIAN', 'GROOM'].includes(user.role) && <MedicalNotices token={token} role={user.role} vetId={user.id} />}
     <div className="vet-medical-columns" data-detail={!!selected}>
       <section className="vet-panel">
         <header className="vet-panel-header"><h2>Danh sách sự cố</h2>
