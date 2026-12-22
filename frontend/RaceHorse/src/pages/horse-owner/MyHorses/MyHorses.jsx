@@ -1,3 +1,4 @@
+import { confirmAdmission } from '../../../features/horses/confirmAdmission.js'
 import { useEffect, useRef, useState } from 'react'
 import { listOwnerAdmissions, saveAdmission, uploadAdmissionDocument } from '../../../../api/admissionService.js'
 import { apiAssetUrl } from '../../../../api/apiClient.js'
@@ -273,7 +274,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
         await uploadAdmissionDocument({ id: target.admissionId, docType, file, token })
         setUploadedDocuments((current) => ({ ...current, [docType]: file }))
       }
-      if (shouldSubmit) await submitOwnerHorse(target.horseId, target.admissionId)
+      if (shouldSubmit) await confirmAdmission(token, form.name, version => submitOwnerHorse(target.horseId, target.admissionId, version))
       admissions.reload()
       refresh().catch(() => {})
       closeHorseForm()
@@ -417,7 +418,7 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
                       <button className="owner-primary-button" type="button" onClick={() => {
                         detailsTrigger.current = horse.apiId
                         selectHorseDetails(horse.apiId, 'submit')
-                      }}>{horse.registrationStatus === 'REJECTED' && admission?.status !== 'RETURNED' ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>
+                      }}>{horse.registrationStatus === 'REJECTED' || admission?.status === 'RETURNED' ? 'Nộp lại hồ sơ' : 'Nộp hồ sơ'}</button>
                     </div>
                   )}
                   <div className="owner-horse-shortcuts">

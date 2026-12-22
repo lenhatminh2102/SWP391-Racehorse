@@ -1,3 +1,4 @@
+import DailyHealth from '../../features/medical/DailyHealth.jsx'
 import { listReportableHorses } from '../../../api/incidentService.js'
 import { getHorse } from '../../../api/horseService.js'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
@@ -31,6 +32,7 @@ export default function GroomHorses({ token, horseId }) {
   return <div className="vet-medical-workspace">
     <DashboardHeading title="Ngựa đang chăm" description="Ngựa bạn phụ trách hôm nay, gồm cả ngựa đang trực thay."
       controls={<a className="vet-button" href="/groom/groom-leaves?tab=covering">Xem lịch trực thay</a>} />
+    <DailyHealth token={token} horseId={horseId} />
     <section className="vet-panel" aria-labelledby="groom-horses-heading">
       <header className="vet-panel-header">
         <h2 id="groom-horses-heading">{selected ? 'Ngựa trong thông báo' : 'Danh sách ngựa'}</h2>

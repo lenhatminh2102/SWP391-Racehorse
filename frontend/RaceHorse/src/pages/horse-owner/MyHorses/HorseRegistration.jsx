@@ -1,3 +1,4 @@
+import { confirmAdmission } from '../../../features/horses/confirmAdmission.js'
 import { useMemo, useRef, useState } from 'react'
 import { deleteAdmissionDocument, uploadAdmissionDocument } from '../../../../api/admissionService.js'
 import {
@@ -161,7 +162,7 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
     setError('')
     setNotice('')
     try {
-      await submitOwnerHorse(id, canChangeAdmission ? dossier.id : undefined)
+      await confirmAdmission(token, horse.name, version => submitOwnerHorse(id, canChangeAdmission ? dossier.id : undefined, version))
       reloadDocuments()
       onSubmitted()
     } catch (error) {

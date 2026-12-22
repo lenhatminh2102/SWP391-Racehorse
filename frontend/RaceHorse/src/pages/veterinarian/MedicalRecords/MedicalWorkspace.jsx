@@ -135,7 +135,7 @@ function MonitoringPage({ vetId, token, horseId, view }) {
           onExam={canExamine ? () => setExam(true) : null} />}
     </>}
     {canExamine && exam && <ClinicalExamForm key={horseId} token={token} horse={horse}
-      overdueDate={appointmentTiming === 'past' ? appointment : null} onClose={closeExam} onRefresh={refresh}
+      appointment={appointment} overdueDate={appointmentTiming === 'past' ? appointment : null} onClose={closeExam} onRefresh={refresh}
       onSaved={(record, checkLock) => {
         closeExam()
         setReviewLock(checkLock)

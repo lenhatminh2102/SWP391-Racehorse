@@ -46,6 +46,6 @@ export async function apiRequest(path, options = {}) {
     }
   }
 
-  if (!response.ok) throw new Error(extractError(payload, response))
+  if (!response.ok) throw Object.assign(new Error(extractError(payload, response)), { status: response.status })
   return payload
 }

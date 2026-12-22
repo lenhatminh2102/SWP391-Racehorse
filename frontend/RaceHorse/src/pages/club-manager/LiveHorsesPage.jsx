@@ -1,3 +1,5 @@
+import { Withdrawal } from '../../features/horses/Withdrawal.jsx'
+import { Commitment } from '../../features/horses/Commitment.jsx'
 import { useEffect, useId, useRef, useState } from 'react'
 import { admissionShiftLabels, assignAdmissionVet, changeAdmission, checkAdmissionPapers, getAdmission, listVetShifts, listWaitingAdmissions } from '../../../api/admissionService.js'
 import { apiAssetUrl } from '../../../api/apiClient.js'
@@ -285,6 +287,7 @@ function HorseReview({ token, horse, admissionId, onClose, onSaved }) {
             <div><dt>Kết quả khám</dt><dd>{dossier.exam?.approvedForAdmission == null ? 'Chưa có quyết định' : dossier.exam.approvedForAdmission ? 'Đủ điều kiện tiếp nhận' : 'Không đủ điều kiện tiếp nhận'}</dd></div>
           </dl>
         )}
+        {dossier && <Commitment key={dossier.id} token={token} dossier={dossier} />}
         <RescheduleSummary request={dossier?.rescheduleRequest}>
           {!action && requestPending && <div className="mgr-list-tools">
             {availableActions.includes('reschedule') && <button type="button" className="mgr-primary-button"
@@ -414,6 +417,9 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
   const listButton = useRef(null)
   const privateDraft = detail.data?.registrationStatus === 'DRAFT'
   const horse = privateDraft ? null : detail.data
+  const previous = useApiQuery(getHorseReview, token, {
+    id, enabled: !!horse && !canReviewAdmission(horse) && admissionId == null, showPageLoading: false,
+  })
   const trainer = useApiQuery(getStaffAccount, token, { id: horse?.trainerId, enabled: horse?.trainerId != null })
   const vet = useApiQuery(getStaffAccount, token, { id: horse?.vetId, enabled: horse?.vetId != null })
 
@@ -433,7 +439,7 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
     ['Ngựa mẹ', horse.dam?.name ?? (horse.damId == null ? null : `Ngựa #${horse.damId}`)],
     ['Ô chuồng', horse.stallCode ? [horse.stallCode, horse.stableAreaName].filter(Boolean).join(' · ') : horse.stallId != null && `#${horse.stallId}`],
     ['Sức khỏe', horseHealthStatuses[horse.healthStatus]], ['Tình trạng', horseLifeStatuses[horse.lifeStatus]],
-    ['Đăng ký', horseRegistrationStatuses[horse.registrationStatus]],
+    ['Đăng ký', previous.data?.status === 'RETURNED' ? 'Cần bổ sung hồ sơ' : horseRegistrationStatuses[horse.registrationStatus]],
     ['Khóa huấn luyện', horse.trainingLocked == null ? null : horse.trainingLocked ? 'Đang khóa' : 'Không khóa'],
     ['Tiền sử sức khỏe', horse.declaredMedicalHistory],
     ['Người phụ trách (HLV)', trainer.data?.fullName || (horse.trainerId == null ? 'Chưa phân công' : trainer.loading ? 'Đang tải…' : `HLV #${horse.trainerId}`)],
@@ -467,6 +473,7 @@ function HorseDetails({ token, id, admissionId, onSaved, onClose }) {
       {changingStaff && <ReassignHorseStaff token={token} id={id} onClose={() => setChangingStaff(false)} onSaved={() => refresh('Đã cập nhật người phụ trách.')} />}
       {horse && (canReviewAdmission(horse) || admissionId != null) &&
         <HorseReview token={token} horse={horse} admissionId={admissionId} onSaved={refresh} />}
+      {previous.data?.commitmentVersion && <Commitment key={previous.data.id} token={token} dossier={previous.data} />}
       {horse && <HorseDocuments token={token} id={horse.id} />}
       {horse && <Panel title="Bệnh án"><div className="mgr-live-content"><HorseMedicalHistory token={token} id={horse.id} buttonClass="mgr-small-button" /></div></Panel>}
     </>
@@ -555,6 +562,8 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
   return (
     <>
       <PageHeading page="horses" action={!selectedId && <ManagerHorseForm token={token} onSaved={handleSaved} />} />
+      {!selectedId && <Withdrawal token={token} />}
+      {!selectedId && <Commitment token={token} />}
       {!selectedId && <div className="mgr-switcher" role="group" aria-label="Danh sách ngựa">
         <button type="button" aria-pressed={!showWaiting} onClick={() => setShowWaiting(false)}>Tất cả hồ sơ</button>
         <button type="button" aria-pressed={showWaiting} onClick={() => setShowWaiting(true)}>Hàng chờ nhập chuồng</button>
