@@ -3,6 +3,7 @@ import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
 
 const titleByPage = {
   'medical-care': ['Cài đặt chăm sóc y tế', 'Điều chỉnh chu kỳ chăm sóc, thời gian nghỉ tập và lịch nhắc của câu lạc bộ.'],
+  commitment: ['Cam kết nhập chuồng', 'Quản lý nội dung chủ ngựa cần xác nhận khi nộp hồ sơ nhập chuồng.'],
   horses: ['Quản lý đàn ngựa', 'Tra cứu hồ sơ, theo dõi sức khỏe và duyệt ngựa nhập chuồng.'],
   staff: ['Đội ngũ nhân sự', 'Quản lý thông tin liên hệ, vai trò và trạng thái tài khoản.'],
   inventory: ['Kho vật tư', 'Thức ăn, vật tư y tế và dụng cụ chăm sóc ngựa.'],

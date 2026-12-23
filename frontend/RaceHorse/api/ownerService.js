@@ -40,7 +40,7 @@ export function mapOwnerHorse(horse) {
   const age = calculateHorseAge(horse.birthDate || '')
   return {
     apiId: horse.id,
-    id: horse.code || `HR-${String(horse.id).padStart(4, '0')}`,
+    id: horse.code || 'Chưa cấp mã',
     name: horse.name,
     photo: horse.photoUrl || '',
     breed: breedLabels[horse.breed] || horse.breed || 'Chưa cập nhật',

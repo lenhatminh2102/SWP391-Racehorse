@@ -43,6 +43,7 @@ const managerPages = {
   '/manager/settings/medical-care': 'medical-care',
   '/manager': 'dashboard',
   '/manager/dashboard': 'dashboard',
+  '/manager/commitment': 'commitment',
   '/manager/horses': 'horses',
   '/manager/stalls': 'stalls',
   '/manager/grooms': 'grooms',

@@ -28,7 +28,7 @@ export function Withdrawal({ token, id }) {
     } finally { setBusy(false) }
   }
   return <details className="rt-record">
-    <summary>{id ? 'Yêu cầu rút ngựa' : 'Yêu cầu chờ bàn giao'} ({query.data?.totalItems ?? '…'})</summary>
+    <summary>Yêu cầu rút ngựa ({query.data?.totalItems ?? '…'})</summary>
     <button type="button" disabled={busy || query.loading} onClick={query.reload}>Làm mới</button>
     {message && <p role="status">{message}</p>}
     {query.error && <p role="alert">{query.error.message}</p>}
@@ -36,8 +36,7 @@ export function Withdrawal({ token, id }) {
       <strong>{item.horseName} · {item.horseCode} · {item.ownerName}</strong>
       <p>Ngày rút {item.withdrawalDate} · {item.readyForHandover ? 'Đã đến hạn bàn giao' : 'Chưa đến hạn'}</p>
       <p>{item.reason}</p>
-      {id ? <button type="button" disabled={busy} onClick={e => send(e, item)}>Hủy yêu cầu</button>
-        : <a href={'/manager/horses?horseId=' + item.horseId}>Xem ngựa</a>}
+      <button type="button" disabled={busy} onClick={e => send(e, item)}>Hủy yêu cầu</button>
     </div>)}
     {page > 0 && <button type="button" onClick={() => setPage(page - 1)}>Trước</button>}
     {page + 1 < query.data?.totalPages && <button type="button" onClick={() => setPage(page + 1)}>Sau</button>}
