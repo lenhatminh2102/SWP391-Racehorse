@@ -13,7 +13,7 @@ function Options({ values }) {
   </>
 }
 
-function CheckFields({ template, previous, clearance }) {
+export function CheckFields({ template, previous, clearance }) {
   const serial = useRef(0)
   const [extra, setExtra] = useState([])
   const required = template?.labels ?? []

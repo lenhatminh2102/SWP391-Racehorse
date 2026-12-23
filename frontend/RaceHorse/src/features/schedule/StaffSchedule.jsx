@@ -81,7 +81,7 @@ function Calendar({ data = {}, available, vet, days, today, selected, select, re
         })}
       </section>}
     {vet && !!data.patients?.length && <details className="ss-roster">
-      <summary>Ngựa phụ trách ({data.patients.length})</summary>
+      <summary>Cần theo dõi ({data.patients.length})</summary>
       <div className="ss-patients">{data.patients.map((p,i) => readOnly
         ? <span key={i}>{horseName(p)}</span>
         : <a key={i} href={'/medical/health?horseId=' + (p.horseId || p.id)}>{horseName(p)}</a>)}</div>

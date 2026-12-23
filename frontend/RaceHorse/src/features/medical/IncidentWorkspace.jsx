@@ -11,6 +11,8 @@ import ClinicalExamForm from './ClinicalExamForm.jsx'
 import MedicalNotices, { OpenedNotice } from './MedicalNotices.jsx'
 import { DetailBack, LockImpact, MedicalError, QueryNotice } from './MedicalFeedback.jsx'
 import { medicalDate, validIncidentPhotos } from './medicalRules.js'
+import { loadNewestIncidents } from './incidentList.js'
+import { paginateVet } from '../../utils/vetPagination.js'
 import '../../pages/veterinarian/MedicalRecords/MedicalWorkspace.css'
 
 const types = {
@@ -151,6 +153,7 @@ function ReportForm({ token, onClose, onSaved, onRefresh, horseId: initialHorse 
 function IncidentDetail({ user, token, id, onRefresh, onBack }) {
   const detail = useApiQuery(getIncident, token, { id, keepPreviousData: true })
   const incident = detail.data
+  const groomExam = user.role === 'GROOM' ? incident?.groomExam : null
   const [action, setAction] = useState('')
   const [error, setError] = useState(null)
   const [pending, setPending] = useState(false)
@@ -205,8 +208,18 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
           <div><dt>Người báo</dt><dd>{incident.reportedByName}<small>{medicalDate(incident.reportedAt)}</small></dd></div>
           {incident.handledByName && <div><dt>Tiếp nhận</dt><dd>{incident.handledByName}<small>{medicalDate(incident.handledAt)}</small></dd></div>}
           {incident.description && <div className="tw:col-span-full"><dt>Mô tả</dt><dd>{incident.description}</dd></div>}
-          {incident.handlingNote && <div className="tw:col-span-full"><dt>Ghi chú xử lý</dt><dd>{incident.handlingNote}</dd></div>}
+          {!groomExam && incident.handlingNote && <div className="tw:col-span-full"><dt>Ghi chú xử lý</dt><dd>{incident.handlingNote}</dd></div>}
         </dl>
+        {groomExam && <section className="vet-medical-stack" aria-labelledby="groom-exam-heading">
+          <h3 id="groom-exam-heading">Kết quả khám của bác sĩ</h3>
+          <dl className="vet-medical-entry-facts">
+            <div className="tw:col-span-full"><dt>Chẩn đoán</dt><dd className="tw:whitespace-pre-wrap">{groomExam.diagnosis}</dd></div>
+            <div className="tw:col-span-full"><dt>Vị trí chấn thương</dt><dd>{groomExam.injuryLocations?.join(', ') || 'Không ghi nhận'}</dd></div>
+            <div className="tw:col-span-full"><dt>Lưu ý cho Groom</dt>
+              <dd className="tw:whitespace-pre-wrap">{groomExam.careWarning || 'Không có lưu ý bổ sung.'}</dd>
+            </div>
+          </dl>
+        </section>}
         <div className="vet-incident-photos">
           {incident.photos?.map((photo, index) => {
             const url = apiAssetUrl(photo)
@@ -226,7 +239,7 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
           </>}
           {incident.status === 'CLOSED' && user.role !== 'GROOM' && <a className="vet-button" href={`${historyPath}?horseId=${incident.horseId}&incidentId=${incident.id}`}>Xem bệnh án liên quan</a>}
         </div>
-        {assigned && action === 'exam' && <ClinicalExamForm token={token} incident={incident} onClose={() => setAction('')}
+        {assigned && action === 'exam' && <ClinicalExamForm vetId={user.id} token={token} incident={incident} onClose={() => setAction('')}
           onRefresh={refresh} onSaved={(saved) => { setResult(saved); setAction(''); refresh() }} />}
         {assigned && action === 'close' && <VetDialog title="Đóng sự cố" onClose={() => { if (!sending.current) setAction('') }}>
           <form onSubmit={(event) => {
@@ -259,8 +272,9 @@ export default function IncidentWorkspace({ user, token }) {
   }
   const [savedId, setSavedId] = useState(null)
   const [status, setStatus] = useState('')
-  const [page, setPage] = useState(0)
-  const list = useApiQuery(listIncidents, token, { page, search: status })
+  const [page, setPage] = useState(1)
+  const list = useApiQuery(loadIncidentList, token, { search: status })
+  const visible = paginateVet(list.data ?? [], page, 10)
   return <div className="vet-medical-workspace">
     <DashboardHeading title="Sự cố chuồng trại" description={user.role === 'GROOM'
       ? 'Báo sự cố kèm ảnh và theo dõi phản hồi của bác sĩ thú y.'
@@ -274,15 +288,15 @@ export default function IncidentWorkspace({ user, token }) {
     <div className="vet-medical-columns" data-detail={!!selected}>
       <section className="vet-panel">
         <header className="vet-panel-header"><h2>Danh sách sự cố</h2>
-          {list.data?.totalItems != null && <span className="vet-badge">{list.data.totalItems} báo cáo</span>}
+          {list.data && <span className="vet-badge">{list.data.length} báo cáo</span>}
         </header>
         <div className="vet-medical-stack">
           <div className="vet-segmented" role="group" aria-label="Trạng thái sự cố">
             {[['', 'Tất cả'], ...Object.entries(statuses)].map(([value, label]) =>
-              <button key={value} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(0); setSelected(null); setSavedId(null) }}>{label}</button>)}
+              <button key={value} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); setSelected(null); setSavedId(null) }}>{label}</button>)}
           </div>
-          <QueryNotice query={list} empty={!list.data?.items.length && 'Chưa có sự cố phù hợp.'} />
-          <ul className="vet-medical-list">{list.data?.items.map((incident) => <li key={incident.id}>
+          <QueryNotice query={list} empty={!list.data?.length && 'Chưa có sự cố phù hợp.'} />
+          <ul className="vet-medical-list">{visible.items.map((incident) => <li key={incident.id}>
             <button className="vet-medical-row" type="button" aria-pressed={selected === String(incident.id)} onClick={() => { setSavedId(null); setSelected(String(incident.id)) }}>
               <span className="vet-row-symbol" data-urgent={incident.urgent}><VetIcon name="bell" /></span>
               <span className="vet-row-main"><strong>{incident.horseName} · {incident.typeLabel}</strong>
@@ -292,13 +306,17 @@ export default function IncidentWorkspace({ user, token }) {
               <VetIcon name="chevronRight" />
             </button>
           </li>)}</ul>
-          {list.data?.totalPages > 1 && <VetPagination page={page + 1} totalPages={list.data.totalPages} onPage={(next) => setPage(next - 1)} />}
+          {visible.totalPages > 1 && <VetPagination page={visible.page} totalPages={visible.totalPages} onPage={setPage} />}
         </div>
       </section>
       {selected && <IncidentDetail key={selected} id={selected} user={user} token={token} onRefresh={list.reload} onBack={() => setSelected(null)} />}
     </div>
     {creating && <ReportForm token={token} horseId={reportHorse} onClose={closeReport} onRefresh={list.reload} onSaved={(saved) => {
-      closeReport(); setStatus(''); setPage(0); setSelected(String(saved.id)); setSavedId(String(saved.id)); list.reload()
+      closeReport(); setStatus(''); setPage(1); setSelected(String(saved.id)); setSavedId(String(saved.id)); list.reload()
     }} />}
   </div>
+}
+
+function loadIncidentList(options) {
+  return loadNewestIncidents(listIncidents, options)
 }

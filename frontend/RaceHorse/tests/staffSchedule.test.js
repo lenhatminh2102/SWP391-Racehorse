@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { destination, groomGroups, splitDuty, vetWeek, vietnamToday, week } from '../src/features/schedule/schedule.js'
+import { projected, destination, groomGroups, splitDuty, vetWeek, vietnamToday, week } from '../src/features/schedule/schedule.js'
 import { getLoginDestination, getMedicalSupportRole } from '../src/routes/workspaceRoutes.js'
 
 test('Only Monday rounds and explicitly monitored patients appear', () => {
@@ -83,4 +83,14 @@ test('schedule routes respect role and login return path', () => {
     assert.equal(getLoginDestination('VETERINARIAN',path),path)
     assert.notEqual(getLoginDestination('GROOM',path),path)
   }
+})
+
+test('Groom opens today’s health sheet before a check ID exists', () => {
+  const task = { type: 'OBSERVATION', horse: { id: 8 }, sourceId: null, status: 'PENDING' }
+  const today = '2026-12-22'
+  assert.equal(projected(task), false)
+  assert.equal(destination(task, false, today, today), '/groom/horses?horseId=8')
+  assert.equal(destination({ ...task, status: 'PROJECTED' }, false, today, today), undefined)
+  assert.equal(destination({ ...task, status: 'DONE', sourceId: 11 }, false, today, today), '/groom/horses?horseId=8')
+  assert.equal(destination(task, false, '2026-12-21', today), undefined)
 })
