@@ -9,16 +9,8 @@ export async function listManagerHorses({ token, signal }) {
     .sort((first, second) => second.apiId - first.apiId)
 }
 
-export function dashboardTotals({ token, signal }) {
-  return apiRequest('/api/manager/dashboard/totals', { token, signal })
-}
-
-export function dashboardStalls({ token, signal }) {
-  return apiRequest('/api/manager/dashboard/stalls', { token, signal })
-}
-
-export function dashboardAdmissions({ token, signal }) {
-  return apiRequest('/api/manager/dashboard/admissions', { token, signal })
+export function dashboardHorses({ token, signal }) {
+  return apiRequest('/api/horses?status=ACTIVE&size=1', { token, signal })
 }
 
 export const staffGroups = { staff: 'Nhân viên', managers: 'Quản lý', owners: 'Chủ ngựa' }

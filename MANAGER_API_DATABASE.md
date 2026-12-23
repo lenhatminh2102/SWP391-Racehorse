@@ -15,9 +15,9 @@ Tra theo tên màn hình. Nhấn tên đường dẫn để mở trang FE sau kh
 
 | Thao tác | API | Bảng chính |
 |---|---|---|
-| Đếm ngựa đang hoạt động và tài khoản hiển thị | `GET /api/manager/dashboard/totals` | `horses`, `users` |
-| Đếm ô theo trạng thái, kiểm tra ô có phân công chưa kết thúc | `GET /api/manager/dashboard/stalls` | `stable_areas`, `stalls`, `horses`, `stall_assignments` |
-| Đếm hồ sơ theo trạng thái, lấy tối đa ba hồ sơ mỗi nhóm | `GET /api/manager/dashboard/admissions` | `horse_admissions`, `horses`, `users` |
+| Đếm ngựa đang hoạt động và tài khoản hiển thị qua `totalItems` | `GET /api/horses?status=ACTIVE&size=1`<br>`GET /api/staff-accounts?size=1` | `horses`, `users`, `staff_profiles` |
+| Đếm ô theo trạng thái, kiểm tra ô có phân công chưa kết thúc | `GET /api/stalls`<br>`GET /api/stalls/available` | `stable_areas`, `stalls`, `horses`, `stall_assignments` |
+| Đếm hồ sơ theo trạng thái, lấy tối đa ba hồ sơ mỗi nhóm | `GET /api/admissions?status={status}&size=3` | `horse_admissions`, `horses`, `users` |
 
 ## 2. Đàn ngựa và nhập chuồng
 
