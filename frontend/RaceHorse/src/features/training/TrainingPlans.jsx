@@ -1,6 +1,6 @@
-import { getTrainingLockHistory } from '../../../api/trainingLockService.js'
+import { getTrainingLockHistory } from '../../../client-api/trainingLockService.js'
 import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'
-import { packageLabel } from '../../../api/packageFields.js'
+import { packageLabel } from '../../../client-api/packageFields.js'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { clinicalDateTime } from '../medical/medicalRules.js'
 import { useCallback, useRef, useState } from 'react'
@@ -11,7 +11,7 @@ import {
   getTrainingPlan,
   listTrainingPlans,
   listTrainingTemplates,
-} from '../../../api/trainingService.js'
+} from '../../../client-api/trainingService.js'
 import { canCloseTrainingPlan, canManageTrainingPlan, canScheduleTrainingSession, exerciseLabels, sessionTimeRange, getEarliestTrainingPlanEndDate, MIN_TRAINING_PLAN_DAYS, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   approveRequest, canTakeMore, candidateLabel, coverageRequest, leaveRequest, periodLabel, returnRequest,
-} from '../api/groomLeaveFields.js'
+} from '../client-api/groomLeaveFields.js'
 import { getMedicalNotificationPath, operationRole } from '../src/routes/workspaceRoutes.js'
 
 const form = values => new Map(Object.entries(values))

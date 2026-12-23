@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getMedicationDoses } from '../../../api/horseService.js'
+import { getMedicationDoses } from '../../../client-api/horseService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { QueryNotice } from './MedicalFeedback.jsx'
 import { courseSummary, doseCounts, dosesByDay, doseState } from './medicationDoses.js'

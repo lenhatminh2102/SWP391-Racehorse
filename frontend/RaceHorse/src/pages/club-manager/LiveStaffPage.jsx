@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
-import { getStaffAccount, getStaffHandover, listStaff, resetStaffPassword, saveStaff, updateStaffStatus, staffGroups } from '../../../api/managerService.js'
+import { getStaffAccount, getStaffHandover, listStaff, resetStaffPassword, saveStaff, updateStaffStatus, staffGroups } from '../../../client-api/managerService.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { vietnamToday } from '../../features/schedule/schedule.js'
 import { Initials, ListSearch, PageControls, PageHeading, Panel, QueryFeedback } from './ManagerPanels.jsx'

@@ -18,9 +18,9 @@ before(async () => {
     optimizeDeps: { noDiscovery: true },
     server: { middlewareMode: true, watch: null, ws: false },
   })
-  training = await server.ssrLoadModule('/api/trainingService.js')
-  horseService = await server.ssrLoadModule('/api/horseService.js')
-  trainingLockService = await server.ssrLoadModule('/api/trainingLockService.js')
+  training = await server.ssrLoadModule('/client-api/trainingService.js')
+  horseService = await server.ssrLoadModule('/client-api/horseService.js')
+  trainingLockService = await server.ssrLoadModule('/client-api/trainingLockService.js')
 })
 
 after(async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listTreatmentExams } from '../../../api/medicalRecordsService.js'
+import { listTreatmentExams } from '../../../client-api/medicalRecordsService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { dailyFollowUp } from './medicalRules.js'

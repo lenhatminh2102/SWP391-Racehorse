@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { readCareLog } from '../../../api/operationsService.js'
+import { readCareLog } from '../../../client-api/operationsService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { DataTable, Field, Filters, Notice } from './Controls.jsx'
 import { dateLabel } from './resources.js'

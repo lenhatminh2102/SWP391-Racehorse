@@ -1,6 +1,6 @@
 import DailyHealth from '../../features/medical/DailyHealth.jsx'
-import { listReportableHorses } from '../../../api/incidentService.js'
-import { getHorse } from '../../../api/horseService.js'
+import { listReportableHorses } from '../../../client-api/incidentService.js'
+import { getHorse } from '../../../client-api/horseService.js'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { QueryNotice } from '../../features/medical/MedicalFeedback.jsx'

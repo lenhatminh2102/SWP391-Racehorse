@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { getMedicalSettings, saveMedicalSettings } from '../../../api/medicalSettingsService.js'
+import { getMedicalSettings, saveMedicalSettings } from '../../../client-api/medicalSettingsService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { PageHeading, Panel } from './ManagerPanels.jsx'
 import { medicalFields, settingsForm, validateSettings } from './medicalSettings.js'

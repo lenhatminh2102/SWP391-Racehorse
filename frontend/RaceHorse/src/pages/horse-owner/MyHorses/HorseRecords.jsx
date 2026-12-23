@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { downloadAdmissionDocument, saveDocumentDownload } from '../../../../api/admissionService.js'
-import { apiAssetUrl, apiRequest } from '../../../../api/apiClient.js'
+import { downloadAdmissionDocument, saveDocumentDownload } from '../../../../client-api/admissionService.js'
+import { apiAssetUrl, apiRequest } from '../../../../client-api/apiClient.js'
 import MedicalHistory from '../../../features/medical/MedicalHistory.jsx'
 
 function requestDocument(file, token, signal) {

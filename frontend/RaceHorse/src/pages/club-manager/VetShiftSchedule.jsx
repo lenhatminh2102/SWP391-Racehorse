@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import {
   deleteClubHoliday, deleteVetShift, generateVetWeek, listClubHolidays, listScheduledVetOptions,
   listVetShifts, saveClubHoliday, saveVetShift,
-} from '../../../api/vetShiftService.js'
+} from '../../../client-api/vetShiftService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
 import { getOwnerToday } from '../horse-owner/horseDates.js'

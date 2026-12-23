@@ -1,8 +1,8 @@
 import { readMedicalId } from '../../routes/workspaceRoutes.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { readOperations } from '../../../api/operationsService.js'
-import { listApprovedHorses } from '../../../api/horseService.js'
-import { listAllClubTrainingHorses } from '../../../api/trainingService.js'
+import { readOperations } from '../../../client-api/operationsService.js'
+import { listApprovedHorses } from '../../../client-api/horseService.js'
+import { listAllClubTrainingHorses } from '../../../client-api/trainingService.js'
 
 export function linkedId(key) {
   return readMedicalId(new URLSearchParams(window.location.search).get(key))

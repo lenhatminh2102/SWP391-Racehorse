@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { horseHealthStatuses } from '../../../../api/horseService.js'
-import { listOwnerClubHorses } from '../../../../api/ownerService.js'
+import { horseHealthStatuses } from '../../../../client-api/horseService.js'
+import { listOwnerClubHorses } from '../../../../client-api/ownerService.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import ServicePackageBadge from '../../../components/ui/ServicePackageBadge.jsx'

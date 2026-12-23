@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { saveCheckTemplate, saveInjuryCheck } from '../../../api/medicalRecordsService.js'
+import { saveCheckTemplate, saveInjuryCheck } from '../../../client-api/medicalRecordsService.js'
 import { VetDialog } from '../../components/ui/VetControls.jsx'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { ExamHorse, MedicalError } from './MedicalFeedback.jsx'

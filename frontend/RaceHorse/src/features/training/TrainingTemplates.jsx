@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
-import { createTrainingTemplate, listTrainingTemplates, updateTrainingPlan, updateTrainingTemplate } from '../../../api/trainingService.js'
-import { getHorse } from '../../../api/horseService.js'
+import { createTrainingTemplate, listTrainingTemplates, updateTrainingPlan, updateTrainingTemplate } from '../../../client-api/trainingService.js'
+import { getHorse } from '../../../client-api/horseService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'

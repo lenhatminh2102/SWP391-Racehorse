@@ -1,6 +1,6 @@
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { useEffect, useId, useRef, useState } from 'react'
-import { apiRequest } from '../../../api/httpClient.js'
+import { apiRequest } from '../../../client-api/httpClient.js'
 import './records.css'
 
 const fields = { topic: 'Nội dung', owner: 'Chủ ngựa', club: 'Câu lạc bộ' }

@@ -1,11 +1,11 @@
 import { confirmAdmission } from '../../../features/horses/confirmAdmission.js'
 import { useMemo, useRef, useState } from 'react'
-import { deleteAdmissionDocument, uploadAdmissionDocument } from '../../../../api/admissionService.js'
+import { deleteAdmissionDocument, uploadAdmissionDocument } from '../../../../client-api/admissionService.js'
 import {
   deleteHorseDocument, horseDocumentTypes, listHorseDocuments, saveHorseDocument,
-} from '../../../../api/horseService.js'
-import { submitOwnerHorse } from '../../../../api/ownerService.js'
-import { hasRegistrationDocument, isSubmissionDocument, registrationDocumentRequired } from '../../../../api/ownerRegistrationDocuments.js'
+} from '../../../../client-api/horseService.js'
+import { submitOwnerHorse } from '../../../../client-api/ownerService.js'
+import { hasRegistrationDocument, isSubmissionDocument, registrationDocumentRequired } from '../../../../client-api/ownerRegistrationDocuments.js'
 import { DocumentPicker, HorseDocumentCards } from './HorseDocumentCards.jsx'
 import { HorseDocumentLink } from './HorseRecords.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'

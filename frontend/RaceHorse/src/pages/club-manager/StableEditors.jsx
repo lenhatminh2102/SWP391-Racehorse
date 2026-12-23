@@ -1,4 +1,4 @@
-import { listActiveGrooms, saveStableArea, saveStall } from '../../../api/stableManagementService.js'
+import { listActiveGrooms, saveStableArea, saveStall } from '../../../client-api/stableManagementService.js'
 import { Action, Field, Select, Text } from '../../features/operations/Controls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { QueryFeedback } from './ManagerPanels.jsx'

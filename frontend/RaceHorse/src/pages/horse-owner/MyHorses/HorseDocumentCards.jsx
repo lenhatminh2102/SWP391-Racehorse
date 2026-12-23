@@ -1,5 +1,5 @@
-import { horseDocumentTypes } from '../../../../api/horseService.js'
-import { registrationDocumentType } from '../../../../api/ownerRegistrationDocuments.js'
+import { horseDocumentTypes } from '../../../../client-api/horseService.js'
+import { registrationDocumentType } from '../../../../client-api/ownerRegistrationDocuments.js'
 import FilePreview from '../../../components/ui/FilePreview.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 

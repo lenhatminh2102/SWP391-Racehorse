@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { saveOperation } from '../../../api/operationsService.js'
+import { saveOperation } from '../../../client-api/operationsService.js'
 import {
   approveRequest, canTakeMore, candidateLabel, coverageModes, coverageRequest, leaveRequest, leaveStatuses,
   periodLabel, returnRequest,
-} from '../../../api/groomLeaveFields.js'
+} from '../../../client-api/groomLeaveFields.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { Action, Field, Notice, Records, Select, Tabs, Text } from '../operations/Controls.jsx'
 import { linkedId, useResource } from '../operations/resources.js'

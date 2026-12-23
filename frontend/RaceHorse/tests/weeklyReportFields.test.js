@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { reportLines, reportLocked, shiftWeek } from '../api/weeklyReportFields.js'
+import { reportLines, reportLocked, shiftWeek } from '../client-api/weeklyReportFields.js'
 
 test('weekly report moves to the Monday of the week and by whole weeks', () => {
   assert.equal(shiftWeek('2026-12-16', 0), '2026-12-14')

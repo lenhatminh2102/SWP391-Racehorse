@@ -1,6 +1,6 @@
 import { useWithdrawal } from '../../features/horses/useWithdrawal.js'
-import { departureRequest, departureTypes } from '../../../api/operationFields.js'
-import { saveOperation } from '../../../api/operationsService.js'
+import { departureRequest, departureTypes } from '../../../client-api/operationFields.js'
+import { saveOperation } from '../../../client-api/operationsService.js'
 import { Action, Field, Select, Text } from '../../features/operations/Controls.jsx'
 import { dateLabel } from '../../features/operations/resources.js'
 import { getOwnerToday } from '../horse-owner/horseDates.js'

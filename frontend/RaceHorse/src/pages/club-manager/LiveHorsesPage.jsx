@@ -1,16 +1,16 @@
 import { useWithdrawal } from '../../features/horses/useWithdrawal.js'
 import { Commitment } from '../../features/horses/Commitment.jsx'
 import { useEffect, useId, useRef, useState } from 'react'
-import { admissionShiftLabels, assignAdmissionVet, changeAdmission, checkAdmissionPapers, getAdmission, listVetShifts, listWaitingAdmissions } from '../../../api/admissionService.js'
-import { apiAssetUrl } from '../../../api/apiClient.js'
+import { admissionShiftLabels, assignAdmissionVet, changeAdmission, checkAdmissionPapers, getAdmission, listVetShifts, listWaitingAdmissions } from '../../../client-api/admissionService.js'
+import { apiAssetUrl } from '../../../client-api/apiClient.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import RescheduleSummary from '../../components/common/RescheduleSummary.jsx'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import {
   getHorse, getHorseReview, horseBreeds, horseDocumentTypes, horseHealthStatuses, horseLifeStatuses,
   horseRegistrationStatuses, horseSexes, listHorseDocuments,
-} from '../../../api/horseService.js'
-import { getStaffAccount, listHorseStalls, listManagedStalls, listManagerHorses, listStaffWorkload, reviewHorse } from '../../../api/managerService.js'
+} from '../../../client-api/horseService.js'
+import { getStaffAccount, listHorseStalls, listManagedStalls, listManagerHorses, listStaffWorkload, reviewHorse } from '../../../client-api/managerService.js'
 import StallSelect from './StallSelect.jsx'
 import { admissionProgressLabel, canAdmit, stallChoices } from './stallRules.js'
 import { getOwnerToday } from '../horse-owner/horseDates.js'

@@ -12,8 +12,8 @@ before(async () => {
     optimizeDeps: { noDiscovery: true },
     server: { middlewareMode: true, watch: null, ws: false },
   })
-  records = await server.ssrLoadModule('/api/medicalRecordsService.js')
-  care = await server.ssrLoadModule('/api/medicalCareService.js')
+  records = await server.ssrLoadModule('/client-api/medicalRecordsService.js')
+  care = await server.ssrLoadModule('/client-api/medicalCareService.js')
 })
 
 after(() => server?.close())

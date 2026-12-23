@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {
   catalogPackages, changePackageRequest, firstMonthSummary, chargeMonthPath, dueNotice, feeState, feeSummary, packageCode, paymentReturn, previousMonth,
   firstMonthCheckout, settingsRequest,
-} from '../api/packageFields.js'
-import { horseToForm, toDossierRequest } from '../api/horseForm.js'
+} from '../client-api/packageFields.js'
+import { horseToForm, toDossierRequest } from '../client-api/horseForm.js'
 import { getMedicalNotificationPath, getLoginDestination } from '../src/routes/workspaceRoutes.js'
 
 test('first month uses the issued PayOS amount only when keeping the pending order’s package', () => {

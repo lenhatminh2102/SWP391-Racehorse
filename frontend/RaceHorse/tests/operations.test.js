@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canAmendOwnerHorse } from '../api/horseForm.js'
+import { canAmendOwnerHorse } from '../client-api/horseForm.js'
 import { getLoginDestination, getMedicalNotificationPath, operationRole } from '../src/routes/workspaceRoutes.js'
 import { injuryFields, readInjuries } from '../src/features/medical/injuryLocations.js'
 import { admissionProgressLabel, canAdmit } from '../src/pages/club-manager/stallRules.js'
