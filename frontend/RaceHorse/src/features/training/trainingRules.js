@@ -78,10 +78,12 @@ export function firstTrainingDate(plan, today, now = Date.now(), rules = default
 
 export function sessionTimeRange(session, rules = defaultRules) {
   const shift = shiftFor(session.shift, rules)
-  if (shift) return shiftLabel(shift)
   const start = formatTime(session.startTime)
   const end = formatTime(session.endTime)
-  return start && end ? start + ' – ' + end : start
+  if (!start) return shiftLabel(shift)
+  if (shift && end) return shiftLabel({ ...shift, start, end })
+  if (shift) return (shift.code === 'MORNING' ? 'Ca sáng' : 'Ca chiều') + ' · ' + start
+  return end ? start + ' – ' + end : start
 }
 
 export function remainingTrainingVolumeChars(load) {

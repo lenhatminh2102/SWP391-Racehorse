@@ -90,6 +90,8 @@ test('shows backend times and handles legacy sessions', () => {
   assert.equal(rules.sessionShift({ startTime: '12:59' }), 'MORNING')
   assert.equal(rules.sessionShift({ startTime: '13:00' }), 'AFTERNOON')
   assert.equal(rules.sessionTimeRange({ startTime: '08:00:00', endTime: '09:15:00' }), '08:00 – 09:15')
+  assert.equal(rules.sessionTimeRange({ shift: 'AFTERNOON', startTime: '14:00:00', endTime: '14:30:00' }), 'Ca chiều · 14:00 – 14:30')
+  assert.equal(rules.sessionTimeRange({ shift: 'AFTERNOON' }), 'Ca chiều · 13:00 – 17:00')
   assert.equal(rules.sessionTimeRange({ startTime: '08:00', endTime: null, volume: '[TRIAL 08:45]' }), '08:00')
   assert.equal(rules.sessionTimeRange({}), '')
 })
