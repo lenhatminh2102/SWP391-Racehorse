@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { admissionShiftLabels } from '../../../api/admissionService.js'
 import { listManagedStalls, listManagerAdmissions, dashboardHorses, listStaff } from '../../../api/managerService.js'
+import { sharedClient } from '../../../api/sharedClient.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
 import { getOwnerToday } from '../horse-owner/horseDates.js'
 import { Panel, QueryFeedback, StatCard } from './ManagerPanels.jsx'
 import overviewPhoto from '../../assets/images/pexels-1996338.jpg'
+import './ManagerWorkspace.css'
 import './ManagerDashboard.css'
 
 const admissionStages = [
@@ -31,11 +33,31 @@ const longDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'full', timeZone:
 const shortDate = new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
 async function loadAdmissionStages({ token, signal }) {
+  const status = admissionStages.map(stage => stage.status).join(',')
+  const page = await listManagerAdmissions({ token, signal, status, size: 50 })
+  if (page.items.length === page.totalItems) {
+    return admissionStages.map(stage => {
+      const items = page.items.filter(item => item.status === stage.status)
+      return { ...stage, count: items.length, items: items.slice(0, 3) }
+    })
+  }
+  // A partial page cannot give exact per-status counts. Keep the extra reads bounded.
   return Promise.all(admissionStages.map(async (stage) => {
     const result = await listManagerAdmissions({ token, signal, status: stage.status })
     return { ...stage, count: result.totalItems, items: result.items }
   }))
 }
+
+// Cache each section independently without caching operational lists on other pages.
+function dashboardQuery(key, load) {
+  const read = sharedClient((_, options) => load(options), 'manager-dashboard', 10_000)
+  return ({ token, signal }) => read(key, { token, signal })
+}
+
+const loadHorses = dashboardQuery('horses', dashboardHorses)
+const loadStaff = dashboardQuery('staff', options => listStaff({ ...options, size: 1 }))
+const loadAdmissions = dashboardQuery('admissions', loadAdmissionStages)
+const loadStalls = dashboardQuery('stalls', listManagedStalls)
 
 function MetricLink({ query, href, children }) {
   if (query.loading) return 'Đang tải…'
@@ -156,10 +178,14 @@ function AdmissionPreview({ stages, selectedStatus, clearFilter }) {
 }
 
 export default function ManagerDashboard({ token }) {
-  const horses = useApiQuery(dashboardHorses, token, { showPageLoading: false })
-  const staff = useApiQuery(listStaff, token, { size: 1, showPageLoading: false })
-  const admissions = useApiQuery(loadAdmissionStages, token, { showPageLoading: false })
-  const stalls = useApiQuery(listManagedStalls, token, { showPageLoading: false })
+  return token ? <DashboardContent token={token} /> : null
+}
+
+function DashboardContent({ token }) {
+  const horses = useApiQuery(loadHorses, token, { showPageLoading: false })
+  const staff = useApiQuery(loadStaff, token, { showPageLoading: false })
+  const admissions = useApiQuery(loadAdmissions, token, { showPageLoading: false })
+  const stalls = useApiQuery(loadStalls, token, { showPageLoading: false })
   const [selectedStatus, setSelectedStatus] = useState(null)
   const today = getOwnerToday()
   const metrics = [

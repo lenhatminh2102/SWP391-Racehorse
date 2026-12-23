@@ -30,17 +30,17 @@ test('manager dashboard uses paged main APIs and displays sections independently
   const { default: Dashboard } = await server.ssrLoadModule('/src/pages/club-manager/ManagerDashboard.jsx')
   const { queries } = await server.ssrLoadModule('/src/hooks/useApiQuery.js')
   const render = () => renderToStaticMarkup(createElement(Dashboard, { token: 'manager' }))
+  const statuses = ['SUBMITTED', 'WAITING_STALL', 'SCHEDULED', 'RETURNED']
+  const queue = '/api/admissions?' + new URLSearchParams({ status: statuses.join(','), size: 50 })
   const responses = new Map([
     ['/api/horses?status=ACTIVE&size=1', { totalItems: 123, items: [{}] }],
     ['/api/staff-accounts?size=1', { totalItems: 456, items: [{}] }],
     ['/api/stalls', [{ id: 1, active: true, area: {}, status: 'AVAILABLE' }]],
     ['/api/stalls/available', [{ id: 1 }]],
-    ...['SUBMITTED', 'WAITING_STALL', 'SCHEDULED', 'RETURNED'].map(status => [
-      `/api/admissions?status=${status}&size=3`,
-      status === 'SUBMITTED'
-        ? { totalItems: 789, items: [{ id: 1, horse: { name: 'Thunder' }, owner: { fullName: 'Minh' } }] }
-        : { totalItems: 0, items: [] },
-    ]),
+    [queue, { totalItems: 5, items: [
+      ...Array.from({ length: 4 }, (_, id) => ({ id, status: 'SUBMITTED', horse: { name: 'Horse' + id } })),
+      { id: 5, status: 'SCHEDULED', horse: { name: 'Thunder' }, owner: { fullName: 'Minh' } },
+    ] }],
   ])
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(options.headers.get('Authorization'), 'Bearer manager')
@@ -49,6 +49,8 @@ test('manager dashboard uses paged main APIs and displays sections independently
     assert.ok(responses.delete(path), path)
     return Response.json(body)
   })
+  assert.equal(renderToStaticMarkup(createElement(Dashboard)), '')
+  assert.equal(queries.size, 0)
   render()
   assert.equal(queries.size, 4)
   for (const [request, query] of queries) {
@@ -59,5 +61,23 @@ test('manager dashboard uses paged main APIs and displays sections independently
   }
   assert.equal(responses.size, 0)
   const html = render()
-  for (const value of ['123', '456', '789', 'Thunder', 'Minh']) assert.ok(html.includes(value), value)
+  for (const value of ['123', '456', 'Thunder', 'Minh', 'Chờ xem hồ sơ, 4 hồ sơ']) assert.ok(html.includes(value), value)
+  assert.ok(!html.includes('Horse3'))
+
+  // A quick return must not send any more requests.
+  for (const [request, query] of queries) {
+    assert.deepEqual(await request({ token: query.token }), query.data)
+  }
+  const { clearReads } = await server.ssrLoadModule('/api/sharedClient.js')
+  clearReads()
+  responses.set(queue, { totalItems: 789, items: [{ status: 'SUBMITTED' }] })
+  for (const status of statuses) {
+    responses.set(`/api/admissions?status=${status}&size=3`, {
+      totalItems: status === 'SUBMITTED' ? 789 : 0, items: [],
+    })
+  }
+  const [load, query] = [...queries].find(([, section]) => section.data[0]?.status === 'SUBMITTED')
+  query.data = await load({ token: query.token })
+  assert.ok(render().includes('789'))
+  assert.equal(responses.size, 0)
 })

@@ -17,7 +17,9 @@ Tra theo tên màn hình. Nhấn tên đường dẫn để mở trang FE sau kh
 |---|---|---|
 | Đếm ngựa đang hoạt động và tài khoản hiển thị qua `totalItems` | `GET /api/horses?status=ACTIVE&size=1`<br>`GET /api/staff-accounts?size=1` | `horses`, `users`, `staff_profiles` |
 | Đếm ô theo trạng thái, kiểm tra ô có phân công chưa kết thúc | `GET /api/stalls`<br>`GET /api/stalls/available` | `stable_areas`, `stalls`, `horses`, `stall_assignments` |
-| Đếm hồ sơ theo trạng thái, lấy tối đa ba hồ sơ mỗi nhóm | `GET /api/admissions?status={status}&size=3` | `horse_admissions`, `horses`, `users` |
+| Đếm hồ sơ và xem tối đa ba hồ sơ mỗi nhóm | `GET /api/admissions?status=SUBMITTED,WAITING_STALL,SCHEDULED,RETURNED&size=50`. Nếu còn trang tiếp theo, gọi `GET /api/admissions?status={status}&size=3` cho từng nhóm để lấy đúng tổng. | `horse_admissions`, `horses`, `users` |
+
+Dashboard lưu kết quả từng phần trong bộ nhớ tối đa 10 giây theo phiên. FE xóa cache sau khi ghi dữ liệu thành công hoặc đổi phiên.
 
 ## 2. Đàn ngựa và nhập chuồng
 

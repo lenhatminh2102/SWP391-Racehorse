@@ -3,7 +3,6 @@ import { listStaffRoles } from '../../../api/managerService.js'
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
 import LiveHorsesPage from './LiveHorsesPage.jsx'
 import LiveStaffPage from './LiveStaffPage.jsx'
-import ManagerDashboard from './ManagerDashboard.jsx'
 import VetShiftSchedule from './VetShiftSchedule.jsx'
 import MedicalCareSettings from './MedicalCareSettings.jsx'
 import StableBoard from './StableBoard.jsx'
@@ -28,7 +27,6 @@ export default function ManagerWorkspace({ page, session, user, initialHorseId, 
   const { token } = session
   const roles = useApiQuery(listStaffRoles, token, { enabled: page === 'staff' || page === 'access' })
 
-  if (page === 'dashboard') return <ManagerDashboard token={token} />
   if (page === 'commitment') return <><PageHeading page="commitment" /><CommitmentEditor token={token} /></>
   if (page === 'horses') return <LiveHorsesPage token={token} initialHorseId={initialHorseId} initialAdmissionId={initialAdmissionId} />
   if (page === 'stalls') return <StableBoard token={token} />
