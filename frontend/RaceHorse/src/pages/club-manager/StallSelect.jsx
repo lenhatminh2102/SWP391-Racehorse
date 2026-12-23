@@ -9,7 +9,7 @@ export default function StallSelect({ stalls, value, onChange, disabled, placeho
         {unavailable && <option value={value} disabled>Ô đã chọn không còn trống. Vui lòng chọn lại.</option>}
         {stalls.map((stall) => (
           <option key={stall.id} value={stall.id}>
-            {[stall.code, stall.area.name, stall.area.quarantine && 'Cách ly',
+            {[stall.code, stall.area?.name ?? stall.areaName, stall.area?.quarantine && 'Cách ly',
               stall.status === 'RESERVED' && 'Giữ cho hồ sơ này', stall.groomName].filter(Boolean).join(' · ')}
           </option>
         ))}
