@@ -1,19 +1,19 @@
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { apiRequest } from '../../../api/httpClient.js'
 import './records.css'
 
 const fields = { topic: 'Nội dung', owner: 'Chủ ngựa', club: 'Câu lạc bộ' }
 const path = '/api/admissions/commitment'
 
-function Terms({ value, change }) {
+function Terms({ value, change, titleId }) {
   const { rows, title } = value
   return <>
     {change ? <label className="mgr-terms-title">Tiêu đề cam kết
       <input required maxLength={255} value={title} onChange={e => change({ ...value, title: e.target.value })} />
-    </label> : <h2>{title}</h2>}
-    <div style={{ overflowX: 'auto' }}><table>
-      <thead><tr><th>Nội dung</th><th>Chủ ngựa</th><th>Câu lạc bộ</th></tr></thead>
+    </label> : <h2 id={titleId}>{title}</h2>}
+    <div className="rt-terms-table"><table>
+      <thead><tr><th scope="col">Nội dung</th><th scope="col">Chủ ngựa</th><th scope="col">Câu lạc bộ</th></tr></thead>
       <tbody>{rows.map((row, i) => <tr key={i}>
         {Object.keys(fields).map(key => <td key={key} data-label={fields[key]}>{change ?
           <textarea aria-label={fields[key] + ' ' + (i + 1)} required maxLength={key === 'topic' ? 100 : 2000} rows={4} value={row[key]}
@@ -30,16 +30,30 @@ function Terms({ value, change }) {
   </>
 }
 
-export function Review({ value, name, changed, finish }) {
+function CommitmentDialog({ titleId, heading, close, children, footer }) {
   const ref = useRef(null)
   useEffect(() => { ref.current.showModal() }, [])
-  return <dialog ref={ref} className="rt-record" aria-label="Cam kết nhập chuồng" onCancel={() => finish(false)}>
-    <button type="button" style={{ float: 'right' }} aria-label="Đóng" onClick={() => finish(false)}>×</button>
-    <strong>Hồ sơ của {name}</strong>
-    {changed && <p role="alert">Cam kết đã thay đổi. Vui lòng đọc lại bản mới.</p>}
-    <Terms value={value} />
-    <button type="button" onClick={() => finish(true)}>{value.buttonLabel}</button>
+  return <dialog ref={ref} className="rt-record rt-commitment rt-commitment-dialog" aria-labelledby={titleId} onClose={close}>
+    <header className="rt-commitment-header">
+      {heading}
+      <button type="button" className="rt-commitment-close" aria-label="Đóng" onClick={() => ref.current.close()}>×</button>
+    </header>
+    <div className="rt-commitment-body">{children}</div>
+    {footer && <footer className="rt-commitment-footer">{footer}</footer>}
   </dialog>
+}
+
+export function Review({ value, name, changed, finish }) {
+  const titleId = useId()
+  return <CommitmentDialog
+    titleId={titleId}
+    heading={<strong>Hồ sơ của {name}</strong>}
+    close={() => finish(false)}
+    footer={<button type="button" onClick={() => finish(true)}>{value.buttonLabel}</button>}
+  >
+    {changed && <p role="alert">Cam kết đã thay đổi. Vui lòng đọc lại bản mới.</p>}
+    <Terms value={value} titleId={titleId} />
+  </CommitmentDialog>
 }
 
 function fetchTerms({ token, id, signal }) {
@@ -48,14 +62,19 @@ function fetchTerms({ token, id, signal }) {
 
 export function Commitment({ token, dossier }) {
   const [open, setOpen] = useState(false)
+  const titleId = useId()
   const query = useApiQuery(fetchTerms, token, { id: dossier.id, enabled: open, showPageLoading: false })
   if (!dossier.commitmentVersion) return null
-  return <details className="rt-record" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>Cam kết đã xác nhận</summary>
-    {query.loading && <p role="status">Đang tải cam kết…</p>}
-    {query.error && <p role="alert">{query.error.message} <button type="button" onClick={query.reload}>Thử lại</button></p>}
-    {query.data && <Terms value={query.data} />}
-  </details>
+  return <>
+    <button type="button" className="rt-commitment-trigger" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      Cam kết đã xác nhận <span aria-hidden="true">›</span>
+    </button>
+    {open && <CommitmentDialog titleId={titleId} heading={<strong id={titleId}>Cam kết đã xác nhận</strong>} close={() => setOpen(false)}>
+      {query.loading && <p role="status">Đang tải cam kết…</p>}
+      {query.error && <p role="alert">{query.error.message} <button type="button" onClick={query.reload}>Thử lại</button></p>}
+      {query.data && <Terms value={query.data} />}
+    </CommitmentDialog>}
+  </>
 }
 
 export function CommitmentEditor({ token }) {
