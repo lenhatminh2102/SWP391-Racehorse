@@ -566,7 +566,7 @@ export default function LiveHorsesPage({ token, initialHorseId, initialAdmission
 
   return (
     <>
-      <PageHeading page="horses" action={!selectedId && <ManagerHorseForm token={token} onSaved={handleSaved} />} />
+      <PageHeading page="horses" />
       {!selectedId && <div className="mgr-switcher mgr-horse-tabs" role="group" aria-label="Danh sách ngựa">
         <button type="button" aria-pressed={list === 'all'} onClick={() => setList('all')}>Tất cả hồ sơ</button>
         <button type="button" aria-pressed={showWaiting} onClick={() => setList('waiting')}>Hàng chờ nhập chuồng</button>

@@ -6,16 +6,16 @@ import { getOwnerToday } from '../horse-owner/horseDates.js'
 import '../../features/operations/operations.css'
 
 export default function ManagerHorseForm({ token, horse, onSaved }) {
+  if (!horse?.id) return null
   const data = horseToForm(horse)
   function submit(fields) {
     const body = toSaveHorseRequest({ ...data, ...Object.fromEntries(fields) })
-    body.ownerId = horse?.ownerId ?? (Number(fields.get('ownerId')) || null)
-    return saveOperation(token, horse ? 'horses/' + horse.id : 'horses', horse ? 'PUT' : 'POST', body)
+    body.ownerId = horse.ownerId ?? null
+    return saveOperation(token, 'horses/' + horse.id, 'PUT', body)
   }
   return <div className="ops op-inline">
-    <Action primary label={horse ? 'Sửa lý lịch' : 'Tạo hồ sơ'} confirm="Lưu hồ sơ" submit={submit}
-      onSaved={saved => onSaved(horse ? 'Đã cập nhật lý lịch.' : 'Đã tạo nháp ' + saved.code + ' cho chủ ngựa. Bản nháp chỉ hiển thị trong tài khoản của chủ ngựa.')}>
-      {!horse && <Field label="ID tài khoản chủ ngựa" type="number" min="1" name="ownerId" />}
+    <Action primary label="Sửa lý lịch" confirm="Lưu hồ sơ" submit={submit}
+      onSaved={() => onSaved('Đã cập nhật lý lịch.')}>
       <Field label="Tên ngựa" name="name" maxLength={100} defaultValue={data.name} />
       <Select name="gender" label="Giới tính" options={Object.entries(horseSexes)} defaultValue={data.gender} />
       <Select name="breed" label="Giống" required={false} options={Object.entries(horseBreeds)} defaultValue={data.breed} />

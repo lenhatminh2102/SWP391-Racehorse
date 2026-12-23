@@ -28,7 +28,6 @@ Dashboard lưu kết quả từng phần trong bộ nhớ tối đa 10 giây the
 | Thao tác | API | Bảng chính |
 |---|---|---|
 | Tìm, lọc theo sức khỏe và trạng thái, mở lý lịch | `GET /api/horses`<br>`GET /api/horses/{h}` | `horses` |
-| Tạo nháp cho chủ ngựa bằng ownerId | `POST /api/horses` | `horses`, `horse_code_counter` |
 | Sửa lý lịch khi được phép | `PUT /api/horses/{h}` | `horses` |
 | Xem giấy tờ ngựa và thông tin xét duyệt | `GET /api/horses/{h}/documents`<br>`GET /api/horses/{h}/review` | `horse_documents`, `horses`, `horse_admissions` |
 | Mở giấy tờ theo nguồn hoặc dùng fileUrl công khai nếu được cấp | `GET /api/horses/{h}/documents/{doc}/file`<br>`GET /api/admissions/{a}/documents/{doc}/file` | `horse_documents`, `admission_documents` |
@@ -248,7 +247,7 @@ Dashboard lưu kết quả từng phần trong bộ nhớ tối đa 10 giây the
 
 ## Những điểm cần lưu ý khi demo
 
-- **Tạo hồ sơ** cấp mã qua `horse_code_counter` và ghi nháp vào `horses`. Chủ ngựa thấy nháp trong tài khoản của mình. Danh sách Manager lọc bỏ DRAFT. Tạo nháp chưa phải nhập chuồng.
+- **Tạo hồ sơ** chỉ có trên giao diện Chủ ngựa. Danh sách Manager ẩn bản nháp. BE `main` vẫn cho phép vai trò `CLUB_MANAGER` gọi trực tiếp `POST /api/horses`.
 - **Nhập chuồng** cần đến ngày hẹn, đối chiếu giấy tờ và có kết luận đạt của Vet trong `medical_records`. Manager xác nhận bằng `POST /api/admissions/{a}/admit`. Hồ sơ chuyển ADMITTED, ngựa chuyển APPROVED và ACTIVE, chuồng chuyển OCCUPIED, hệ thống thêm lịch sử phân chuồng. Có thể phát sinh `preventive_care`, `cost_entries`, `care_tasks`, `notifications` và `audit_logs`.
 - **Xuất chuồng** có thể đóng giáo án và khẩu phần, hủy lịch tập, chăm sóc, phòng bệnh hoặc đăng ký đua liên quan. Kiểm tra thêm `training_plans`, `training_sessions`, `diet_plans`, `care_tasks`, `preventive_care` và `race_entries`.
 - **Phân quyền** HLV xử lý yêu cầu hủy buổi tập và đăng ký ngựa dự giải. Manager theo dõi yêu cầu hủy tập, quản lý giải, kiểm tra điều kiện, hủy lượt đua hợp lệ và nhập kết quả. Groom báo sự cố, Vet tiếp nhận và xử lý. Ở trang chăm sóc, Manager theo dõi công việc và khẩu phần.
