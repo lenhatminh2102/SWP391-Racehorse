@@ -226,7 +226,7 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
           </>}
           {incident.status === 'CLOSED' && user.role !== 'GROOM' && <a className="vet-button" href={`${historyPath}?horseId=${incident.horseId}&incidentId=${incident.id}`}>Xem bệnh án liên quan</a>}
         </div>
-        {assigned && action === 'exam' && <ClinicalExamForm token={token} incident={incident} onClose={() => setAction('')}
+        {assigned && action === 'exam' && <ClinicalExamForm vetId={user.id} token={token} incident={incident} onClose={() => setAction('')}
           onRefresh={refresh} onSaved={(saved) => { setResult(saved); setAction(''); refresh() }} />}
         {assigned && action === 'close' && <VetDialog title="Đóng sự cố" onClose={() => { if (!sending.current) setAction('') }}>
           <form onSubmit={(event) => {

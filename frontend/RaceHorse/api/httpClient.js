@@ -1,3 +1,4 @@
+import { sharedClient } from './sharedClient.js'
 import { invalidateSession } from './sessionStore.js'
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '')
@@ -14,7 +15,9 @@ function extractError(payload, response) {
   return `Yêu cầu API thất bại (${response.status}). Vui lòng thử lại.`
 }
 
-export async function apiRequest(path, options = {}) {
+export const apiRequest = sharedClient(sendRequest, 'httpClient')
+
+async function sendRequest(path, options = {}) {
   const { token, body, headers: suppliedHeaders, ...fetchOptions } = options
   const headers = new Headers(suppliedHeaders || {})
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
@@ -46,6 +49,6 @@ export async function apiRequest(path, options = {}) {
     }
   }
 
-  if (!response.ok) throw new Error(extractError(payload, response))
+  if (!response.ok) throw Object.assign(new Error(extractError(payload, response)), { status: response.status })
   return payload
 }

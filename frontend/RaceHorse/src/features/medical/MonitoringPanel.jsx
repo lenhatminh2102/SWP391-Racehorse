@@ -1,3 +1,4 @@
+import { DailyHistory } from './DailyHealth.jsx'
 import { useState } from 'react'
 import { getCheckWeek } from '../../../api/medicalRecordsService.js'
 import { ExamHorse, HorsePhoto, QueryNotice } from './MedicalFeedback.jsx'
@@ -81,6 +82,7 @@ export default function MonitoringPanel({ token, horse, plan, onExam, onCheck })
   }
 
   return <div className="vet-medical-detail mc-panel" id="monitoring">
+    <DailyHistory token={token} id={horse.id} />
     <section className="vet-panel">
       <header className="vet-panel-header"><h2>Khám theo ngày</h2></header>
       <div className="vet-medical-stack">

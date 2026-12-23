@@ -113,6 +113,7 @@ export function ExamFacts({ entry, injuries = readInjuries(entry), horseId, toke
   const facts = [
     ['Sức khỏe', horseHealthStatuses[entry.healthStatus]], ['Triệu chứng', injuries.symptoms],
     ['Chẩn đoán', injuries.diagnosis], ['Phác đồ', entry.treatmentPlan], ['Đơn thuốc ghi trước đây', entry.prescription],
+    ['Chỉ định Groom', entry.groomChecklist?.join(' · ')],
     ['Vị trí chấn thương', injuries.selected.join(', ')], ['Mức độ', levels[entry.severity]], ['Tái khám', medicalDate(entry.followUpDate)],
     ['Hồi phục', entry.recovered ? 'Đã xác nhận' : null], ['Phí khám', entry.examFee == null ? null : vnd.format(entry.examFee)],
     ['Cân nặng', entry.weightKg == null ? null : `${entry.weightKg} kg`],

@@ -23,6 +23,7 @@ const sections = [
   {
     title: 'Quản trị',
     links: [
+      { id: 'commitment', href: '/manager/commitment', label: 'Quản lý cam kết', icon: 'shield' },
       { id: 'inventory', href: '/manager/inventory', label: 'Kho vật tư', icon: 'box' },
       { id: 'package-fees', href: '/manager/package-fees', label: 'Phí gói', icon: 'list' },
       { id: 'staff', href: '/manager/staff', label: 'Nhân sự', icon: 'users' },

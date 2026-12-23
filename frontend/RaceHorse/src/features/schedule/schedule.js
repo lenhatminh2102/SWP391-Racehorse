@@ -27,7 +27,7 @@ export const labels = {
   MEDICATION: 'Cho thuốc', OBSERVATION: 'Kiểm tra tình trạng', CHECK: 'Theo dõi điều trị',
 }
 
-export const projected = t => t.status === 'PROJECTED' || !t.sourceId
+export const projected = t => t.status === 'PROJECTED' || (t.type !== 'OBSERVATION' && !t.sourceId)
 
 const horseKey = item => String(item.horse?.id ?? item.horseId ?? '')
 const taskDay = item => item.date || item.checkDate || item.scheduledDate || item.followUpDate
@@ -159,6 +159,10 @@ export function destination(t, vet, date, today) {
   const id = readMedicalId(t.sourceId)
   const horse = readMedicalId(t.horse?.id ?? t.horseId)
   if (!vet) {
+    if (t.type === 'OBSERVATION') {
+      if (date === today && horse && ['PENDING', 'DONE'].includes(t.status)) return '/groom/horses?horseId=' + horse
+      return
+    }
     if (!id || projected(t)) return
     if (t.type === 'TRAINING') return '/groom/training?sessionId=' + id
     if (date === today && t.status === 'PENDING') return '/groom/daily?taskId=' + id
