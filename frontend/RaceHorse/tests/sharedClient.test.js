@@ -2,6 +2,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sharedClient, clearReads } from '../api/sharedClient.js'
 
+test('dashboard reads expire, stay local to their session and clear on writes from another client', async t => {
+  t.after(clearReads)
+  let now = 1
+  t.mock.method(Date, 'now', () => now)
+  let calls = 0
+  const dashboard = sharedClient(async () => ++calls, 'manager-dashboard', 10_000)
+  const write = sharedClient(async () => null, 'apiClient')
+  const read = (token = 'a') => dashboard('stalls', { token })
+  assert.equal(await read(), 1)
+  now += 9999
+  assert.equal(await read(), 1)
+  now++
+  assert.equal(await read(), 2)
+  assert.equal(await read('b'), 3)
+  await write('/api/stalls/1/status', { method: 'PATCH' })
+  assert.equal(await read('b'), 4)
+})
+
 test('a discarded effect never sends its GET; concurrent readers cancel independently', async () => {
   let calls = 0
   let finish

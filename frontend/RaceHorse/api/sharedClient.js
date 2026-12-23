@@ -14,7 +14,7 @@ export function clearReads() {
   pending.clear()
 }
 
-export function sharedClient(send, namespace = '') {
+export function sharedClient(send, namespace = '', defaultTtl = 0) {
   return async function apiRequest(path, options = {}) {
     const { token, signal, method = 'GET', ...extra } = options
     if (method !== 'GET') {
@@ -27,7 +27,7 @@ export function sharedClient(send, namespace = '') {
     // StrictMode tears down its first effect synchronously. Skip that network trip.
     await Promise.resolve()
     signal?.throwIfAborted()
-    const ttl = lifetimes.get(path)
+    const ttl = lifetimes.get(path) ?? defaultTtl
     const cacheKey = namespace + ':' + path
     const hit = ttl && cached.get(cacheKey)
     if (hit && hit.token === token && hit.until > Date.now()) return structuredClone(hit.data)
