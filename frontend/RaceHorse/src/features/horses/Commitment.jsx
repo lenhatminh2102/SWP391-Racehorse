@@ -6,13 +6,12 @@ import './records.css'
 const fields = { topic: 'Nội dung', owner: 'Chủ ngựa', club: 'Câu lạc bộ' }
 const path = '/api/admissions/commitment'
 
-function Terms({ value, change, editor = false }) {
+function Terms({ value, change }) {
   const { rows, title } = value
   return <>
     {change ? <label className="mgr-terms-title">Tiêu đề cam kết
       <input required maxLength={255} value={title} onChange={e => change({ ...value, title: e.target.value })} />
     </label> : <h2>{title}</h2>}
-    {!editor && <small>Phiên bản {value.version}</small>}
     <div style={{ overflowX: 'auto' }}><table>
       <thead><tr><th>Nội dung</th><th>Chủ ngựa</th><th>Câu lạc bộ</th></tr></thead>
       <tbody>{rows.map((row, i) => <tr key={i}>
@@ -52,7 +51,7 @@ export function Commitment({ token, dossier }) {
   const query = useApiQuery(fetchTerms, token, { id: dossier.id, enabled: open, showPageLoading: false })
   if (!dossier.commitmentVersion) return null
   return <details className="rt-record" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>Cam kết đã xác nhận · {dossier.commitmentVersion}</summary>
+    <summary>Cam kết đã xác nhận</summary>
     {query.loading && <p role="status">Đang tải cam kết…</p>}
     {query.error && <p role="alert">{query.error.message} <button type="button" onClick={query.reload}>Thử lại</button></p>}
     {query.data && <Terms value={query.data} />}
@@ -101,7 +100,7 @@ function Editor({ token, initial }) {
     {message && !draft && <p className="mgr-live-message" role="status">{message}</p>}
     {draft ? <form onSubmit={e => { e.preventDefault(); if (!stale) update(true) }}>
       <fieldset disabled={busy}>
-        <Terms value={draft} change={setDraft} editor />
+        <Terms value={draft} change={setDraft} />
       </fieldset>
       <footer>
         {message && <p role="alert">{message}</p>}
@@ -109,6 +108,6 @@ function Editor({ token, initial }) {
           : <button type="button" className="mgr-secondary-button" disabled={busy} onClick={() => { setDraft(null); setMessage('') }}>Hủy</button>}
         <button className="mgr-primary-button" disabled={busy || stale || draft === saved}>{busy ? 'Đang xử lý…' : 'Lưu và áp dụng'}</button>
       </footer>
-    </form> : <div className="mgr-terms-view"><Terms value={saved} editor /></div>}
+    </form> : <div className="mgr-terms-view"><Terms value={saved} /></div>}
   </section>
 }
