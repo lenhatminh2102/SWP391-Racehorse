@@ -3,10 +3,22 @@ import { apiRequest } from './apiClient.js'
 import { listOwnerHorses } from './ownerService.js'
 
 export async function listManagerHorses({ token, signal }) {
-  const statuses = ['SUBMITTED', 'APPROVED', 'REJECTED']
-  const batches = await Promise.all(statuses.map((registrationStatus) => listOwnerHorses({ token, signal, registrationStatus })))
-  return batches.flat().filter((horse) => horse.registrationStatus !== 'DRAFT')
+  // Manager visibility is filtered by the server, including exclusion of drafts.
+  const horses = await listOwnerHorses({ token, signal })
+  return horses.filter((horse) => horse.registrationStatus !== 'DRAFT')
     .sort((first, second) => second.apiId - first.apiId)
+}
+
+export function dashboardTotals({ token, signal }) {
+  return apiRequest('/api/manager/dashboard/totals', { token, signal })
+}
+
+export function dashboardStalls({ token, signal }) {
+  return apiRequest('/api/manager/dashboard/stalls', { token, signal })
+}
+
+export function dashboardAdmissions({ token, signal }) {
+  return apiRequest('/api/manager/dashboard/admissions', { token, signal })
 }
 
 export const staffGroups = { staff: 'Nhân viên', managers: 'Quản lý', owners: 'Chủ ngựa' }

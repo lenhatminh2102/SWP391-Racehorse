@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { admissionShiftLabels } from '../../../api/admissionService.js'
-import { listManagedStalls, listManagerAdmissions, listManagerHorses, listStaff } from '../../../api/managerService.js'
+import { dashboardAdmissions, dashboardStalls, dashboardTotals } from '../../../api/managerService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
@@ -31,10 +31,11 @@ const longDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'full', timeZone:
 const shortDate = new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
 async function loadAdmissionStages({ token, signal }) {
-  return Promise.all(admissionStages.map(async (stage) => {
-    const result = await listManagerAdmissions({ token, signal, status: stage.status })
-    return { ...stage, count: result.totalItems, items: result.items }
-  }))
+  const rows = await dashboardAdmissions({ token, signal })
+  return admissionStages.map(stage => {
+    const items = rows.filter(row => row.status === stage.status)
+    return { ...stage, count: items[0]?.total ?? 0, items }
+  })
 }
 
 function MetricLink({ query, href, children }) {
@@ -76,7 +77,7 @@ function StallsChart({ query }) {
   const stalls = query.data
   const parts = stalls && stallStages.map((stage) => ({
     ...stage,
-    count: stalls.filter((stall) => stall.status === stage.status).length,
+    count: stalls[stage.status] ?? 0,
   })).filter((part) => part.status !== 'UNAVAILABLE' || part.count > 0)
   const total = parts?.reduce((sum, part) => sum + part.count, 0) ?? 0
   let offset = 0
@@ -128,7 +129,7 @@ function AdmissionPreview({ stages, selectedStatus, clearFilter }) {
         </p>
         {rows.length ? <ul className="mgr-dossier-list tw:m-0 tw:list-none tw:p-0">
           {rows.map(({ dossier, tone, label }) => {
-            const name = dossier.horse?.name || `Hồ sơ ${dossier.id}`
+            const name = dossier.horseName || `Hồ sơ ${dossier.id}`
             const date = (dossier.arrivalDate || dossier.submittedAt)?.slice(0, 10)
             const eventLabel = dossier.arrivalDate ? 'Ngày hẹn' : 'Ngày nộp'
             return <li key={dossier.id}>
@@ -138,7 +139,7 @@ function AdmissionPreview({ stages, selectedStatus, clearFilter }) {
                 </span>
                 <span className="mgr-dossier-horse">
                   <strong>{name}</strong>
-                  <small>{[dossier.horse?.code, dossier.owner?.fullName].filter(Boolean).join(' · ')}</small>
+                  <small>{[dossier.horseCode, dossier.ownerName].filter(Boolean).join(' · ')}</small>
                 </span>
                 {date && <span className="mgr-dossier-date"><small>{eventLabel}</small>
                   <time dateTime={date}>{shortDate.format(new Date(`${date}T00:00:00Z`))}</time>
@@ -156,17 +157,16 @@ function AdmissionPreview({ stages, selectedStatus, clearFilter }) {
 }
 
 export default function ManagerDashboard({ token }) {
-  const horses = useApiQuery(listManagerHorses, token)
-  const staff = useApiQuery(listStaff, token, { size: 1 })
-  const admissions = useApiQuery(loadAdmissionStages, token)
-  const stalls = useApiQuery(listManagedStalls, token)
+  const totals = useApiQuery(dashboardTotals, token, { showPageLoading: false })
+  const admissions = useApiQuery(loadAdmissionStages, token, { showPageLoading: false })
+  const stalls = useApiQuery(dashboardStalls, token, { showPageLoading: false })
   const [selectedStatus, setSelectedStatus] = useState(null)
   const today = getOwnerToday()
   const metrics = [
-    { icon: 'horse', label: 'Ngựa đang ở CLB', value: horses.data?.filter((horse) => horse.lifeStatus === 'ACTIVE').length, query: horses, href: '/manager/horses', link: 'Xem đàn ngựa' },
+    { icon: 'horse', label: 'Ngựa đang ở CLB', value: totals.data?.activeHorses, query: totals, href: '/manager/horses', link: 'Xem đàn ngựa' },
     { icon: 'list', label: 'Hồ sơ đang xử lý', value: admissions.data?.reduce((sum, stage) => sum + stage.count, 0), query: admissions, href: '#mgr-overview-admissions', link: 'Xem trạng thái', tone: 'amber' },
-    { icon: 'box', label: 'Ô chuồng trống', value: stalls.data?.filter((stall) => stall.status === 'AVAILABLE').length, query: stalls, href: '/manager/stalls', link: 'Xem chuồng', tone: 'green' },
-    { icon: 'users', label: 'Tài khoản nhân sự', value: staff.data?.totalItems, query: staff, href: '/manager/staff', link: 'Xem nhân sự', tone: 'rose' },
+    { icon: 'box', label: 'Ô chuồng trống', value: stalls.data && (stalls.data.AVAILABLE ?? 0), query: stalls, href: '/manager/stalls', link: 'Xem chuồng', tone: 'green' },
+    { icon: 'users', label: 'Tài khoản nhân sự', value: totals.data?.accounts, query: totals, href: '/manager/staff', link: 'Xem nhân sự', tone: 'rose' },
   ]
 
   return (
