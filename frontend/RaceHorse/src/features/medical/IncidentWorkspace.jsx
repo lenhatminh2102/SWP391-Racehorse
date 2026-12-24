@@ -11,8 +11,6 @@ import ClinicalExamForm from './ClinicalExamForm.jsx'
 import MedicalNotices, { OpenedNotice } from './MedicalNotices.jsx'
 import { DetailBack, LockImpact, MedicalError, QueryNotice } from './MedicalFeedback.jsx'
 import { medicalDate, validIncidentPhotos } from './medicalRules.js'
-import { loadNewestIncidents } from './incidentList.js'
-import { paginateVet } from '../../utils/vetPagination.js'
 import '../../pages/veterinarian/MedicalRecords/MedicalWorkspace.css'
 
 const types = {
@@ -272,9 +270,8 @@ export default function IncidentWorkspace({ user, token }) {
   }
   const [savedId, setSavedId] = useState(null)
   const [status, setStatus] = useState('')
-  const [page, setPage] = useState(1)
-  const list = useApiQuery(loadIncidentList, token, { search: status })
-  const visible = paginateVet(list.data ?? [], page, 10)
+  const [page, setPage] = useState(0)
+  const list = useApiQuery(listIncidents, token, { page, search: status })
   return <div className="vet-medical-workspace">
     <DashboardHeading title="Sự cố chuồng trại" description={user.role === 'GROOM'
       ? 'Báo sự cố kèm ảnh và theo dõi phản hồi của bác sĩ thú y.'
@@ -288,15 +285,15 @@ export default function IncidentWorkspace({ user, token }) {
     <div className="vet-medical-columns" data-detail={!!selected}>
       <section className="vet-panel">
         <header className="vet-panel-header"><h2>Danh sách sự cố</h2>
-          {list.data && <span className="vet-badge">{list.data.length} báo cáo</span>}
+          {list.data?.totalItems != null && <span className="vet-badge">{list.data.totalItems} báo cáo</span>}
         </header>
         <div className="vet-medical-stack">
           <div className="vet-segmented" role="group" aria-label="Trạng thái sự cố">
             {[['', 'Tất cả'], ...Object.entries(statuses)].map(([value, label]) =>
-              <button key={value} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); setSelected(null); setSavedId(null) }}>{label}</button>)}
+              <button key={value} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(0); setSelected(null); setSavedId(null) }}>{label}</button>)}
           </div>
-          <QueryNotice query={list} empty={!list.data?.length && 'Chưa có sự cố phù hợp.'} />
-          <ul className="vet-medical-list">{visible.items.map((incident) => <li key={incident.id}>
+          <QueryNotice query={list} empty={!list.data?.items.length && 'Chưa có sự cố phù hợp.'} />
+          <ul className="vet-medical-list">{list.data?.items.map((incident) => <li key={incident.id}>
             <button className="vet-medical-row" type="button" aria-pressed={selected === String(incident.id)} onClick={() => { setSavedId(null); setSelected(String(incident.id)) }}>
               <span className="vet-row-symbol" data-urgent={incident.urgent}><VetIcon name="bell" /></span>
               <span className="vet-row-main"><strong>{incident.horseName} · {incident.typeLabel}</strong>
@@ -306,17 +303,13 @@ export default function IncidentWorkspace({ user, token }) {
               <VetIcon name="chevronRight" />
             </button>
           </li>)}</ul>
-          {visible.totalPages > 1 && <VetPagination page={visible.page} totalPages={visible.totalPages} onPage={setPage} />}
+          {list.data?.totalPages > 1 && <VetPagination page={page + 1} totalPages={list.data.totalPages} onPage={(next) => setPage(next - 1)} />}
         </div>
       </section>
       {selected && <IncidentDetail key={selected} id={selected} user={user} token={token} onRefresh={list.reload} onBack={() => setSelected(null)} />}
     </div>
     {creating && <ReportForm token={token} horseId={reportHorse} onClose={closeReport} onRefresh={list.reload} onSaved={(saved) => {
-      closeReport(); setStatus(''); setPage(1); setSelected(String(saved.id)); setSavedId(String(saved.id)); list.reload()
+      closeReport(); setStatus(''); setPage(0); setSelected(String(saved.id)); setSavedId(String(saved.id)); list.reload()
     }} />}
   </div>
-}
-
-function loadIncidentList(options) {
-  return loadNewestIncidents(listIncidents, options)
 }

@@ -18,6 +18,42 @@ before(async () => {
 
 after(() => server?.close())
 
+test('incident pages keep server priority and Groom can retrieve the linked exam', async t => {
+  const { listIncidents, getIncident } = await server.ssrLoadModule('/client-api/incidentService.js')
+  const items = [{ id: 4, urgent: true }, { id: 8, urgent: false }]
+  const groomExam = { diagnosis: 'Bầm tím', injuryLocations: [], careWarning: null }
+  const fetch = t.mock.method(globalThis, 'fetch', async url => {
+    if (url === base + '/api/incidents/4') return Response.json({ id: 4, groomExam })
+    assert.equal(url, base + '/api/incidents?page=1&size=10&status=OPEN')
+    return Response.json({ items, totalPages: 5 })
+  })
+  const page = await listIncidents({ token: 'groom', page: 1, search: 'OPEN' })
+  assert.deepEqual(page.items, items)
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.deepEqual((await getIncident({ token: 'groom', id: 4 })).groomExam, groomExam)
+})
+
+test('daily check links the saved incident and refreshes history without a second report', async t => {
+  const root = base + '/api/horses/12/daily-health-checks'
+  const items = ['Ăn uống', 'Hành vi', 'Vùng tổn thương', 'Dấu hiệu đau', 'Vận động']
+    .map(label => ({ label, finding: 'NORMAL', note: null }))
+  items[0] = { label: 'Ăn uống', finding: 'ABNORMAL', note: 'Bỏ ăn' }
+  const body = { checkDate: '2026-12-24', recordId: 42, items, incidentType: 'OTHER' }
+  const saved = { id: 7, incidentId: 4 }
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, request) => {
+    if (url === root && request.method === 'POST') {
+      assert.deepEqual(JSON.parse(request.body), body)
+      return Response.json(saved, { status: 201 })
+    }
+    assert.equal(url, root + '?page=0&size=20')
+    return Response.json({ items: [saved] })
+  })
+  const options = { token: 'groom', id: 12 }
+  assert.deepEqual(await care.saveDailyCheck({ ...options, body }), saved)
+  assert.deepEqual((await care.getDailyHistory({ ...options, page: 0 })).items, [saved])
+  assert.equal(fetch.mock.callCount(), 2)
+})
+
 test('the complete treatment queue is scoped by the authenticated backend', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async (url, request) => {
     const { pathname, searchParams } = new URL(url)

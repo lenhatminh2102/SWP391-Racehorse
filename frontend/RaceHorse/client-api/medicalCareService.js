@@ -1,6 +1,19 @@
 import { apiRequest } from './apiClient.js'
 
 const preventiveCarePath = '/api/preventive-care'
+const dailyChecksPath = id => `/api/horses/${id}/daily-health-checks`
+
+export function getDailySheets({ token, signal }) {
+  return apiRequest('/api/groom/daily-health-checks', { token, signal })
+}
+
+export function getDailyHistory({ token, signal, id, page }) {
+  return apiRequest(`${dailyChecksPath(id)}?page=${page}&size=20`, { token, signal })
+}
+
+export function saveDailyCheck({ token, id, body }) {
+  return apiRequest(dailyChecksPath(id), { token, method: 'POST', body })
+}
 
 export function getCareTemplate({ token, signal }) {
   return apiRequest(`${preventiveCarePath}/template`, { token, signal })
