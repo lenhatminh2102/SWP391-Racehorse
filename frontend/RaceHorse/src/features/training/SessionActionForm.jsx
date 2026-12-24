@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { previewTrainingAssignee, cancelTrainingSession, completeTrainingSession, createTrainingSession, startTrainingSession, evaluateTrainingSession, getHorseFitness, recordTrainingVitals, requestTrainingCancellation, updateTrainingSession } from '../../../api/trainingService.js'
+import { previewTrainingAssignee, cancelTrainingSession, completeTrainingSession, createTrainingSession, startTrainingSession, evaluateTrainingSession, getHorseFitness, recordTrainingVitals, requestTrainingCancellation, updateTrainingSession } from '../../../client-api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { getHorse, getUploadLimits } from '../../../api/horseService.js'
+import { getHorse, getUploadLimits } from '../../../client-api/horseService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { useTrainingRules } from './trainingConfig.js'
 import {

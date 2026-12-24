@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { logout } from '../../../../api/authService.js'
-import { getOwnerProfile, updateOwnerProfile } from '../../../../api/ownerService.js'
+import { logout } from '../../../../client-api/authService.js'
+import { getOwnerProfile, updateOwnerProfile } from '../../../../client-api/ownerService.js'
 import AccountProfile from '../../account/AccountProfile.jsx'
 import PasswordForm from '../../account/PasswordForm.jsx'
 

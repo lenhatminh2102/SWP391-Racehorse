@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { departureRequest, sharedUseRequest, stockCountRequest, allocationPath, careConfirmation } from '../api/operationFields.js'
+import { departureRequest, sharedUseRequest, stockCountRequest, allocationPath, careConfirmation } from '../client-api/operationFields.js'
 import { readMedicines } from '../src/features/medical/medicalRules.js'
 
 const horse = { lifeStatus: 'ACTIVE', admittedAt: '2026-11-01' }

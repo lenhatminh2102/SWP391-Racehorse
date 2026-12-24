@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiAssetUrl } from '../../../api/apiClient.js'
+import { apiAssetUrl } from '../../../client-api/apiClient.js'
 
 export default function HorsePortrait({ photo, name, className = '' }) {
   const [failedSource, setFailedSource] = useState(null)

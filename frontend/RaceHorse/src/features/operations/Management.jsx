@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { getMonthlyCosts, saveOperation } from '../../../api/operationsService.js'
+import { getMonthlyCosts, saveOperation } from '../../../client-api/operationsService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { Action, Field, HorseSelect, Notice, Records, Select } from './Controls.jsx'

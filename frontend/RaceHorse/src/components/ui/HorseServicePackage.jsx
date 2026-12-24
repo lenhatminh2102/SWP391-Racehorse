@@ -1,4 +1,4 @@
-import { getHorse } from '../../../api/horseService.js'
+import { getHorse } from '../../../client-api/horseService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import ServicePackageBadge from './ServicePackageBadge.jsx'
 

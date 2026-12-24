@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { careConfirmation, dietRequest, raceResult } from '../api/operationFields.js'
+import { careConfirmation, dietRequest, raceResult } from '../client-api/operationFields.js'
 
 test('meal lines are numeric, with no duplicate supply in one meal', () => {
   const form = new FormData()

@@ -1,26 +1,23 @@
 import InjuryMap from './InjuryMap.jsx'
 import { injuryFields } from './injuryLocations.js'
 import { useRef, useState } from 'react'
-import { getHorse, getHorseMedicalHistory, horseHealthStatuses } from '../../../api/horseService.js'
-import { updateIncident } from '../../../api/incidentService.js'
-import { listMedicines } from '../../../api/medicalInventoryService.js'
-import { listInjuryLocations, recordTreatmentExam } from '../../../api/medicalRecordsService.js'
+import { getHorse, horseHealthStatuses } from '../../../client-api/horseService.js'
+import { updateIncident } from '../../../client-api/incidentService.js'
+import { listMedicines } from '../../../client-api/medicalInventoryService.js'
+import { getCheckWeek, listInjuryLocations, recordTreatmentExam } from '../../../client-api/medicalRecordsService.js'
 import { VetDialog } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import MonitoringFields from './MonitoringFields.jsx'
 import { DailyHistory } from './DailyHealth.jsx'
 import { CheckFields } from './CheckDialog.jsx'
-import { getCheckWeek } from '../../../api/medicalRecordsService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
-import { checkBody, checkLabels, checkTemplateForSlot, currentShift, readMonitoring } from './monitoring.js'
+import { activeCheckShift, checkBody, checkTemplateForSlot, currentShift, readFollowUp } from './monitoring.js'
 import { HorsePhoto, MedicalError, QueryNotice } from './MedicalFeedback.jsx'
 import PrescriptionFields from './PrescriptionFields.jsx'
 import { isAssignedVet, readMedicines } from './medicalRules.js'
 import { readDailyExam } from './useDailyExam.js'
 
-export default function ClinicalExamForm({ vetId, token, horse, incident, appointment, overdueDate, onClose, onSaved, onRefresh }) {
-  const history = useApiQuery(getHorseMedicalHistory, token, { id: horse?.id, enabled: !!horse && !incident, page: 0 })
-  const lastExam = history.data?.items?.find(entry => ['FOLLOW_UP', 'INCIDENT'].includes(entry.examType))
+export default function ClinicalExamForm({ vetId, token, horse, incident, overdueDate, onClose, onSaved, onRefresh }) {
   const currentHorse = useApiQuery(getHorse, token, { id: incident?.horseId, enabled: !!incident })
   const horseState = horse ?? currentHorse.data
   const locations = useApiQuery(listInjuryLocations, token)
@@ -69,9 +66,11 @@ export default function ClinicalExamForm({ vetId, token, horse, incident, appoin
     setError(null)
     try {
       if (!body.diagnosis || (incident && !body.symptoms)) throw new Error('Nhập chẩn đoán và các triệu chứng bắt buộc.')
-      Object.assign(body, readMonitoring(form, recovered, projectedHealth === 'ELIGIBLE'))
-      body.groomChecklist = checkLabels((value('groomChecklist') || '').split(/\r?\n/).filter(line => line.trim()))
+      Object.assign(body, readFollowUp(form, recovered))
       if (reviewLock && unlock) {
+        if (!activeCheckShift() || new Date(getOwnerToday()).getUTCDay() === 0) {
+          throw new Error('Chỉ lập phiếu mở khóa trong ca làm việc từ thứ Hai đến thứ Bảy. Bỏ chọn mở khóa ngay để lưu kết quả hồi phục riêng.')
+        }
         if (!week.data || !value('unlockReason')) throw new Error('Cần tải mẫu và nhập lý do mở khóa.')
         body.clearance = { reason: value('unlockReason'), planId: template?.id, check: checkBody(form) }
       }
@@ -97,11 +96,12 @@ export default function ClinicalExamForm({ vetId, token, horse, incident, appoin
       const result = incident
         ? await updateIncident({ id: incident.id, token, action: 'exam', body })
         : await recordTreatmentExam({ id: horse.id, token, body })
-      onSaved(result, reviewLock && !body.clearance)
+      onSaved(result, reviewLock && !body.clearance, Boolean(body.clearance))
     } catch (requestError) {
       setError(requestError)
       if (checking) return
       if (requestError.status === 409) {
+        if (reviewLock && unlock) week.reload()
         stock.reload()
         onRefresh?.()
       }
@@ -166,8 +166,7 @@ export default function ClinicalExamForm({ vetId, token, horse, incident, appoin
         <div className="vet-medical-fields">
           <label className="vet-field">Cân nặng (kg)<input name="weightKg" type="number" min="50" max="1500" step=".1" /></label>
         </div>
-        {!recovered && history.error && <p role="alert">Không tải được chỉ định trước. <button type="button" onClick={history.reload}>Thử lại</button></p>}
-        {!recovered && !history.loading && <MonitoringFields previous={lastExam?.groomChecklist} allowInterval={!incident && !appointment} key={projectedHealth === 'ELIGIBLE' ? 'healthy' : 'tracking'} optional={projectedHealth === 'ELIGIBLE'} />}
+        {(incident || outcome === 'false') && <MonitoringFields />}
         {!recovered && !horseState?.trainingLocked && <>
           <label><input type="checkbox" checked={placeLock} disabled={hasInjury && severity === 'SEVERE'} onChange={(event) => setLock(event.target.checked)} /> Đặt khóa huấn luyện</label>
           {placeLock && <label className="vet-field">Lý do khóa<input name="lockReason" required={!(hasInjury && severity === 'SEVERE')} maxLength={500} /></label>}
@@ -176,7 +175,8 @@ export default function ClinicalExamForm({ vetId, token, horse, incident, appoin
         {horseState && (!incident || isAssignedVet(horseState, vetId)) && <DailyHistory token={token} id={incident?.horseId ?? horse.id} />}
         {reviewLock && <label><input type="checkbox" checked={unlock} onChange={e => setUnlock(e.target.checked)} /> Đánh giá và mở khóa ngay khi lưu</label>}
         {reviewLock && unlock && <>
-          {week.error && <p role="alert">{week.error.message}</p>}
+          {week.loading && <p role="status">Đang tải mẫu đánh giá của bác sĩ…</p>}
+          {week.error && <p role="alert">{week.error.message} <button type="button" onClick={week.reload}>Thử lại</button></p>}
           {week.data && <CheckFields template={template} previous={[]} clearance />}
           <label className="vet-field">Lý do mở khóa<textarea required name="unlockReason" maxLength={500} /></label>
         </>}

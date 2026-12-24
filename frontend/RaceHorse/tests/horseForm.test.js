@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { horseToForm, toDossierRequest, toSaveHorseRequest } from '../api/horseForm.js'
+import { horseToForm, toDossierRequest, toSaveHorseRequest } from '../client-api/horseForm.js'
 
 const existingHorse = {
   id: 12, name: 'Sấm Sét', breed: 'THOROUGHBRED', birthDate: '2020-04-12', sex: 'MALE',

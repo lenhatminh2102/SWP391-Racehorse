@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useState } from 'react'
-import { packageLabel } from '../../../api/packageFields.js'
+import { packageLabel } from '../../../client-api/packageFields.js'
 import { packageCodes, targetFields } from './planTargets.js'
 import { dateNumber, formatDate } from './sessionFormat.js'
 import { useTrainingRules } from './trainingConfig.js'

@@ -1,6 +1,6 @@
-import { horseBreeds, horseSexes } from '../../../api/horseService.js'
+import { horseBreeds, horseSexes } from '../../../client-api/horseService.js'
 import { useEffect, useRef } from 'react'
-import { hasPackagePrices } from '../../../api/packageCatalogUpdates.js'
+import { hasPackagePrices } from '../../../client-api/packageCatalogUpdates.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'

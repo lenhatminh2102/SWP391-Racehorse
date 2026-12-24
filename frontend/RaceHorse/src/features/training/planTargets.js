@@ -1,4 +1,4 @@
-import { packageLabel, servicePackages } from '../../../api/packageFields.js'
+import { packageLabel, servicePackages } from '../../../client-api/packageFields.js'
 import { defaultRules, trainingRestriction } from './trainingRules.js'
 
 export const packageCodes = Object.keys(servicePackages)

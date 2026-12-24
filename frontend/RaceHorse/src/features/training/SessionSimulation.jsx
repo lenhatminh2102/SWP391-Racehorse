@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import { getTrainingSimulation, saveSimulationBatch, startSimulationRun } from '../../../api/trainingService.js'
+import { getTrainingSimulation, saveSimulationBatch, startSimulationRun } from '../../../client-api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { useTrainingRules } from './trainingConfig.js'
 import { readSessionVolume, sameTrainingId, trainingConflictMessages } from './trainingRules.js'

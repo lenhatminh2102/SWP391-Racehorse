@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { listOwnerHorses } from '../../api/ownerService.js'
+import { listOwnerHorses } from '../../client-api/ownerService.js'
 import { useLoadingIndicator } from './useLoadingIndicator.js'
 
 export default function useOwnerHorses() {

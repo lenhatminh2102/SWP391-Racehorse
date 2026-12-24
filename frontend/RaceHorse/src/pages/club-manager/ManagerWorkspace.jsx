@@ -1,5 +1,5 @@
 import { CommitmentEditor } from '../../features/horses/Commitment.jsx'
-import { listStaffRoles } from '../../../api/managerService.js'
+import { listStaffRoles } from '../../../client-api/managerService.js'
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'
 import LiveHorsesPage from './LiveHorsesPage.jsx'
 import LiveStaffPage from './LiveStaffPage.jsx'

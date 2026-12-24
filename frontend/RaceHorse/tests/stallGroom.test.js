@@ -25,7 +25,7 @@ before(async () => {
     optimizeDeps: { noDiscovery: true },
     server: { middlewareMode: true, watch: null, ws: false },
   })
-  const manager = await server.ssrLoadModule('/api/managerService.js')
+  const manager = await server.ssrLoadModule('/client-api/managerService.js')
   assignStallGroom = manager.assignStallGroom
 })
 after(() => server?.close())

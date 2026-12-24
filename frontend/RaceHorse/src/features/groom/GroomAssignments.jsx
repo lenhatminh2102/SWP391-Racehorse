@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { candidateLabel } from '../../../api/groomLeaveFields.js'
-import { saveOperation } from '../../../api/operationsService.js'
+import { candidateLabel } from '../../../client-api/groomLeaveFields.js'
+import { saveOperation } from '../../../client-api/operationsService.js'
 import { Action, Notice, Records, Select } from '../operations/Controls.jsx'
 import { useHorses, useResource } from '../operations/resources.js'
 

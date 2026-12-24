@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sharedClient, clearReads } from '../api/sharedClient.js'
+import { sharedClient, clearReads } from '../client-api/sharedClient.js'
 
 test('dashboard reads expire, stay local to their session and clear on writes from another client', async t => {
   t.after(clearReads)

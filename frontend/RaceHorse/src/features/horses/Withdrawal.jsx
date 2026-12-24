@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiRequest } from '../../../api/httpClient.js'
+import { apiRequest } from '../../../client-api/httpClient.js'
 import { useWithdrawal } from './useWithdrawal.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import './records.css'

@@ -1,4 +1,4 @@
-import { getTrainingDashboard, listTrainingSessions, listOwnerTrainingSessions, listTrainingCancelRequests } from '../../../api/trainingService.js'
+import { getTrainingDashboard, listTrainingSessions, listOwnerTrainingSessions, listTrainingCancelRequests } from '../../../client-api/trainingService.js'
 import { useTrainingRefresh } from './useTrainingRefresh.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'

@@ -43,7 +43,7 @@ test('care log loads every page of a long month', async () => {
     optimizeDeps: { noDiscovery: true },
     server: { middlewareMode: true, watch: null, ws: false },
   })
-  const { readCareLog } = await server.ssrLoadModule('/api/operationsService.js')
+  const { readCareLog } = await server.ssrLoadModule('/client-api/operationsService.js')
   const original = globalThis.fetch
   const urls = []
   globalThis.fetch = async url => {

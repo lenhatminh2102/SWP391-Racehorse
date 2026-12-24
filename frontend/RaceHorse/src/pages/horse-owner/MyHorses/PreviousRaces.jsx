@@ -1,5 +1,5 @@
-import { previousRaceLimit } from '../../../../api/horseForm.js'
-import { getHorseRaceHistory } from '../../../../api/horseService.js'
+import { previousRaceLimit } from '../../../../client-api/horseForm.js'
+import { getHorseRaceHistory } from '../../../../client-api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import { getOwnerToday } from '../horseDates.js'

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
-import { admissionShiftLabels, decideAdmissionExam, getAdmission, listAdmissionExamQueue, recordAdmissionExam } from '../../../../api/admissionService.js'
-import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabels, listHorseDocuments } from '../../../../api/horseService.js'
+import { admissionShiftLabels, decideAdmissionExam, getAdmission, listAdmissionExamQueue, recordAdmissionExam } from '../../../../client-api/admissionService.js'
+import { horseHealthStatuses as healthLabels, horseDocumentTypes as documentLabels, listHorseDocuments } from '../../../../client-api/horseService.js'
 import { paginateVet } from '../../../utils/vetPagination.js'
 import { VetDialog, VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
 import { HorsePhoto } from '../../../features/medical/MedicalFeedback.jsx'

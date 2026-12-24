@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { apiRequest } from '../../../api/httpClient.js'
+import { apiRequest } from '../../../client-api/httpClient.js'
 import { Review } from './Commitment.jsx'
 
 const path = '/api/admissions/commitment'

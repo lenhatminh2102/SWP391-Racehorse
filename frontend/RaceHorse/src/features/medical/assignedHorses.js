@@ -1,4 +1,4 @@
-import { listMedicalHorses } from '../../../api/medicalRecordsService.js'
+import { listMedicalHorses } from '../../../client-api/medicalRecordsService.js'
 import { isAssignedVet } from './medicalRules.js'
 
 // Filter every API page before computing the vet's own counts and pagination.

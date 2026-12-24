@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { packageCatalogUpdateKey } from '../../api/packageCatalogUpdates.js'
-import { readOperations } from '../../api/operationsService.js'
+import { packageCatalogUpdateKey } from '../../client-api/packageCatalogUpdates.js'
+import { readOperations } from '../../client-api/operationsService.js'
 import { useApiQuery } from './useApiQuery.js'
 
 /** guest: bảng giá công khai (GET /api/packages không cần đăng nhập), dùng ở trang chủ. */

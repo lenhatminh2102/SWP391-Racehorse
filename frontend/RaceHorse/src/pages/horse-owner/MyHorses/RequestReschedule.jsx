@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { changeAdmission } from '../../../../api/admissionService.js'
+import { changeAdmission } from '../../../../client-api/admissionService.js'
 import RescheduleSummary from '../../../components/common/RescheduleSummary.jsx'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import { canRequestReschedule, rescheduleProposal, rescheduleReasonLimit } from '../../../features/horses/admissionReschedule.js'

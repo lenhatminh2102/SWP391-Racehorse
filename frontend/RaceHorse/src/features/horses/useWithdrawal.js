@@ -1,4 +1,4 @@
-import { apiRequest } from '../../../api/httpClient.js'
+import { apiRequest } from '../../../client-api/httpClient.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 
 function pendingRequests({ token, id, page, signal }) {

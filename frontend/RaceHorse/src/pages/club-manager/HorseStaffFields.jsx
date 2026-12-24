@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { assignHorseStaff } from '../../../api/horseService.js'
-import { listStaffWorkload } from '../../../api/managerService.js'
+import { assignHorseStaff } from '../../../client-api/horseService.js'
+import { listStaffWorkload } from '../../../client-api/managerService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { Panel, QueryFeedback } from './ManagerPanels.jsx'
 

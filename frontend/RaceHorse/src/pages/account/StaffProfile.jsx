@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { logout } from '../../../api/authService.js'
+import { logout } from '../../../client-api/authService.js'
 import AccountProfile from './AccountProfile.jsx'
 import './StaffProfile.css'
 

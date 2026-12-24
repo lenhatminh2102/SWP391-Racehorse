@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { approveTrainingCancellation, listTrainingCancelRequests, rejectTrainingCancellation } from '../../../api/trainingService.js'
+import { approveTrainingCancellation, listTrainingCancelRequests, rejectTrainingCancellation } from '../../../client-api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { QueryFeedback } from './SessionFeedback.jsx'
 import { formatDate } from './sessionFormat.js'

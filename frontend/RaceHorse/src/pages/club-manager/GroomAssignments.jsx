@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { listManagedStalls, listStaffWorkload } from '../../../api/managerService.js'
+import { listManagedStalls, listStaffWorkload } from '../../../client-api/managerService.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { ManagerIcon } from '../../layouts/ManagerLayout.jsx'

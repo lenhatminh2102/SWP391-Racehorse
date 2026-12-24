@@ -68,7 +68,7 @@ test('manager dashboard uses paged main APIs and displays sections independently
   for (const [request, query] of queries) {
     assert.deepEqual(await request({ token: query.token }), query.data)
   }
-  const { clearReads } = await server.ssrLoadModule('/api/sharedClient.js')
+  const { clearReads } = await server.ssrLoadModule('/client-api/sharedClient.js')
   clearReads()
   responses.set(queue, { totalItems: 789, items: [{ status: 'SUBMITTED' }] })
   for (const status of statuses) {

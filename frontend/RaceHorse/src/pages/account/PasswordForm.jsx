@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { changePassword } from '../../../api/accountSessionService.js'
+import { changePassword } from '../../../client-api/accountSessionService.js'
 import { passwordErrors } from './passwordRules.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 

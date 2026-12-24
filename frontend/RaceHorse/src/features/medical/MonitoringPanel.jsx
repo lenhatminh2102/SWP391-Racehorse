@@ -1,6 +1,6 @@
 import { DailyHistory } from './DailyHealth.jsx'
 import { useState } from 'react'
-import { getCheckWeek } from '../../../api/medicalRecordsService.js'
+import { getCheckWeek } from '../../../client-api/medicalRecordsService.js'
 import { ExamHorse, HorsePhoto, QueryNotice } from './MedicalFeedback.jsx'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
@@ -88,7 +88,7 @@ export default function MonitoringPanel({ token, horse, plan, onExam, onCheck })
       <div className="vet-medical-stack">
         <QueryNotice query={plan} />
         {current?.status === 'WAITING_UNLOCK' && <p className="vet-message vet-warning">Ngựa đã hồi phục. Chọn “Gỡ khóa tập” để kiểm tra phiếu hôm nay và xác nhận mở khóa.</p>}
-        {current?.status === 'REVIEW_REQUIRED' && <p className="vet-message vet-warning">Tái khám để gia hạn, đổi giai đoạn, hẹn ngày hoặc xác nhận hồi phục.</p>}
+        {current?.status === 'REVIEW_REQUIRED' && <p className="vet-message vet-warning">Tái khám để hẹn ngày tiếp theo hoặc xác nhận hồi phục.</p>}
         {active && <div className="vet-actions">
           {onExam && <button type="button" className="vet-button" disabled={future} onClick={onExam}>
             <HorsePhoto horse={horse} />

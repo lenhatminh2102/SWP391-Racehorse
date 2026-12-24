@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { loadAssignedHorses, searchHorses } from '../../../features/medical/assignedHorses.js'
-import { getHorse } from '../../../../api/horseService.js'
+import { getHorse } from '../../../../client-api/horseService.js'
 import { VetIcon, VetPagination } from '../../../components/ui/VetControls.jsx'
 import { ExamHorse, HorsePhoto, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
 import MedicalHistory from '../../../features/medical/MedicalHistory.jsx'
