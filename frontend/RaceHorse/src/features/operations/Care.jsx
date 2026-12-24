@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import HorseServicePackage from '../../components/ui/HorseServicePackage.jsx'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
-import { getHorse } from '../../../api/horseService.js'
+import { getHorse } from '../../../client-api/horseService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { careConfirmation, dietRequest } from '../../../api/operationFields.js'
-import { saveOperation } from '../../../api/operationsService.js'
+import { careConfirmation, dietRequest } from '../../../client-api/operationFields.js'
+import { saveOperation } from '../../../client-api/operationsService.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
 import { Action, DateRange, Field, HorseSelect, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
+import OwnerDiet from './OwnerDiet.jsx'
 import { linkedId, dateLabel, useApprovedHorses, useHorses, useResource } from './resources.js'
 import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, dietChoices } from './workflowRules.js'
 
@@ -256,8 +257,9 @@ function History({ token, user, horse, setHorse }) {
   const reportable = useResource(token, groom && 'incidents/reportable-horses')
   const horses = groom ? reportable : trainer ? club : roster
   const allowed = horse && horses.data?.some(h => String(h.id) === horse)
-  const costs = horseCostPath(user.role, horse, to || from)
-  const tasks = useResource(token, allowed && careLogPath(horse, page, from, to))
+  // Owners follow what they owe under Thanh toán; food is part of the package.
+  const costs = !owner && horseCostPath(user.role, horse, to || from)
+  const tasks = useResource(token, !owner && allowed && careLogPath(horse, page, from, to))
   const diets = useResource(token, !groom && allowed && 'horses/' + horse + '/diet-plans')
   return <>
     <div className="op-tools">
@@ -265,7 +267,7 @@ function History({ token, user, horse, setHorse }) {
       {allowed && <HorseServicePackage token={token} horseId={horse} />}
       {allowed && costs && <a className="op-link" href={costs}>Xem chi phí theo tháng</a>}
     </div>
-    {owner && !horse && <p className="op-muted">Chọn ngựa để xem khẩu phần và nhật ký chăm sóc.</p>}
+    {owner && !horse && <p className="op-muted">Chọn ngựa để xem khẩu phần và bữa ăn theo ngày, tuần, tháng.</p>}
     {horse && horses.data && !allowed && <p role="alert">Ngựa này không thuộc danh sách bạn được xem.</p>}
     {allowed && <>
       {!groom && <>
@@ -273,6 +275,7 @@ function History({ token, user, horse, setHorse }) {
         <Records query={diets} rows={owner ? diets.data?.filter(d => d.status === 'ACTIVE') : undefined}
           empty={owner ? 'Ngựa này chưa có khẩu phần đang áp dụng.' : undefined}>{d => <article key={d.id}><div><h3>{d.statusName} · {dateLabel(d.validFrom || d.createdAt)}</h3><Quantities items={d.items} /></div></article>}</Records>
       </>}
+      {owner ? <OwnerDiet key={horse} token={token} horse={horse} /> : <>
       <h2>Nhật ký</h2>
       <div className="op-tools">
         <DateRange from={from} to={to} onChange={(a, b) => { setRange([a, b]); setPage(0) }} />
@@ -285,6 +288,7 @@ function History({ token, user, horse, setHorse }) {
           {t.doneAt && <small>Đã xác nhận lúc {dateLabel(t.doneAt)}</small>}
         </div>
       </article>}</Records>
+      </>}
     </>}
   </>
 }

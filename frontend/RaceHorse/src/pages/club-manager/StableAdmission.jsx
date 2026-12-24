@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { changeAdmission } from '../../../api/admissionService.js'
+import { changeAdmission } from '../../../client-api/admissionService.js'
 import { QueryFeedback, Status } from './ManagerPanels.jsx'
 import StallSelect from './StallSelect.jsx'
 import { canAdmit, stallChoices } from './stallRules.js'

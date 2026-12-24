@@ -40,7 +40,7 @@ export function mapOwnerHorse(horse) {
   const age = calculateHorseAge(horse.birthDate || '')
   return {
     apiId: horse.id,
-    id: horse.code || `HR-${String(horse.id).padStart(4, '0')}`,
+    id: horse.code || 'Chưa cấp mã',
     name: horse.name,
     photo: horse.photoUrl || '',
     breed: breedLabels[horse.breed] || horse.breed || 'Chưa cập nhật',
@@ -140,14 +140,16 @@ export async function getEditableOwnerHorse(id, token, user) {
   return { horse, admission }
 }
 
-export async function submitOwnerHorse(id, admissionId) {
+export async function submitOwnerHorse(id, admissionId, version) {
   const token = getAccessToken()
   if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
   const documents = await listHorseDocuments({ id, token })
   if (!hasRegistrationDocument(documents, admissionId)) throw new Error(registrationDocumentRequired)
-  if (admissionId != null) return changeAdmission({ id: admissionId, token, action: 'submit' })
+  if (!version) throw new Error('Cần xác nhận cam kết trước khi nộp.')
+  const body = { confirmed: true, version }
+  if (admissionId != null) return changeAdmission({ id: admissionId, token, action: 'submit', body })
   const profile = await getOwnerProfile()
   if (!profile.complete) throw new Error('Bổ sung địa chỉ và CCCD hoặc mã số thuế trong hồ sơ chủ ngựa trước khi nộp.')
-  return apiRequest(`/api/horses/${id}/submit`, { method: 'POST', token })
+  return apiRequest(`/api/horses/${id}/submit`, { method: 'POST', token, body })
 }
 

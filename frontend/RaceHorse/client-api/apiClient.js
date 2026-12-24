@@ -1,3 +1,4 @@
+import { sharedClient } from './sharedClient.js'
 import { API_BASE_URL } from './httpClient.js'
 import { invalidateSession } from './sessionStore.js'
 
@@ -8,7 +9,9 @@ export function apiAssetUrl(path) {
   return `${API_BASE_URL}/${path.replace(/^\/+/, '')}`
 }
 
-export async function apiRequest(path, { token, body, responseType, ...options } = {}) {
+export const apiRequest = sharedClient(sendRequest, 'apiClient')
+
+async function sendRequest(path, { token, body, responseType, ...options } = {}) {
   const headers = new Headers(options.headers)
   const formData = body instanceof FormData
   if (token) headers.set('Authorization', `Bearer ${token}`)

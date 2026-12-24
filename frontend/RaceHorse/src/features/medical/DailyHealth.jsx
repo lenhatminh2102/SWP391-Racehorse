@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { apiRequest } from '../../../api/httpClient.js'
+import { apiRequest } from '../../../client-api/httpClient.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { findings } from './monitoring.js'
 import { medicalDate } from './medicalRules.js'

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { getAccessToken } from '../../../api/authService.js'
-import { getOwnerRegistrationStatus } from '../../../api/horseForm.js'
-import { horseRegistrationStatuses } from '../../../api/horseService.js'
+import { getAccessToken } from '../../../client-api/authService.js'
+import { getOwnerRegistrationStatus } from '../../../client-api/horseForm.js'
+import { horseRegistrationStatuses } from '../../../client-api/horseService.js'
 import DashboardShell from '../../layouts/DashboardShell.jsx'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
 import { ownerClubHorsesPath } from '../../routes/workspaceRoutes.js'
@@ -29,7 +29,8 @@ const registrationTone = { APPROVED: 'ready', SUBMITTED: 'watch', REJECTED: 'dan
 
 export function RegistrationBadge({ status, admission }) {
   const registrationStatus = getOwnerRegistrationStatus(status, admission)
-  const label = admission?.status === 'CANCELLED' ? admission.statusLabel || 'Đã hủy'
+  const label = admission?.status === 'RETURNED' ? 'Cần bổ sung hồ sơ'
+    : admission?.status === 'CANCELLED' ? admission.statusLabel || 'Đã hủy'
     : registrationStatus === 'SUBMITTED'
     ? (admission?.status !== 'SUBMITTED' && admission?.statusLabel) || 'Đang chờ duyệt'
     : horseRegistrationStatuses[registrationStatus] || 'Chưa cập nhật'

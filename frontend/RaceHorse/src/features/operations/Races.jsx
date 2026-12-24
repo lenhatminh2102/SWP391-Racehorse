@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { raceResult } from '../../../api/operationFields.js'
-import { saveOperation } from '../../../api/operationsService.js'
+import { raceResult } from '../../../client-api/operationFields.js'
+import { saveOperation } from '../../../client-api/operationsService.js'
 import { Action, DateRange, Field, HorseSelect, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
 import { linkedId, dateLabel, money, useApprovedHorses, useResource } from './resources.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { getHorseRaceHistory } from '../../../api/horseService.js'
+import { getHorseRaceHistory } from '../../../client-api/horseService.js'
 import { horseCostPath, canDecide, entryListPath, raceListPath, isUpcoming } from './workflowRules.js'
 
 const surfaces = [['TURF','Cỏ'],['DIRT','Đất'],['SYNTHETIC','Nhân tạo'],['SAND','Cát']]

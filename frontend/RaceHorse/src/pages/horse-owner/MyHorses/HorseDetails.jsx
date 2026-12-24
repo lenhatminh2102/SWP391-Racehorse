@@ -1,14 +1,16 @@
+import { Commitment } from '../../../features/horses/Commitment.jsx'
+import { Withdrawal } from '../../../features/horses/Withdrawal.jsx'
 import { useEffect, useRef, useState } from 'react'
 import ServicePackageBadge from '../../../components/ui/ServicePackageBadge.jsx'
-import { admissionShiftLabels, changeAdmission, getAdmission } from '../../../../api/admissionService.js'
-import { canDeleteOwnerHorse, canAmendOwnerHorse, isAdmittedOwnerHorse } from '../../../../api/horseForm.js'
+import { admissionShiftLabels, changeAdmission, getAdmission } from '../../../../client-api/admissionService.js'
+import { canDeleteOwnerHorse, canAmendOwnerHorse, isAdmittedOwnerHorse } from '../../../../client-api/horseForm.js'
 import {
   getHorse, getHorseReview, horseBreeds, horseHealthStatuses, horseLifeStatuses,
   horseSexes,
-} from '../../../../api/horseService.js'
+} from '../../../../client-api/horseService.js'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { canRequestReschedule } from '../../../features/horses/admissionReschedule.js'
-import { readOperations } from '../../../../api/operationsService.js'
+import { readOperations } from '../../../../client-api/operationsService.js'
 import { getOwnerToday } from '../horseDates.js'
 import { VetIcon } from '../../../components/ui/VetControls.jsx'
 import HorsePortrait from '../HorsePortrait.jsx'
@@ -73,7 +75,7 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
   const dossier = review.data
   const editableByOwner = admissionId == null && !review.error && canAmendOwnerHorse(horse, user, dossier)
   const editable = !review.loading && editableByOwner
-  const resubmitting = horse?.registrationStatus === 'REJECTED' && dossier?.status !== 'RETURNED'
+  const resubmitting = horse?.registrationStatus === 'REJECTED' || dossier?.status === 'RETURNED'
   const ownsAdmission = user?.role === 'HORSE_OWNER' && (dossier?.owner?.id ?? horse?.ownerId) === user.id
   const canCancel = !review.loading && !review.error && ownsAdmission && cancellableStatuses.includes(dossier?.status)
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -212,6 +214,8 @@ export default function HorseDetails({ id, admissionId, token, user, horses, onE
         </section>}
         <section className="owner-detail-card owner-detail-admission" aria-labelledby="owner-detail-admission">
           <h2 id="owner-detail-admission"><VetIcon name="calendar" />Tiến độ nhập chuồng</h2>
+          {dossier && <Commitment key={dossier.id} token={token} dossier={dossier} />}
+          {user?.role === 'HORSE_OWNER' && horse?.lifeStatus === 'ACTIVE' && <Withdrawal token={token} id={id} />}
           {review.loading && <p role="status">Đang tải tiến độ nhập chuồng…</p>}
           {review.error && <div role="alert"><p>{review.error.message}</p><button type="button" className="owner-secondary-button" onClick={review.reload}>Thử lại</button></div>}
           {!review.loading && !review.error && !dossier && <p>{horse?.registrationStatus === 'SUBMITTED'

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
-import { getTrainingSimulation, listHorseSimulations } from '../../../api/trainingService.js'
+import { getTrainingSimulation, listHorseSimulations } from '../../../client-api/trainingService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { OwnerPagination, QueryFeedback } from './SessionFeedback.jsx'
 import { formatDate } from './sessionFormat.js'

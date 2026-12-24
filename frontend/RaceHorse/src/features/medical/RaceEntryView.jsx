@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getRaceEntry, listHorseRaceEntries } from '../../../api/raceEntryService.js'
+import { getRaceEntry, listHorseRaceEntries } from '../../../client-api/raceEntryService.js'
 import { VetIcon, VetPagination } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { DashboardHeading } from '../../layouts/DashboardShell.jsx'

@@ -1,5 +1,6 @@
-import { departureRequest, departureTypes } from '../../../api/operationFields.js'
-import { saveOperation } from '../../../api/operationsService.js'
+import { useWithdrawal } from '../../features/horses/useWithdrawal.js'
+import { departureRequest, departureTypes } from '../../../client-api/operationFields.js'
+import { saveOperation } from '../../../client-api/operationsService.js'
 import { Action, Field, Select, Text } from '../../features/operations/Controls.jsx'
 import { dateLabel } from '../../features/operations/resources.js'
 import { getOwnerToday } from '../horse-owner/horseDates.js'
@@ -19,12 +20,16 @@ function summary(result) {
 }
 
 export default function HorseDeparture({ horse, token, onSaved }) {
+  const query = useWithdrawal(token, horse.id, 0, horse.lifeStatus === 'ACTIVE')
+  const pending = query.data?.items[0]
   if (horse.lifeStatus !== 'ACTIVE') return null
   return <div className="ops op-inline">
+    {pending && <p>Ngày rút dự kiến {pending.withdrawalDate} · {pending.readyForHandover ? 'Có thể bàn giao' : 'Chưa đến hạn'}</p>}
+    {query.error && <button type="button" onClick={query.reload}>Tải lại yêu cầu rút ngựa</button>}
     <Action label="Ghi nhận rời trung tâm" title={'Rời trung tâm · ' + horse.name + ' · ' + horse.code}
       danger confirm="Xác nhận rời trung tâm" onSaved={result => onSaved(summary(result))}
       submit={fields => saveOperation(token, 'horses/' + horse.id + '/departure', 'POST', departureRequest(horse, fields, getOwnerToday()))}>
-      <Select name="type" label="Lý do rời trung tâm" options={departureTypes} />
+      <Select name="type" label="Lý do rời trung tâm" options={departureTypes.filter(([type]) => type !== 'WITHDRAWN' || pending?.readyForHandover)} />
       <Field type="date" name="departureDate" label="Ngày rời" min={horse.admittedAt} max={getOwnerToday()} defaultValue={getOwnerToday()} />
       <Text label="Ghi chú (không bắt buộc)" />
       <p className="op-warning">Hệ thống sẽ giải phóng ô chuồng{horse.stallCode && ' ' + horse.stallCode}, hủy các buổi tập và việc chưa làm từ ngày rời, hủy đăng ký đua sắp tới, đóng giáo án, khẩu phần và lịch phòng ngừa.</p>

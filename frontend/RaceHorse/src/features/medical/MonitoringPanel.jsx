@@ -1,6 +1,6 @@
 import { DailyHistory } from './DailyHealth.jsx'
 import { useState } from 'react'
-import { getCheckWeek } from '../../../api/medicalRecordsService.js'
+import { getCheckWeek } from '../../../client-api/medicalRecordsService.js'
 import { ExamHorse, HorsePhoto, QueryNotice } from './MedicalFeedback.jsx'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'

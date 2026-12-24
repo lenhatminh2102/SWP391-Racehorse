@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
-import { getHorse } from '../../../api/horseService.js'
+import { getHorse } from '../../../client-api/horseService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import HorsePortrait from '../../pages/horse-owner/HorsePortrait.jsx'
-import { saveOperation } from '../../../api/operationsService.js'
-import { announcePackageCatalogUpdate, hasPackagePrices } from '../../../api/packageCatalogUpdates.js'
+import { saveOperation } from '../../../client-api/operationsService.js'
+import { announcePackageCatalogUpdate, hasPackagePrices } from '../../../client-api/packageCatalogUpdates.js'
 import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'
 import {
   catalogPackages, changePackageRequest, chargeMonthPath, dueNotice, feeState, feeSummary, firstMonthCheckout, firstMonthSummary, packageCode,
   paymentReturn, settingsRequest,
-} from '../../../api/packageFields.js'
+} from '../../../client-api/packageFields.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { Action, Field, Notice, Records, Select, Tabs } from './Controls.jsx'
 import { dateLabel, money, useApprovedHorses, useResource } from './resources.js'

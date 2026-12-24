@@ -1,4 +1,4 @@
-import { listStaffWorkload } from '../../../api/managerService.js'
+import { listStaffWorkload } from '../../../client-api/managerService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { Initials, Panel, QueryFeedback, Status } from './ManagerPanels.jsx'
 

@@ -18,9 +18,9 @@ before(async () => {
     optimizeDeps: { noDiscovery: true },
     server: { middlewareMode: true, watch: null, ws: false },
   })
-  training = await server.ssrLoadModule('/api/trainingService.js')
-  horseService = await server.ssrLoadModule('/api/horseService.js')
-  trainingLockService = await server.ssrLoadModule('/api/trainingLockService.js')
+  training = await server.ssrLoadModule('/client-api/trainingService.js')
+  horseService = await server.ssrLoadModule('/client-api/horseService.js')
+  trainingLockService = await server.ssrLoadModule('/client-api/trainingLockService.js')
 })
 
 after(async () => {
@@ -98,7 +98,16 @@ for (const [name, method, path, options, body] of cases) {
     const [url, request] = fetch.mock.calls[0].arguments
     assert.equal(url, baseUrl + path)
     assert.equal(request.method ?? 'GET', method)
-    assert.equal(request.signal, signal)
+    if (method === 'GET') {
+      // Shared reads own a transport signal. The caller must still be able to cancel its subscription.
+      assert.equal(request.signal.aborted, false)
+      const cancelled = new AbortController()
+      cancelled.abort()
+      await assert.rejects(training[name]({ ...options, token: 'test-token', signal: cancelled.signal }), { name: 'AbortError' })
+      assert.equal(fetch.mock.callCount(), 1)
+    } else {
+      assert.equal(request.signal, signal)
+    }
     assert.equal(request.headers.get('authorization'), 'Bearer test-token')
     assert.equal(request.headers.get('content-type'), body === undefined ? null : 'application/json')
     assert.equal(request.body, body === undefined ? undefined : JSON.stringify(body))

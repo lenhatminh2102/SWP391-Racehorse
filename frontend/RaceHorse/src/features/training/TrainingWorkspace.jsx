@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
-import { getHorse } from '../../../api/horseService.js'
+import { getHorse } from '../../../client-api/horseService.js'
 import StaffProfile from '../../pages/account/StaffProfile.jsx'
 import stablePhoto from '../../assets/images/pexels-1996333.jpg'
-import { listOwnerClubHorses } from '../../../api/ownerService.js'
-import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listOwnerTrainingSessions, listThresholdAlerts, listUncoveredHorses, getWeeklyReport } from '../../../api/trainingService.js'
+import { listOwnerClubHorses } from '../../../client-api/ownerService.js'
+import { getHorseFitness, getTrainingDashboard, handleThresholdAlert, listAllClubTrainingHorses, listClubTrainingHorses, listPendingTrainingVitals, listOwnerTrainingSessions, listThresholdAlerts, listUncoveredHorses, getWeeklyReport } from '../../../client-api/trainingService.js'
 import AdmissionNotifications from '../../components/common/AdmissionNotifications.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
-import { reportLines, reportLocked, shiftWeek } from '../../../api/weeklyReportFields.js'
+import { reportLines, reportLocked, shiftWeek } from '../../../client-api/weeklyReportFields.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { useDashboardNavigation } from '../../routes/dashboardNavigation.js'
 import DashboardShell, { DashboardHeading, DashboardMetrics } from '../../layouts/DashboardShell.jsx'
@@ -536,6 +536,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   }
 
   function createPlanFor(id) {
+    roster.reload()
     navigate('plans')
     setSelectedPlanId(null)
     setCreatePlanHorseId(id)
@@ -599,7 +600,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
       {(needsRoster || (trainer && ['plans', 'alerts'].includes(view))) && <QueryNotice query={roster} text="Đang tải danh sách ngựa phụ trách…" />}
       {view === 'assignment' && role === 'CLUB_MANAGER' && <ManagerTraining token={token} />}
       {view === 'overview' && scopeReady && <TrainingOverview token={token} onSession={openSession} onHorse={openFitness} onSchedule={() => navigate('schedule')} onAlerts={() => navigate('alerts')} onCreatePlan={createPlanFor} assignedHorses={assignedHorses} assignedHorseIds={assignedHorseIds} personal={personal} />}
-      {view === 'plans' && (!owner || horse) && <TrainingPlans key={owner ? horse.apiId : personal ? 'mine' : 'club'} ownerHorse={horse} token={token} role={role} userId={userId} filterTrainerId={personal ? userId : undefined} assignedHorses={assignedHorses} availableHorses={personal ? assignedHorses : roster.data} initialCreateHorseId={createPlanHorseId} onSession={openSession} onHorse={openFitness} onAddSession={startScheduling} refreshKey={refreshKey} selectedPlanId={selectedPlanId} onPlanChange={setSelectedPlanId} />}
+      {view === 'plans' && (!owner || horse) && <TrainingPlans key={owner ? horse.apiId : personal ? 'mine' : 'club'} ownerHorse={horse} token={token} role={role} userId={userId} filterTrainerId={personal ? userId : undefined} assignedHorses={assignedHorses} reloadHorses={roster.reload} availableHorses={personal ? assignedHorses : roster.data} initialCreateHorseId={createPlanHorseId} onSession={openSession} onHorse={openFitness} onAddSession={startScheduling} refreshKey={refreshKey} selectedPlanId={selectedPlanId} onPlanChange={setSelectedPlanId} />}
       {(view === 'schedule' || view === 'session') && (!owner || horse) && scopeReady && <TrainingSchedule page={ownerPage} setPage={setOwnerPage} ownerHorseId={owner ? displayedHorseId : undefined} token={token} role={role} userId={userId} horseIds={personal ? assignedHorseIds : undefined} sessionId={view === 'session' ? sessionId : null} initialAction={sessionAction} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={owner} />}
       {view === 'cancel-requests' && <TrainingCancelRequests token={token} role={role} onSession={openSession} />}
       {view === 'alerts' && <TrainingAlerts token={token} role={role} horses={roster.data} assignedHorseIds={assignedHorseIds} onSession={openSession} onHorse={openFitness} />}

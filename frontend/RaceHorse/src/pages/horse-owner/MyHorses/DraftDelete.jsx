@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { canDeleteOwnerHorse } from '../../../../api/horseForm.js'
-import { deleteHorse } from '../../../../api/horseService.js'
-import { getEditableOwnerHorse } from '../../../../api/ownerService.js'
+import { canDeleteOwnerHorse } from '../../../../client-api/horseForm.js'
+import { deleteHorse } from '../../../../client-api/horseService.js'
+import { getEditableOwnerHorse } from '../../../../client-api/ownerService.js'
 
 export default function DraftDelete({ id, name, token, user, onDeleted }) {
   const [confirmDelete, setConfirmDelete] = useState(false)

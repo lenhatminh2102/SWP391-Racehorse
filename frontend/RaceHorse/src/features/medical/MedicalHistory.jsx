@@ -2,8 +2,8 @@ import InjuryMap from './InjuryMap.jsx'
 import MedicationSchedule from './MedicationSchedule.jsx'
 import { readInjuries } from './injuryLocations.js'
 import { useEffect, useRef, useState } from 'react'
-import { getHorseMedicalHistory, horseHealthStatuses } from '../../../api/horseService.js'
-import { addMedicalNote, listInjuryLocations, updateMedicalRecord } from '../../../api/medicalRecordsService.js'
+import { getHorseMedicalHistory, horseHealthStatuses } from '../../../client-api/horseService.js'
+import { addMedicalNote, listInjuryLocations, updateMedicalRecord } from '../../../client-api/medicalRecordsService.js'
 import { VetDialog, VetIcon, VetPagination } from '../../components/ui/VetControls.jsx'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
@@ -113,6 +113,7 @@ export function ExamFacts({ entry, injuries = readInjuries(entry), horseId, toke
   const facts = [
     ['Sức khỏe', horseHealthStatuses[entry.healthStatus]], ['Triệu chứng', injuries.symptoms],
     ['Chẩn đoán', injuries.diagnosis], ['Phác đồ', entry.treatmentPlan], ['Đơn thuốc ghi trước đây', entry.prescription],
+    ['Chỉ định Groom', entry.groomChecklist?.join(' · ')],
     ['Vị trí chấn thương', injuries.selected.join(', ')], ['Mức độ', levels[entry.severity]], ['Tái khám', medicalDate(entry.followUpDate)],
     ['Hồi phục', entry.recovered ? 'Đã xác nhận' : null], ['Phí khám', entry.examFee == null ? null : vnd.format(entry.examFee)],
     ['Cân nặng', entry.weightKg == null ? null : `${entry.weightKg} kg`],

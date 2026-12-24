@@ -67,6 +67,59 @@ export function careLogPath(horse, page, from, to) {
   return withParams('horses/' + horse + '/care-log', { page, from, to })
 }
 
+function shiftDay(day, amount) {
+  const date = new Date(day + 'T00:00:00Z')
+  date.setUTCDate(date.getUTCDate() + amount)
+  return date.toISOString().slice(0, 10)
+}
+
+/** The day, Monday-first week or calendar month around a date, with the dates that open the periods beside it. */
+export function dietPeriod(view, day) {
+  if (view === 'day') return { from: day, to: day, previous: shiftDay(day, -1), next: shiftDay(day, 1) }
+  if (view === 'week') {
+    const from = shiftDay(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7))
+    return { from, to: shiftDay(from, 6), previous: shiftDay(from, -7), next: shiftDay(from, 7) }
+  }
+  const from = day.slice(0, 8) + '01'
+  const next = shiftDay(from, 31).slice(0, 8) + '01'
+  return { from, to: shiftDay(next, -1), previous: shiftDay(from, -1).slice(0, 8) + '01', next }
+}
+
+/** What an owner needs to know about one feeding. A changed quantity always counts as a variance. */
+export function mealState(task) {
+  if (task.status === 'MISSED') return { label: 'Bỏ lỡ', attention: true }
+  if (task.status === 'PENDING') return task.overdue ? { label: 'Quá giờ, chưa xác nhận', attention: true } : { label: 'Chưa tới giờ' }
+  const differs = task.items.some(i => i.actualQuantity != null && Number(i.actualQuantity) !== Number(i.plannedQuantity))
+  return differs ? { label: 'Đã ăn, lệch khẩu phần', attention: true } : { label: 'Đã ăn đủ' }
+}
+
+/** Feedings grouped by date (newest first), and planned against eaten for the feedings already due. */
+export function dietReport(tasks) {
+  const feedings = tasks.filter(t => t.taskType === 'FEEDING')
+  const days = new Map()
+  const foods = new Map()
+  const round = value => Math.round(value * 1000) / 1000
+  for (const task of feedings) {
+    days.set(task.taskDate, { ...days.get(task.taskDate), [task.meal]: task })
+    if (task.status === 'PENDING' && !task.overdue) continue
+    for (const item of task.items) {
+      const food = foods.get(item.supplyId) ?? { id: item.supplyId, name: item.supplyName, unit: item.unit, planned: 0, actual: 0 }
+      food.planned = round(food.planned + Number(item.plannedQuantity))
+      food.actual = round(food.actual + Number(item.actualQuantity ?? 0))
+      foods.set(item.supplyId, food)
+    }
+  }
+  return {
+    feedings,
+    days: [...days].map(([date, meals]) => ({ date, meals })).sort((a, b) => b.date.localeCompare(a.date)),
+    foods: [...foods.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+    done: feedings.filter(t => t.status === 'DONE').length,
+    missed: feedings.filter(t => t.status === 'MISSED').length,
+    attention: feedings.filter(t => mealState(t).attention),
+    others: tasks.filter(t => t.taskType !== 'FEEDING'),
+  }
+}
+
 export function raceListPath(page, includePast, from, to) {
   if (from && to && from > to) return null
   return withParams('races', { includePast, page, from, to })

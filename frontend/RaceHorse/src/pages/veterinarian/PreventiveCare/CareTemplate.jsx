@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { saveCareTemplate } from '../../../../api/medicalCareService.js'
+import { saveCareTemplate } from '../../../../client-api/medicalCareService.js'
 import { VetDialog } from '../../../components/ui/VetControls.jsx'
 import { MedicalError } from '../../../features/medical/MedicalFeedback.jsx'
 import { templatePayload } from './careRules.js'

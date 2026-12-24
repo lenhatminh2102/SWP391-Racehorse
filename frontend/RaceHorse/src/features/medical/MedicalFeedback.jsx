@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiAssetUrl } from '../../../api/apiClient.js'
-import { horseHealthStatuses } from '../../../api/horseService.js'
+import { apiAssetUrl } from '../../../client-api/apiClient.js'
+import { horseHealthStatuses } from '../../../client-api/horseService.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 
 export function DetailBack({ label, onClick }) {

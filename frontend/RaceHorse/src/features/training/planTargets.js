@@ -1,5 +1,5 @@
-import { packageLabel, servicePackages } from '../../../api/packageFields.js'
-import { defaultRules } from './trainingRules.js'
+import { packageLabel, servicePackages } from '../../../client-api/packageFields.js'
+import { defaultRules, trainingRestriction } from './trainingRules.js'
 
 export const packageCodes = Object.keys(servicePackages)
 const weeklyLimit = 14
@@ -11,6 +11,11 @@ export function compareTemplates(a, b) {
 
 export function horsePackageLabel(code) {
   return packageCodes.includes(code) ? packageLabel(code) : 'Chưa rõ gói'
+}
+
+export function canCreatePlanForHorse(horse) {
+  return horse.initialPackagePaid === true && packageCodes.includes(horse.servicePackage)
+    && !trainingRestriction(horse)
 }
 
 export function canApplyTemplate(template, horsePackage, recoveryRequired = false) {

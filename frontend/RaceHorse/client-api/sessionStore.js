@@ -1,3 +1,5 @@
+import { clearReads } from './sharedClient.js'
+
 export const AUTH_SESSION_KEY = 'racehorse.auth.session'
 export const SESSION_INVALIDATED_EVENT = 'racehorse:session-invalidated'
 
@@ -25,6 +27,7 @@ export function saveSession({ token, expiresAt }) {
     throw new Error('Phiên đăng nhập không hợp lệ hoặc đã hết hạn.')
   }
   try {
+    clearReads()
     window.localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ token, expiresAt }))
   } catch {
     throw new Error('Vui lòng bật lưu trữ của trình duyệt để đăng nhập.')
@@ -34,5 +37,6 @@ export function saveSession({ token, expiresAt }) {
 export function invalidateSession(token) {
   if (!token || readStoredSession()?.token !== token) return
   window.localStorage.removeItem(AUTH_SESSION_KEY)
+  clearReads()
   window.dispatchEvent(new Event(SESSION_INVALIDATED_EVENT))
 }

@@ -1,4 +1,4 @@
-import { listInjuryLocations } from '../../../api/medicalRecordsService.js'
+import { listInjuryLocations } from '../../../client-api/medicalRecordsService.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { QueryNotice } from './MedicalFeedback.jsx'
 

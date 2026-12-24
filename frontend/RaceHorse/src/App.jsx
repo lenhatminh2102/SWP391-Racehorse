@@ -1,7 +1,7 @@
-import { lazy, useEffect, useRef, useState } from 'react'
-import { restoreSession } from '../api/accountSessionService.js'
-import { getAdmission } from '../api/admissionService.js'
-import { getCurrentSession, SESSION_INVALIDATED_EVENT } from '../api/sessionStore.js'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { restoreSession } from '../client-api/accountSessionService.js'
+import { getAdmission } from '../client-api/admissionService.js'
+import { getCurrentSession, SESSION_INVALIDATED_EVENT } from '../client-api/sessionStore.js'
 import Home from './pages/Home/Home.jsx'
 import Login from './pages/auth/Login/Login.jsx'
 import Register from './pages/auth/Register/Register.jsx'
@@ -26,6 +26,7 @@ import { DashboardNavigation, useDashboardNavigation } from './routes/dashboardN
 
 const VetLayout = lazy(() => import('./layouts/VetLayout.jsx'))
 const ManagerWorkspace = lazy(() => import('./pages/club-manager/ManagerWorkspace.jsx'))
+const ManagerDashboard = lazy(() => import('./pages/club-manager/ManagerDashboard.jsx'))
 const TrainingWorkspace = lazy(() => import('./features/training/TrainingWorkspace.jsx'))
 const Operations = lazy(() => import('./features/operations/Operations.jsx'))
 const IncidentWorkspace = lazy(() => import('./features/medical/IncidentWorkspace.jsx'))
@@ -43,6 +44,7 @@ const managerPages = {
   '/manager/settings/medical-care': 'medical-care',
   '/manager': 'dashboard',
   '/manager/dashboard': 'dashboard',
+  '/manager/commitment': 'commitment',
   '/manager/horses': 'horses',
   '/manager/stalls': 'stalls',
   '/manager/grooms': 'grooms',
@@ -189,7 +191,11 @@ export default function App() {
     if (sessionError?.token === token) {
       return <main><p role="alert">{sessionError.message}</p><button type="button" onClick={() => window.location.reload()}>Thử lại</button></main>
     }
-    return <PageLoading />
+    // Resolve the lazy view alongside authentication without passing credentials yet.
+    return <>
+      <PageLoading />
+      {managerPages[path] === 'dashboard' && <Suspense fallback={null}><ManagerDashboard /></Suspense>}
+    </>
   }
 
   if (user?.mustChangePassword && path !== '/change-password') {
@@ -330,7 +336,11 @@ function DashboardRoutes({ path, session, onUserChange }) {
       return <Redirect to={`/login?${query}`} />
     }
     return user.role === 'CLUB_MANAGER'
-      ? <ManagerLayout user={user} token={token} page={managerPage}><ManagerWorkspace page={managerPage} user={user} session={session} /></ManagerLayout>
+      ? <ManagerLayout user={user} token={token} page={managerPage}>
+          {managerPage === 'dashboard'
+            ? <ManagerDashboard token={token} />
+            : <ManagerWorkspace page={managerPage} user={user} session={session} />}
+        </ManagerLayout>
       : <Redirect to={getLoginDestination(user.role) || '/'} />
   }
 

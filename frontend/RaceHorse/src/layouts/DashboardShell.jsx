@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useId, useRef, useState } from 'react'
-import { logout } from '../../api/authService.js'
+import { logout } from '../../client-api/authService.js'
 import { useDashboardNavigation } from '../routes/dashboardNavigation.js'
 import { getAdmissionRoute, getRaceEntryId } from '../routes/workspaceRoutes.js'
 import { PageLoading } from '../hooks/useLoadingIndicator.js'

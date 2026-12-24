@@ -1,9 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canAmendOwnerHorse } from '../api/horseForm.js'
+import { canAmendOwnerHorse } from '../client-api/horseForm.js'
 import { getLoginDestination, getMedicalNotificationPath, operationRole } from '../src/routes/workspaceRoutes.js'
 import { injuryFields, readInjuries } from '../src/features/medical/injuryLocations.js'
 import { admissionProgressLabel, canAdmit } from '../src/pages/club-manager/stallRules.js'
+
+test('only the manager can return to the commitment editor after login', () => {
+  const path = '/manager/commitment'
+  assert.equal(getLoginDestination('CLUB_MANAGER', path), path)
+  for (const role of ['HORSE_OWNER', 'GROOM', 'HEAD_TRAINER', 'VETERINARIAN']) {
+    assert.notEqual(getLoginDestination(role, path), path)
+  }
+})
 
 test('operation links take only the appropriate role to an actionable page', () => {
   assert.equal(getMedicalNotificationPath('/diet-plans/11', 'VETERINARIAN'), '/medical/daily?diet=11')

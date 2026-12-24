@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canEditOwnerHorse, isAdmittedOwnerHorse, latestOwnerAdmissions } from '../api/horseForm.js'
-import { hasRegistrationDocument } from '../api/ownerRegistrationDocuments.js'
+import { canEditOwnerHorse, isAdmittedOwnerHorse, latestOwnerAdmissions } from '../client-api/horseForm.js'
+import { hasRegistrationDocument } from '../client-api/ownerRegistrationDocuments.js'
 
 const owner = { id: 7, role: 'HORSE_OWNER' }
 const draft = { ownerId: owner.id, registrationStatus: 'DRAFT' }

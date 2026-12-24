@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { getUnreadNotificationCount, listNotifications, markNotificationRead, vetBell } from '../../../api/notificationService.js'
+import { getUnreadNotificationCount, listNotifications, markNotificationRead, vetBell } from '../../../client-api/notificationService.js'
 import { getAdmissionRoute, getMedicalNotificationPath } from '../../routes/workspaceRoutes.js'
 import { trainingNotificationPath } from '../../features/training/trainingRules.js'
 import { VetIcon, VetPagination } from '../ui/VetControls.jsx'

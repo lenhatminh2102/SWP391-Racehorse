@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiRequest } from '../../../api/apiClient.js'
+import { apiRequest } from '../../../client-api/apiClient.js'
 import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
 import { destination, groomGroups, labels, move, projected, vetWeek, vietnamToday, week } from './schedule.js'
 import './StaffSchedule.css'

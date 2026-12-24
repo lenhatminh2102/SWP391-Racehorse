@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { assignStallGroom } from '../../../api/managerService.js'
+import { assignStallGroom } from '../../../client-api/managerService.js'
 import { VetIcon } from '../../components/ui/VetControls.jsx'
 import { Initials, QueryFeedback } from './ManagerPanels.jsx'
 import { groomLabel } from './stallRules.js'

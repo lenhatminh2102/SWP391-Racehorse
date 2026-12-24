@@ -1,6 +1,8 @@
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { filterStalls, groomLabel } from '../src/pages/club-manager/stallRules.js'
 
@@ -23,10 +25,23 @@ before(async () => {
     optimizeDeps: { noDiscovery: true },
     server: { middlewareMode: true, watch: null, ws: false },
   })
-  const manager = await server.ssrLoadModule('/api/managerService.js')
+  const manager = await server.ssrLoadModule('/client-api/managerService.js')
   assignStallGroom = manager.assignStallGroom
 })
 after(() => server?.close())
+
+test('stall selector supports both available stalls and detailed admission stalls', async () => {
+  const { default: StallSelect } = await server.ssrLoadModule('/src/pages/club-manager/StallSelect.jsx')
+  const stalls = [
+    { id: 23, code: 'B-01', areaName: 'Khu B', groomName: 'Minh' },
+    { ...vacant, area: { ...area, quarantine: true }, status: 'RESERVED' },
+    { id: 24, code: 'C-01' },
+  ]
+  const html = renderToStaticMarkup(createElement(StallSelect, { stalls, value: '23', onChange() {} }))
+  assert.ok(html.includes('B-01 · Khu B · Minh'))
+  assert.ok(html.includes('A-02 · Khu A · Cách ly · Giữ cho hồ sơ này'))
+  assert.ok(html.includes('C-01</option>'))
+})
 
 test('stall filters combine groom ID, area, horse, groom name and status', () => {
   const other = { ...stall, id: 23, code: 'B-01', area: { id: 8 }, groomId: 9 }

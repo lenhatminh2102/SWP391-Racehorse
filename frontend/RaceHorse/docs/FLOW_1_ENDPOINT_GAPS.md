@@ -67,12 +67,12 @@ Các kết luận dựa trên controller, DTO, service backend và mã frontend.
 
 | Mã | Service chứa lời gọi API | Màn hình cần nối thao tác |
 | --- | --- | --- |
-| F1-01 | [horseService.js](../api/horseService.js) | [MyHorses.jsx](../src/pages/horse-owner/MyHorses/MyHorses.jsx): thêm form tạo mới |
-| F1-02 | [horseService.js](../api/horseService.js) | [HorseRegistration.jsx](../src/pages/horse-owner/MyHorses/HorseRegistration.jsx): thêm upload mới khi chưa có giấy tờ |
-| F1-03 | [managerService.js](../api/managerService.js) | [LiveHorsesPage.jsx](../src/pages/club-manager/LiveHorsesPage.jsx): thêm thao tác chuyển thú y |
-| F1-04 | [admissionService.js](../api/admissionService.js) | [AdmissionExams.jsx](../src/pages/veterinarian/AdmissionExams/AdmissionExams.jsx): thêm form ghi lần khám |
+| F1-01 | [horseService.js](../client-api/horseService.js) | [MyHorses.jsx](../src/pages/horse-owner/MyHorses/MyHorses.jsx): thêm form tạo mới |
+| F1-02 | [horseService.js](../client-api/horseService.js) | [HorseRegistration.jsx](../src/pages/horse-owner/MyHorses/HorseRegistration.jsx): thêm upload mới khi chưa có giấy tờ |
+| F1-03 | [managerService.js](../client-api/managerService.js) | [LiveHorsesPage.jsx](../src/pages/club-manager/LiveHorsesPage.jsx): thêm thao tác chuyển thú y |
+| F1-04 | [admissionService.js](../client-api/admissionService.js) | [AdmissionExams.jsx](../src/pages/veterinarian/AdmissionExams/AdmissionExams.jsx): thêm form ghi lần khám |
 
-Các lời gọi mới tiếp tục dùng `apiRequest()` trong [apiClient.js](../api/apiClient.js).
+Các lời gọi mới tiếp tục dùng `apiRequest()` trong [apiClient.js](../client-api/apiClient.js).
 
 ### Hợp đồng cần dùng khi tích hợp
 

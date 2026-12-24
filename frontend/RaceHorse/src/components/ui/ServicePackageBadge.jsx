@@ -1,4 +1,4 @@
-import { servicePackages } from '../../../api/packageFields.js'
+import { servicePackages } from '../../../client-api/packageFields.js'
 import './ServicePackageBadge.css'
 
 export default function ServicePackageBadge({ code, label, full = false, fallback = null }) {
