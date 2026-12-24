@@ -13,7 +13,7 @@ import MonitoringPanel from '../../../features/medical/MonitoringPanel.jsx'
 import ExamHistoryPage from './ExamHistoryPage.jsx'
 import { LockDetails } from '../TrainingLocks/TrainingLockWorkspace.jsx'
 import { isAssignedVet, medicalDate } from '../../../features/medical/medicalRules.js'
-import { slotTiming } from '../../../features/medical/monitoring.js'
+import { appointmentTiming as getAppointmentTiming } from '../../../features/medical/monitoring.js'
 import { useDailyExam } from '../../../features/medical/useDailyExam.js'
 
 import { HorsePhoto, QueryNotice } from '../../../features/medical/MedicalFeedback.jsx'
@@ -79,7 +79,7 @@ function MonitoringPage({ vetId, token, horseId, view }) {
   const horse = assigned ? query.data : null
   const showLock = reviewLock && horse?.trainingLocked === true
   const appointment = plan.data?.followUpDate
-  const appointmentTiming = appointment && slotTiming(appointment, plan.data.shiftType)
+  const appointmentTiming = appointment && getAppointmentTiming(appointment, plan.data.shiftType)
   const canExamine = horse?.lifeStatus === 'ACTIVE' && String(horse.id) === String(horseId)
     && daily.data && !todayExam && (exam || !daily.loading)
     && plan.data && appointmentTiming !== 'future' && !['CLOSED', 'WAITING_UNLOCK'].includes(plan.data.status)
@@ -111,7 +111,7 @@ function MonitoringPage({ vetId, token, horseId, view }) {
     {message && <p role="status" className="vet-message">{message}</p>}
     {horse && <>
       {!showLock && appointmentTiming === 'future' && <p className="vet-message" role="status">
-        Chưa đến ca tái khám ngày {medicalDate(appointment)}. Bạn có thể xem lịch và phiếu cũ.
+        Chưa đến lịch tái khám ngày {medicalDate(appointment)}. Bạn có thể xem lịch và phiếu cũ.
       </p>}
       {exam && daily.data && !todayExam && !canExamine && appointmentTiming !== 'future' && !plan.loading && !queue.loading && !plan.error && !queue.error &&
         <p className="vet-message vet-warning" role="status">{horse.name} hiện không có đợt điều trị đang mở để ghi tái khám.</p>}
@@ -135,11 +135,12 @@ function MonitoringPage({ vetId, token, horseId, view }) {
           onExam={canExamine ? () => setExam(true) : null} />}
     </>}
     {canExamine && exam && <ClinicalExamForm key={horseId} token={token} horse={horse}
-      appointment={appointment} overdueDate={appointmentTiming === 'past' ? appointment : null} onClose={closeExam} onRefresh={refresh}
-      onSaved={(record, checkLock) => {
+      overdueDate={appointmentTiming === 'past' ? appointment : null} onClose={closeExam} onRefresh={refresh}
+      onSaved={(record, checkLock, unlocked) => {
         closeExam()
         setReviewLock(checkLock)
-        setMessage(record.recovered ? 'Đã ghi nhận hồi phục.' : 'Đã lưu kết quả tái khám.')
+        setMessage(unlocked ? 'Đã ghi nhận hồi phục và gỡ khóa huấn luyện.' :
+          record.recovered ? 'Đã ghi nhận hồi phục.' : 'Đã lưu kết quả tái khám.')
         refresh()
       }} />}
   </div>

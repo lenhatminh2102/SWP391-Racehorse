@@ -65,6 +65,11 @@ export function slotTiming(date, shift, today = getOwnerToday(), nowShift = curr
   return shift === 'AFTERNOON' ? 'future' : 'past'
 }
 
+export function appointmentTiming(date, shift, today = getOwnerToday(), now = new Date()) {
+  if (date === today && shift === 'MORNING' && Number(hourFormatter.format(now)) < 8) return 'future'
+  return slotTiming(date, shift, today, currentShift(now))
+}
+
 export function missedChecks(day, today = getOwnerToday(), now = new Date()) {
   if (!day) return []
   if (day.shifts?.length) {
@@ -76,23 +81,13 @@ export function missedChecks(day, today = getOwnerToday(), now = new Date()) {
   return [{ shift: day.shift }]
 }
 
-export function readMonitoring(form, recovered, optional, today = getOwnerToday()) {
-  const mode = recovered ? 'NONE' : form.get('mode')
-  if (!Object.hasOwn(modes, mode) || (mode === 'NONE' && !optional && !recovered)) throw new Error('Chọn kế hoạch theo dõi.')
-  if (mode === 'NONE') return { monitoring: { mode }, followUpDate: null }
-  const appointment = mode === 'APPOINTMENT'
-  const start = form.get(appointment ? 'followUpDate' : 'startDate')
-  if (!start || start < today || !new Date(start).getUTCDay()) throw new Error('Chọn ngày bắt đầu hoặc ngày hẹn từ hôm nay, trừ Chủ nhật.')
-  const monitoring = { mode, shiftType: form.get('shiftType') || null, stage: form.get('stage')?.trim() || null, note: form.get('monitorNote')?.trim() || null }
-  if (appointment) return { monitoring, followUpDate: start }
-  const end = form.get('endDate')
-  if (!end || end < start || !shifts[monitoring.shiftType]) throw new Error('Chọn ca và ngày kết thúc không trước ngày bắt đầu.')
-  if (mode === 'INTERVAL') {
-    const interval = Number(form.get('intervalDays'))
-    if (!Number.isInteger(interval) || interval < 2) throw new Error('Chu kỳ phải là số nguyên từ 2 ngày.')
-    monitoring.intervalDays = interval
+export function readFollowUp(form, recovered, today = getOwnerToday()) {
+  if (recovered) return {}
+  const followUpDate = form.get('followUpDate')
+  if (!followUpDate || followUpDate < today || !new Date(followUpDate).getUTCDay()) {
+    throw new Error('Chọn ngày tái khám từ hôm nay, trừ Chủ nhật.')
   }
-  return { monitoring: { ...monitoring, startDate: start, endDate: end }, followUpDate: null }
+  return { followUpDate }
 }
 
 export function checkLabels(values) {

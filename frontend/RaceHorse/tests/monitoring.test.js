@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { activeCheckShift, canRecordCheck, checkBody, checkDay, checkLabels, checkTemplateForSlot, clearanceRecorded, core, currentShift, dueCheck, missedChecks, readMonitoring, slotTiming } from '../src/features/medical/monitoring.js'
+import { activeCheckShift, canRecordCheck, checkBody, checkDay, checkLabels, checkTemplateForSlot, clearanceRecorded, core, currentShift, dueCheck, missedChecks, readFollowUp, slotTiming } from '../src/features/medical/monitoring.js'
 import { vetWeek } from '../src/features/schedule/schedule.js'
 
 const today = '2030-02-11'
 const template = { id: 3, shift: 'MORNING', stage: 'Giai đoạn 1', labels: ['Mục A'] }
 const day = { date: today, horseId: 2, shifts: [{ template, status: 'DUE' }] }
-const plan = data => readMonitoring(new Map(Object.entries(data)), false, false, today)
+const appointment = data => readFollowUp(new Map(Object.entries(data)), false, today)
 
 test('future appointments and later shifts cannot be completed', () => {
   assert.equal(slotTiming('2030-02-12', 'MORNING', today, 'AFTERNOON'), 'future')
@@ -71,22 +71,15 @@ test('late entries belong to their scheduled day and cannot authorize clearance 
   assert.ok(!clearanceRecorded({ history: [{ ...late, checkDate: today }] }, [{ id: 2 }], today, 'AFTERNOON'))
 })
 
-test('recurring plan is bounded, requires a shift and excludes stale appointment fields', () => {
-  const input = { mode: 'INTERVAL', intervalDays: '2', startDate: today, endDate: '2030-02-15', shiftType: 'MORNING', followUpDate: today }
-  const result = plan(input)
-  assert.equal(result.followUpDate, null)
-  assert.equal(result.monitoring.intervalDays, 2)
-  assert.equal(plan({ ...input, mode: 'DAILY' }).monitoring.intervalDays, undefined)
-  for (const patch of [{ intervalDays: '1' }, { intervalDays: '2.5' }, { startDate: '2030-02-17' }, { endDate: '2030-02-10' }, { shiftType: '' }]) {
-    assert.throws(() => plan({ ...input, ...patch }))
+test('new and continuing exams submit only the required follow-up date', () => {
+  assert.deepEqual(appointment({ followUpDate: today, mode: 'INTERVAL', stage: 'old', shiftType: 'MORNING' }), { followUpDate: today })
+  for (const followUpDate of [null, '', '2030-02-09', '2030-02-17', 'invalid']) {
+    assert.throws(() => appointment({ followUpDate }), /ngày tái khám/)
   }
 })
 
-test('appointment date stays at the top level and recovery removes the plan', () => {
-  assert.equal(plan({ mode: 'APPOINTMENT', followUpDate: today }).followUpDate, today)
-  assert.throws(() => plan({ mode: 'APPOINTMENT', followUpDate: '2030-02-17' }))
-  assert.throws(() => plan({ mode: 'NONE' }))
-  assert.deepEqual(readMonitoring(new Map(), true, false), { monitoring: { mode: 'NONE' }, followUpDate: null })
+test('recovery removes the appointment even when a date was selected earlier', () => {
+  assert.deepEqual(readFollowUp(new Map([['followUpDate', today]]), true, today), {})
 })
 
 test('timetable respects template shifts, unplaced work and attention without adding extra checks', () => {
