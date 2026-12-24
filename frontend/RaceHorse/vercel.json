@@ -5,6 +5,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/api/:path*", "destination": "https://swp391-racehorse-be-production.up.railway.app/api/:path*" },
+    { "source": "/uploads/:path*", "destination": "https://swp391-racehorse-be-production.up.railway.app/uploads/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
