@@ -3,6 +3,21 @@ import assert from 'node:assert/strict'
 import * as rules from '../src/features/training/trainingRules.js'
 import { getLoginDestination, getMedicalNotificationPath, getTrainingRole } from '../src/routes/workspaceRoutes.js'
 
+test('restoring a closed plan requires the current trainer, a new interval and at least seven days', () => {
+  const old = { horseId: 5, trainerId: 4, status: 'CLOSED', startDate: '2027-01-01', endDate: '2027-01-09' }
+  assert.equal(rules.canRestoreTrainingPlan(old, 'HEAD_TRAINER', 4, []), false)
+  assert.equal(rules.canRestoreTrainingPlan(old, 'HEAD_TRAINER', 6, [{ id: '5' }]), true)
+  assert.equal(rules.canRestoreTrainingPlan(old, 'CLUB_MANAGER', 4), false)
+  assert.equal(rules.canRestoreTrainingPlan({ ...old, status: 'ACTIVE' }, 'HEAD_TRAINER', 4), false)
+  const validate = (start, end) => rules.trainingPlanDateError(start, end, '2027-01-01', old)
+  assert.match(validate('', ''), /hợp lệ/)
+  assert.match(validate('2027-01-01', '2027-02-30'), /hợp lệ/)
+  assert.match(validate('2026-12-31', '2027-01-31'), /hôm nay/)
+  assert.match(validate('2027-01-01', '2027-01-06'), /7 ngày/)
+  assert.match(validate(old.startDate, old.endDate), /thay đổi/)
+  assert.equal(validate('2027-01-01', '2027-01-07'), '')
+})
+
 test('a training plan covers at least seven calendar days including both dates', () => {
   assert.equal(rules.getEarliestTrainingPlanEndDate('2026-12-10'), '2026-12-16')
   assert.equal(rules.getEarliestTrainingPlanEndDate('2026-12-29'), '2027-01-04')

@@ -1,6 +1,5 @@
 import { useTrainingRefresh } from './useTrainingRefresh.js'
 import DeleteTrainerRecord from './DeleteTrainerRecord.jsx'
-import { deleteTrainingPlan } from '../../../client-api/trainingService.js'
 import { getTrainingLockHistory } from '../../../client-api/trainingLockService.js'
 import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'
 import { packageLabel } from '../../../client-api/packageFields.js'
@@ -10,12 +9,14 @@ import { useCallback, useRef, useState } from 'react'
 import {
   closeTrainingPlan,
   createTrainingPlan,
+  deleteTrainingPlan,
+  restoreTrainingPlan,
   getHorseFitness,
   getTrainingPlan,
   listTrainingPlans,
   listTrainingTemplates,
 } from '../../../client-api/trainingService.js'
-import { canCloseTrainingPlan, canManageTrainingPlan, canScheduleTrainingSession, exerciseLabels, sessionTimeRange, getEarliestTrainingPlanEndDate, MIN_TRAINING_PLAN_DAYS, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
+import { canCloseTrainingPlan, canManageTrainingPlan, canRestoreTrainingPlan, trainingPlanDateError, canScheduleTrainingSession, exerciseLabels, sessionTimeRange, getEarliestTrainingPlanEndDate, MIN_TRAINING_PLAN_DAYS, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
 import { useApiQuery } from '../../hooks/useApiQuery.js'
 import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import TrainingTemplates, { PlanEditor } from './TrainingTemplates.jsx'
@@ -108,12 +109,9 @@ function CreatePlan({ token, assignedHorses, reloadHorses, initialHorseId, initi
       setError('Chọn ngựa, mẫu giáo án, ngày bắt đầu và ngày kết thúc.')
       return
     }
-    if (startDate < getOwnerToday()) {
-      setError('Ngày bắt đầu giáo án phải từ hôm nay trở đi.')
-      return
-    }
-    if (endDate < earliestEndDate) {
-      setError(durationHint)
+    const dateError = trainingPlanDateError(startDate, endDate, getOwnerToday())
+    if (dateError) {
+      setError(dateError)
       return
     }
     posting.current = true
@@ -241,9 +239,66 @@ function PlanSessions({ title, sessions, empty, onSession }) {
   )
 }
 
-function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, onClosed, onUpdated, onHorse }) {
+function RestorePlan({ token, plan, onCancel, onRestored }) {
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(null)
+  const posting = useRef(false)
+  const earliest = getEarliestTrainingPlanEndDate(startDate)
+  const today = getOwnerToday()
+  const dateError = trainingPlanDateError(startDate, endDate, today, plan)
+
+  async function submit(event) {
+    event.preventDefault()
+    if (posting.current || dateError) return
+    posting.current = true
+    setPending(true)
+    setError(null)
+    try {
+      await restoreTrainingPlan({ id: plan.id, token, body: { startDate, endDate, version: plan.version } })
+      onRestored()
+    } catch (reason) {
+      setError(reason)
+    } finally {
+      posting.current = false
+      setPending(false)
+    }
+  }
+
+  return <section className="training-panel training-plans-surface" aria-labelledby="restore-plan-title">
+    <h2 id="restore-plan-title">Khôi phục giáo án · {plan.horseName}</h2>
+    <p>{plan.name || plan.templateName} · {dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}</p>
+    <p>Chọn thời gian mới từ hôm nay, tối thiểu {MIN_TRAINING_PLAN_DAYS} ngày tính cả hai ngày đầu và cuối.
+      Lịch sử được giữ lại. Các buổi cũ chưa tập sẽ bị hủy và bạn cần xếp lịch mới.</p>
+    <PlanForm error={error} onSubmit={submit} onDraft={() => setError(null)}>
+      <fieldset disabled={pending}>
+        <label className="training-field">Ngày bắt đầu mới
+          <PlanControl autoFocus type="date" name="startDate" required min={today} value={startDate}
+            onChange={event => setStartDate(event.target.value)} />
+        </label>
+        <label className="training-field">Ngày kết thúc mới
+          <PlanControl type="date" name="endDate" required min={earliest || today} value={endDate}
+            onChange={event => setEndDate(event.target.value)} />
+          {earliest && <small>Sớm nhất ngày {dateLabel(earliest)}</small>}
+        </label>
+      </fieldset>
+      {startDate && (startDate < today || endDate) && dateError && <p role="alert" className="training-error">{dateError}</p>}
+      <PlanError error={error} onReload={onCancel} />
+      <div className="training-plans-actions">
+        <button className="training-button training-button-primary" type="submit" disabled={pending || Boolean(dateError)}>
+          {pending ? 'Đang khôi phục…' : 'Xác nhận khôi phục'}
+        </button>
+        <button className="training-button" type="button" disabled={pending} onClick={onCancel}>Quay lại</button>
+      </div>
+    </PlanForm>
+  </section>
+}
+
+function PlanDetail({ id, token, role, userId, assignedHorses, onBack, onSession, onAddSession, onClosed, onRestored, onDeleted, onUpdated, onHorse }) {
   const rules = useTrainingRules()
   const [editing, setEditing] = useState(false)
+  const [restoring, setRestoring] = useState(null)
   const [confirmClose, setConfirmClose] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -257,9 +312,11 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const source = templates.data?.find(item => sameTrainingId(item.id, plan.templateId))
   const canManage = canManageTrainingPlan(plan, role, userId)
   const canClose = canCloseTrainingPlan(plan, role, userId)
+  const canRestore = canRestoreTrainingPlan(plan, role, userId, assignedHorses)
+  const inProgress = plan?.sessions?.some(session => session.status === 'IN_PROGRESS')
   const today = getOwnerToday()
   const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today, undefined, rules)
-  const checkHealth = showScheduleAction || canManage
+  const checkHealth = showScheduleAction || canManage || canRestore
   const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: checkHealth, keepPreviousData: true })
   useTrainingRefresh(() => {
     if (!checkHealth) return
@@ -287,6 +344,11 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
     }
   }
 
+  if (restoring) {
+    const reload = () => { setRestoring(null); detail.reload() }
+    return <RestorePlan token={token} plan={restoring} onCancel={reload} onRestored={() => { reload(); onRestored() }} />
+  }
+
   if (editing && mayEdit) {
     const reload = () => { setEditing(false); detail.reload() }
     return <section className="training-panel training-plans-surface">
@@ -299,8 +361,9 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
     || (['PLANNED', 'BLOCKED'].includes(session.status) && session.sessionDate >= today)
   const upcoming = plan?.sessions?.filter(isUpcoming) ?? []
   const history = plan?.sessions?.filter((session) => !isUpcoming(session)) ?? []
-  const completedCount = history.filter((session) => session.status === 'DONE').length
-  const plannedCount = plan?.sessions?.filter((session) => session.status !== 'CANCELED').length ?? 0
+  const current = plan?.sessions?.filter(s => s.status !== 'CANCELED' && s.sessionDate >= plan.startDate && s.sessionDate <= plan.endDate) ?? []
+  const completedCount = current.filter(s => s.status === 'DONE').length
+  const plannedCount = current.length
 
   return (
     <section className="training-panel training-plans-surface" aria-labelledby="plan-detail-title">
@@ -338,12 +401,18 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
                 <button type="button" className="training-button" onClick={() => setEditing(true)}>Sửa giáo án</button>}
               {showScheduleAction && <button type="button" className="training-button training-button-primary" onClick={() => onAddSession(plan)} disabled={pending || !fitness.data || Boolean(restriction)}>Thêm buổi tập</button>}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(plan.horseId)} disabled={pending}>Xem thể trạng</button>}
-              {canManage && !confirmClose && plan.sessions?.length === 0 &&
+              {canRestore && <button type="button" className="training-button training-button-primary"
+                disabled={pending || inProgress || !fitness.data || Boolean(restriction) || plan.version == null}
+                onClick={() => { setError(''); setRestoring(plan) }}>Khôi phục giáo án</button>}
+              {!confirmClose && (canRestore || (canManage && plan.sessions?.length === 0)) &&
                 <DeleteTrainerRecord label="Xóa giáo án" subject={planName + ' · ' + plan.horseName} token={token} id={id}
-                  remove={deleteTrainingPlan} onDeleted={onBack} disabled={pending} />}
+                  explanation={plan.sessions?.length ? 'Giữ lại lịch sử tập và sinh hiệu. Các buổi cũ chưa tập sẽ bị hủy.' : undefined}
+                  remove={deleteTrainingPlan} onDeleted={onDeleted} disabled={pending || inProgress} />}
               {canClose && !confirmClose && <button type="button" className="training-button" onClick={() => setConfirmClose(true)}>Đóng giáo án</button>}
             </div>
           </div>
+          {canManage && plan.sessions?.length > 0 && !confirmClose && <p>Đóng giáo án trước khi xóa. Lịch sử các buổi tập sẽ được giữ lại.</p>}
+          {canRestore && inProgress && <p role="alert" className="training-error">Cần kết thúc hoặc hủy buổi đang tập trước khi xóa hoặc khôi phục giáo án.</p>}
           {checkHealth && <QueryMessage query={fitness} loading="Đang kiểm tra điều kiện tập…" />}
           {restriction && <p className="training-error" role="alert">{restriction}</p>}
           {canClose && confirmClose && (
@@ -428,6 +497,7 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
         <PlanDetail
           key={`${planId}:${refreshKey}`}
           id={planId}
+          assignedHorses={assignedHorses}
           token={token}
           role={role}
           userId={userId}
@@ -437,6 +507,8 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
           onHorse={onHorse}
           onUpdated={() => { setNotice('Đã cập nhật giáo án.'); setNotes([]); plans.reload() }}
           onClosed={() => { setNotice('Đã đóng giáo án.'); setNotes([]); plans.reload() }}
+          onRestored={() => { setStatus(''); setPage(0); setNotice('Đã khôi phục giáo án. Bạn có thể xếp lịch tập mới.'); setNotes([]); plans.reload() }}
+          onDeleted={() => { back(); setPage(0); setNotice('Đã xóa giáo án.'); plans.reload() }}
         />
       ) : showTemplates ? (
         <TrainingTemplates userId={userId} token={token} trainer={trainer} editId={editTemplateId}

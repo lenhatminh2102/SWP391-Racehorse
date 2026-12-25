@@ -4,10 +4,15 @@ import { groomTrainingPath, ownerTrainingSessionId, readMedicalId } from '../../
 export const MIN_TRAINING_PLAN_DAYS = 7
 const MAX_SESSION_VOLUME_LENGTH = 100
 
+function isCalendarDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(value + 'T00:00:00Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
 export function getEarliestTrainingPlanEndDate(startDate) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return ''
-  const date = new Date(`${startDate}T00:00:00Z`)
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== startDate) return ''
+  if (!isCalendarDate(startDate)) return ''
+  const date = new Date(startDate + 'T00:00:00Z')
   date.setUTCDate(date.getUTCDate() + MIN_TRAINING_PLAN_DAYS - 1)
   return date.toISOString().slice(0, 10)
 }
@@ -144,6 +149,21 @@ export function sameTrainingId(first, second) {
 
 export function canManageTrainingPlan(plan, role, userId) {
   return role === 'HEAD_TRAINER' && plan?.status === 'ACTIVE' && sameTrainingId(plan.trainerId, userId)
+}
+
+export function canRestoreTrainingPlan(plan, role, userId, assignedHorses) {
+  if (role !== 'HEAD_TRAINER' || plan?.status !== 'CLOSED') return false
+  return assignedHorses ? assignedHorses.some(horse => sameTrainingId(horse.id, plan.horseId))
+    : sameTrainingId(plan.trainerId, userId)
+}
+
+export function trainingPlanDateError(startDate, endDate, today, previous) {
+  const earliest = getEarliestTrainingPlanEndDate(startDate)
+  if (!earliest || !isCalendarDate(endDate)) return 'Chọn ngày bắt đầu và ngày kết thúc hợp lệ.'
+  if (startDate < today) return 'Ngày bắt đầu giáo án phải từ hôm nay trở đi.'
+  if (endDate < earliest) return `Giáo án cần ít nhất ${MIN_TRAINING_PLAN_DAYS} ngày, tính cả ngày bắt đầu và ngày kết thúc.`
+  if (startDate === previous?.startDate && endDate === previous.endDate) return 'Vui lòng thay đổi thời gian áp dụng khi khôi phục giáo án.'
+  return ''
 }
 
 export function canCloseTrainingPlan(plan, role, userId) {
