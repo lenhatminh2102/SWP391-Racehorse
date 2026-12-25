@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../../../client-api/apiClient.js'
 import { DashboardHeading } from '../../layouts/DashboardShell.jsx'
-import { destination, groomGroups, labels, move, projected, vetWeek, vietnamToday, week } from './schedule.js'
+import { destination, groomDay, groomGroups, labels, move, projected, scheduledMealState, vetWeek, vietnamToday, week } from './schedule.js'
 import './StaffSchedule.css'
+import '../operations/MealStatus.css'
 import { statuses } from '../medical/monitoring.js'
-import { groomDay } from './schedule.js'
 
 const weekdays = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật']
 const shifts = ['MORNING', 'AFTERNOON']
@@ -24,9 +24,10 @@ function Tasks({ items = [], vet = false, date, today, filter = '', readOnly = f
     const estimated = !vet && projected(t)
     const time = clock(t.time)
     const check = t.type === 'CHECK'
-    const status = estimated ? 'Dự kiến' : t.statusName || (check && checkStates[t.status]) || states[t.status] || statuses[t.status] || t.status
+    const meal = scheduledMealState(t, day, today)
+    const status = estimated ? 'Dự kiến' : meal?.label || t.statusName || (check && checkStates[t.status]) || states[t.status] || statuses[t.status] || t.status
     const subject = t.horse ? horseName(t.horse) : t.horseName || t.areaName || t.area?.name
-    return <article className="ss-task" data-color={estimated ? 'gray' : check ? 'teal' : colors[t.type]} key={i}>
+    return <article className="ss-task" data-meal-state={meal?.tone} data-color={estimated ? 'gray' : check ? 'teal' : colors[t.type]} key={i}>
       {!date && day && <strong>{short(day)} {groups[shifts.indexOf(t.shift)]}</strong>}
       {time && <strong>{!vet && t.type !== 'TRAINING' && !estimated && 'Hạn '}{time}{t.end && '–' + clock(t.end)}</strong>}
       <b>{check ? (groups[shifts.indexOf(t.shift)] || 'Theo dõi') : t.label || t.title || t.typeName || labels[t.type] || statuses[t.type] || t.type}</b>

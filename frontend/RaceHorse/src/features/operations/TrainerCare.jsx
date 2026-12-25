@@ -9,21 +9,11 @@ import { dateLabel, useHorses } from './resources.js'
 import { Notice, Select } from './Controls.jsx'
 import CreateCareTask from './CreateCareTask.jsx'
 import { dailyCare, mealSlots } from './trainerCare.js'
-import { dietPeriod, mealState } from './workflowRules.js'
+import { dietPeriod } from './workflowRules.js'
+import CareTaskStatus from './CareTaskStatus.jsx'
 import './TrainerCare.css'
 
 const blank = { horse: '', employee: '', status: '' }
-
-function TaskMark({ task }) {
-  const feeding = task.taskType === 'FEEDING'
-  const variance = feeding && task.status === 'DONE' && mealState(task).attention
-  const state = variance ? 'VARIANCE' : task.overdue ? 'OVERDUE' : task.status
-  const labels = {
-    DONE: feeding ? 'Đã cho ăn' : 'Đã làm', PENDING: feeding ? 'Chưa cho ăn' : 'Chưa làm',
-    MISSED: 'Bỏ lỡ', OVERDUE: 'Quá giờ', VARIANCE: 'Lệch khẩu phần',
-  }
-  return <span className="tc-mark" data-state={state}>{labels[state] || task.statusName}</span>
-}
 
 function TaskDetails({ task }) {
   return <div className="tc-detail">
@@ -37,7 +27,7 @@ function TaskDetails({ task }) {
       {task.varianceReason && <p>Lý do chênh lệch · {task.varianceReason}</p>}
       {task.groomNote && <p>Ghi chú · {task.groomNote}</p>}
     </div>
-    <div><TaskMark task={task} />{task.doneAt && <small>Xác nhận {dateLabel(task.doneAt)}</small>}</div>
+    <div><CareTaskStatus task={task} />{task.doneAt && <small>Xác nhận {dateLabel(task.doneAt)}</small>}</div>
   </div>
 }
 
@@ -52,14 +42,14 @@ function HorseDay({ row, onHistory }) {
         <span className="tc-label">{label}</span>
         {!row.slots[key].length && '—'}
         {row.slots[key].map(task => <span key={task.id}>
-          <TaskMark task={task} /><small>{task.dueTime?.slice(0, 5)}</small>
+          <CareTaskStatus task={task} /><small>{task.dueTime?.slice(0, 5)}</small>
         </span>)}
       </span>)}
       <span className="tc-extra">
         <span className="tc-label">Việc khác</span>
         {!row.slots.other.length && '—'}
         {row.slots.other.map(task => <span key={task.id}>
-          <span>{task.taskTypeName}</span><TaskMark task={task} />
+          <span>{task.taskTypeName}</span><CareTaskStatus task={task} />
         </span>)}
       </span>
       <VetIcon name="chevronDown" />

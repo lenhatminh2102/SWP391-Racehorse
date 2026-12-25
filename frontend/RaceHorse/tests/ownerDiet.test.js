@@ -31,7 +31,14 @@ test('owner diet report compares only meals already due and flags missed, late a
   assert.deepEqual(report.days.map(d => d.date), ['2026-12-20', '2026-12-19'])
   assert.equal(report.days[1].meals.NOON.id, 2)
   assert.deepEqual(report.others.map(t => t.id), [6])
-  assert.deepEqual(mealState(log[4]), { label: 'Chưa tới giờ' })
+  assert.deepEqual(mealState(log[4]), { tone: 'pending', label: 'Chưa cho ăn' })
+})
+
+test('feeding colors distinguish progress and exceptions even without timetable quantities', () => {
+  assert.deepEqual(log.slice(0, 5).map(task => mealState(task).tone), ['done', 'variance', 'missed', 'late', 'pending'])
+  assert.deepEqual(mealState({ status: 'DONE' }), { tone: 'done', label: 'Đã cho ăn' })
+  assert.equal(mealState({ status: 'PROJECTED' }).tone, 'neutral')
+  assert.equal(mealState({ status: 'PENDING', overdue: true }).attention, true)
 })
 
 test('care log loads every page of a long month', async () => {

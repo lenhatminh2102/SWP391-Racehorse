@@ -1,7 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { projected, destination, groomGroups, splitDuty, vetWeek, vietnamToday, week } from '../src/features/schedule/schedule.js'
+import { projected, destination, groomGroups, scheduledMealState, splitDuty, vetWeek, vietnamToday, week } from '../src/features/schedule/schedule.js'
 import { getLoginDestination, getMedicalSupportRole } from '../src/routes/workspaceRoutes.js'
+
+test('groom timetable distinguishes real meals from projections and uses Vietnam deadlines', () => {
+  const now = new Date('2026-12-19T23:00:00Z')
+  const today = vietnamToday(now)
+  const task = { type: 'FEEDING', sourceId: 7, status: 'PENDING', time: '06:00' }
+  const state = (changes, day = today) => scheduledMealState({ ...task, ...changes }, day, today, now)
+  assert.equal(state({}).tone, 'pending')
+  assert.equal(state({ time: '05:59:59' }).tone, 'late')
+  assert.equal(state({ time: null }, '2026-12-19').tone, 'late')
+  assert.equal(state({ time: '05:00' }, '2026-12-21').tone, 'pending')
+  assert.equal(state({ status: 'DONE', time: '05:00' }).tone, 'done')
+  assert.equal(state({ status: 'PROJECTED' }), null)
+  assert.equal(state({ sourceId: null }), null)
+  assert.equal(state({ type: 'CLEANING' }), null)
+})
 
 test('Only Monday rounds and explicitly monitored patients appear', () => {
   const tasks = [{type:'ROUND'}, {type:'PRIMARY_CARE',horseId:1}, {type:'PRIMARY_CARE',horseId:2}]

@@ -5,6 +5,7 @@ import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { DataTable, Field, Filters, Notice } from './Controls.jsx'
 import { dateLabel } from './resources.js'
 import { dietPeriod, dietReport, mealState } from './workflowRules.js'
+import CareTaskStatus from './CareTaskStatus.jsx'
 
 const views = [['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng']]
 const meals = [['MORNING', 'Bữa sáng'], ['NOON', 'Bữa trưa'], ['EVENING', 'Bữa tối']]
@@ -26,11 +27,10 @@ function Foods({ items }) {
 }
 
 function Meal({ task, title }) {
-  const state = mealState(task)
   return <article>
     <div>
       <h3>{title}{task.dueTime && ' · ' + task.dueTime.slice(0, 5)}</h3>
-      <small className={state.attention ? 'op-warning' : ''}>{state.label}{task.groomName && ' · ' + task.groomName}</small>
+      <CareTaskStatus task={task} />{task.groomName && <small> · {task.groomName}</small>}
       <Foods items={task.items} />
       {task.varianceReason && <p>Lý do chênh lệch · {task.varianceReason}</p>}
       {task.groomNote && <p>Ghi chú · {task.groomNote}</p>}
@@ -40,8 +40,7 @@ function Meal({ task, title }) {
 
 function MealCell({ task }) {
   if (!task) return '—'
-  const state = mealState(task)
-  return <span className={state.attention ? 'op-warning' : ''}>{state.label}</span>
+  return <CareTaskStatus task={task} />
 }
 
 function Totals({ report }) {

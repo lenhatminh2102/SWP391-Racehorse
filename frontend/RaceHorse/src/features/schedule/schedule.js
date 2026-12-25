@@ -1,4 +1,5 @@
 import { readMedicalId } from '../../routes/workspaceRoutes.js'
+import { mealState } from '../operations/workflowRules.js'
 
 export function vietnamToday(now = new Date()) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now)
@@ -28,6 +29,16 @@ export const labels = {
 }
 
 export const projected = t => t.status === 'PROJECTED' || (t.type !== 'OBSERVATION' && !t.sourceId)
+
+const vietnamClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', timeStyle: 'medium' })
+
+// The timetable supplies a local due time, but omits the care task's overdue flag.
+export function scheduledMealState(task, day, today, now = new Date()) {
+  if (task.type !== 'FEEDING' || projected(task)) return null
+  const overdue = task.overdue ?? (day < today ||
+    (day === today && task.time && task.time.padEnd(8, ':00') < vietnamClock.format(now)))
+  return mealState({ ...task, overdue })
+}
 
 const horseKey = item => String(item.horse?.id ?? item.horseId ?? '')
 const taskDay = item => item.date || item.checkDate || item.scheduledDate || item.followUpDate

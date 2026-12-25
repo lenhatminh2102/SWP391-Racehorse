@@ -13,6 +13,7 @@ import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
 import { Action, DateRange, Field, HorseSelect, Notice, Records, Select, Tabs, Text } from './Controls.jsx'
 import OwnerDiet from './OwnerDiet.jsx'
+import CareTaskStatus from './CareTaskStatus.jsx'
 import { linkedId, dateLabel, useApprovedHorses, useHorses, useResource } from './resources.js'
 import { horseCostPath, orderByMeal, careSummary, filterTasks, careLogPath, dietChoices } from './workflowRules.js'
 
@@ -289,13 +290,6 @@ function History({ token, user, horse, setHorse }) {
       </>}
     </>}
   </>
-}
-
-function CareTaskStatus({ task }) {
-  const tone = task.status === 'PENDING' && task.overdue ? 'OVERDUE' : task.status
-  const feedingLabels = { DONE: 'Đã cho ăn', PENDING: 'Chưa cho ăn', MISSED: 'Bỏ lỡ bữa ăn', OVERDUE: 'Quá giờ cho ăn' }
-  const label = (task.taskType === 'FEEDING' && feedingLabels[tone]) || (tone === 'OVERDUE' ? 'Quá giờ' : task.statusName)
-  return <span className="op-care-status" data-tone={tone}>{label}</span>
 }
 
 export default function Care(props) {

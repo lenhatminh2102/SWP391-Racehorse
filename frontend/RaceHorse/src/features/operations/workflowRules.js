@@ -85,12 +85,17 @@ export function dietPeriod(view, day) {
   return { from, to: shiftDay(next, -1), previous: shiftDay(from, -1).slice(0, 8) + '01', next }
 }
 
-/** What an owner needs to know about one feeding. A changed quantity always counts as a variance. */
+/** Only a completed task confirms feeding. Timetable entries omit quantities. */
 export function mealState(task) {
-  if (task.status === 'MISSED') return { label: 'Bỏ lỡ', attention: true }
-  if (task.status === 'PENDING') return task.overdue ? { label: 'Quá giờ, chưa xác nhận', attention: true } : { label: 'Chưa tới giờ' }
-  const differs = task.items.some(i => i.actualQuantity != null && Number(i.actualQuantity) !== Number(i.plannedQuantity))
-  return differs ? { label: 'Đã ăn, lệch khẩu phần', attention: true } : { label: 'Đã ăn đủ' }
+  if (task.status === 'MISSED') return { tone: 'missed', label: 'Bỏ lỡ bữa', attention: true }
+  if (task.status === 'PENDING') return task.overdue
+    ? { tone: 'late', label: 'Quá giờ · Chưa xác nhận', attention: true }
+    : { tone: 'pending', label: 'Chưa cho ăn' }
+  if (task.status !== 'DONE') return { tone: 'neutral', label: task.statusName || 'Chưa xác nhận' }
+  const differs = task.items?.some(i => i.actualQuantity != null && Number(i.actualQuantity) !== Number(i.plannedQuantity))
+  return differs
+    ? { tone: 'variance', label: 'Đã cho ăn · Lệch khẩu phần', attention: true }
+    : { tone: 'done', label: 'Đã cho ăn' }
 }
 
 /** Feedings grouped by date (newest first), and planned against eaten for the feedings already due. */
