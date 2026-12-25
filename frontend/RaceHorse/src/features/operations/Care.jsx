@@ -121,7 +121,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
           <ServicePackageBadge code={packages.data?.get(String(task.horseId))} fallback={<small>
             {packages.loading ? 'Đang tải gói dịch vụ…' : 'Chưa có thông tin gói'}
           </small>} />
-          <small>{[task.stallCode, task.groomName || 'Chưa giao', task.statusName, task.overdue && 'Quá giờ'].filter(Boolean).join(' · ')}</small>
+          <small>{[task.stallCode, task.groomName || 'Chưa giao'].filter(Boolean).join(' · ')} <CareTaskStatus task={task} /></small>
           {task.taskType === 'MEDICATION' && task.status === 'PENDING' && <strong className="op-dose">Liều theo đơn</strong>}
           <Quantities items={task.items} />
           {task.groomNote && <p>{task.groomNote}</p>}
@@ -282,7 +282,7 @@ function History({ token, user, horse, setHorse }) {
         {!from && !to && <small>30 ngày gần nhất</small>}
       </div>
       <Records query={tasks} page={page} onPage={setPage}>{t => <article key={t.id}>
-        <div><h3>{dateLabel(t.taskDate)} · {t.taskTypeName} {t.mealName}</h3><small>{t.groomName || 'Chưa giao'} · {t.statusName}</small>
+        <div><h3>{dateLabel(t.taskDate)} · {t.taskTypeName} {t.mealName}</h3><small>{t.groomName || 'Chưa giao'} <CareTaskStatus task={t} /></small>
           <Quantities items={t.items} />{t.groomNote && <p>{t.groomNote}</p>}
           {t.varianceReason && <p>Lý do chênh lệch · {t.varianceReason}</p>}
           {t.doneAt && <small>Đã xác nhận lúc {dateLabel(t.doneAt)}</small>}
@@ -291,6 +291,13 @@ function History({ token, user, horse, setHorse }) {
       </>}
     </>}
   </>
+}
+
+function CareTaskStatus({ task }) {
+  const tone = task.status === 'PENDING' && task.overdue ? 'OVERDUE' : task.status
+  const feedingLabels = { DONE: 'Đã cho ăn', PENDING: 'Chưa cho ăn', MISSED: 'Bỏ lỡ bữa ăn', OVERDUE: 'Quá giờ cho ăn' }
+  const label = (task.taskType === 'FEEDING' && feedingLabels[tone]) || (tone === 'OVERDUE' ? 'Quá giờ' : task.statusName)
+  return <span className="op-care-status" data-tone={tone}>{label}</span>
 }
 
 export default function Care(props) {

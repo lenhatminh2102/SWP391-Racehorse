@@ -18,6 +18,10 @@
 .ops h3 { font-size: 1rem; font-weight: 700; }
 .ops :is(small, .op-muted) { font-size: .87rem; color: var(--muted); }
 .ops .op-warning { color: #95421c; }
+.ops .op-care-status { display: inline-block; margin-inline-start: .35rem; padding: .12rem .55rem; border-radius: 999px; font-weight: 650; }
+.ops .op-care-status[data-tone=DONE] { background: #dfeed8; color: #2b5427; }
+.ops .op-care-status[data-tone=PENDING] { background: #f6dfb8; color: #69420b; }
+.ops .op-care-status:is([data-tone=MISSED], [data-tone=OVERDUE]) { background: #f8ded8; color: #8a2f22; }
 .ops .op-tools, .ops .op-tabs, .ops footer, .ops .op-line, .op-success, .op-balance {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
 }
