@@ -1,0 +1,95 @@
+.ops.trainer-care {
+  --ink: var(--dashboard-ink);
+  --accent: var(--dashboard-brand);
+  --line: var(--dashboard-line);
+  --muted: var(--dashboard-muted);
+  container-type: inline-size;
+  gap: 1rem;
+}
+.trainer-care h1 { font: 760 clamp(1.75rem, 3.5vw, 2.6rem)/1.18 var(--dashboard-title); letter-spacing: -.035em; }
+.trainer-care :is(select, input[type=date]), .trainer-care .tc-toolbar button:not(.op-primary), .trainer-care .tc-foot button {
+  background: var(--dashboard-card); border-color: var(--line);
+}
+.trainer-care .op-tabs { gap: 1.35rem; }
+.trainer-care .op-tabs button { padding: .35rem 0 .7rem; font-size: 1rem; }
+.trainer-care .op-tabs button:not([aria-pressed=true]) { border-color: transparent; }
+.trainer-care .tc-actions .op-primary { display: inline-flex; align-items: center; gap: .35rem; }
+.trainer-care .tc-actions .op-primary::before { content: '+' / ''; font-size: 1.15rem; font-weight: 500; line-height: 1; }
+.trainer-care .vet-icon { width: 1.1rem; height: 1.1rem; flex: none; }
+.tc-toolbar, .tc-date, .tc-actions, .tc-status, .tc-foot, .tc-progress > div {
+  display: flex; gap: .6rem; align-items: center; flex-wrap: wrap;
+}
+.tc-toolbar, .tc-foot, .tc-progress > div { justify-content: space-between; }
+.tc-date { gap: .35rem; }
+.tc-date button[aria-label] { display: grid; place-items: center; width: 44px; padding: 0; }
+.tc-date input { font-variant-numeric: tabular-nums; }
+.tc-filters { display: grid; gap: .9rem; grid-template-columns: 1fr 1.35fr 1fr; }
+.tc-filters select { width: 100%; text-overflow: ellipsis; }
+.tc-board, .trainer-care .op-list {
+  background: var(--dashboard-card); border: 1px solid var(--line); border-radius: var(--dashboard-radius);
+  box-shadow: var(--hm-shadow); min-width: 0;
+}
+.tc-progress { padding: 1.1rem 1.25rem 0; font-variant-numeric: tabular-nums; }
+.tc-progress strong { font-size: 1.06rem; }
+.tc-progress span { color: var(--muted); font-size: .9rem; }
+.tc-progress progress { display: block; width: 100%; height: .45rem; margin-top: .6rem; accent-color: #34735a; border: none; }
+.tc-progress progress::-webkit-progress-bar { background: #efe5d8; border-radius: 1rem; }
+.tc-progress progress::-webkit-progress-value { background: #34735a; border-radius: 1rem; }
+.tc-progress .tc-repeated { display: block; margin-top: .6rem; color: #804117; }
+.tc-status { padding: .95rem 1.25rem; gap: .3rem; }
+.tc-status button { display: inline-flex; align-items: center; background: transparent; gap: .45rem; min-height: 2.5rem; border: 0; padding: .45rem .75rem; }
+.tc-status b { min-width: 1.4rem; border-radius: .45rem; background: #92633e18; padding: .08rem .25rem; font-size: .8rem; }
+.tc-status button[aria-pressed=true] { background: var(--accent); color: white; }
+.tc-status button[aria-pressed=true] b { background: #ffffff24; }
+.tc-status .tc-reset { margin-left: auto; text-decoration: underline; color: var(--accent); }
+.tc-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.12fr) 1.25rem; align-items: center; gap: .6rem; }
+.tc-head { background: var(--dashboard-wash); padding: .65rem 1.25rem; font-weight: 700; font-size: .85rem; }
+.tc-horse { border-top: 1px solid var(--line); }
+.tc-horse summary { list-style: none; color: var(--ink); font-weight: 500; padding: 1rem 1.25rem; }
+.tc-horse summary::-webkit-details-marker { display: none; }
+.ops .tc-horse[open] summary, .tc-horse summary:hover { background: #a369300d; margin: 0; }
+.tc-horse[open] summary > svg { transform: rotate(180deg); }
+.tc-name, .tc-meal, .tc-extra, .tc-detail > div { display: grid; gap: .3rem; align-content: center; min-width: 0; }
+.tc-name strong { font-size: 1.02rem; }
+.tc-meal > span, .tc-extra > span { display: grid; gap: .2rem; font-size: .86rem; }
+.tc-meal small { font-size: .8rem; font-variant-numeric: tabular-nums; }
+.tc-grid .tc-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.tc-mark {
+  display: inline-flex; align-items: center; gap: .35rem; width: fit-content; max-width: 100%;
+  padding: .22rem .55rem; font-size: .8rem; font-weight: 650; line-height: 1.5; border-radius: .5rem;
+  background: #f2ebdf; color: #664727;
+}
+.tc-mark::before { content: ''; flex: none; width: .4rem; height: .4rem; background: currentColor; border-radius: 50%; }
+.tc-mark[data-state=DONE] { background: #e1f1e6; color: #226145; }
+.tc-mark[data-state=OVERDUE] { background: #ffe9ca; color: #923b06; }
+.tc-mark[data-state=MISSED] { background: #fbe0da; color: #9b3027; }
+.tc-mark[data-state=VARIANCE] { background: #efe6fb; color: #61398b; }
+.tc-body { padding: 0 1.25rem .85rem; }
+.tc-detail { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: .9rem; padding: .9rem 0; border-block-start: 1px dashed var(--line); font-size: .88rem; }
+.tc-foot { padding-top: .55rem; }
+.tc-foot button { display: inline-flex; align-items: center; gap: .6rem; margin-left: auto; }
+.trainer-care .tc-empty { padding: 1.4rem; border-top: 1px solid var(--line); color: var(--muted); }
+@container (max-width: 800px) {
+  .tc-filters { grid-template-columns: 1fr 1fr; }
+  .tc-filters label:nth-child(2) { grid-column: span 2; grid-row: 2; }
+  .tc-head { display: none; }
+  .tc-horse summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem .4rem; align-items: start; }
+  .tc-name { grid-area: 1 / 1 / 2 / -1; padding-right: 1.5rem; }
+  .tc-horse summary > svg { grid-area: 1 / 3; justify-self: end; }
+  .tc-grid .tc-label { position: static; clip-path: none; width: auto; height: auto; font-weight: 650; }
+  .tc-extra { grid-column: 1 / -1; display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  .tc-extra > span { display: inline-flex; align-items: center; gap: .5rem; }
+  .tc-detail { grid-template-columns: 1fr; gap: .4rem; }
+  .tc-detail > div:empty { display: none; }
+}
+@container (max-width: 510px) {
+  .tc-date { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px auto; width: 100%; gap: .2rem; }
+  .tc-date :is(button[aria-label],input[type=date],button) { width: 100%; padding-inline: .25rem; font-size: .83rem; }
+  .tc-actions { width: 100%; justify-content: space-between; }
+  .tc-filters { gap: .5rem; }
+  .tc-filters select { padding-inline: .4rem; font-size: .86rem; }
+  .tc-status, .tc-progress, .tc-horse summary, .tc-body { padding-inline: .75rem; }
+  .tc-status button { font-size: .8rem; padding-inline: .35rem; gap: .2rem; }
+  .tc-meal .tc-mark { font-size: .76rem; padding: .18rem .32rem; }
+  .tc-meal .tc-mark::before { display: none; }
+}

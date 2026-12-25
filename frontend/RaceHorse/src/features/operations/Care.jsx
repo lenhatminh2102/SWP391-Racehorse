@@ -1,6 +1,8 @@
 import DeleteTrainerRecord from '../training/DeleteTrainerRecord.jsx'
 import { deleteDietPlan } from '../../../client-api/trainingService.js'
-import { useState } from 'react'
+import { Activity, useState } from 'react'
+import TrainerCare from './TrainerCare.jsx'
+import CreateCareTask from './CreateCareTask.jsx'
 import HorseServicePackage from '../../components/ui/HorseServicePackage.jsx'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { getHorse } from '../../../client-api/horseService.js'
@@ -65,7 +67,7 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
   const today = getOwnerToday()
   const [day, setDay] = useState(today)
   const groom = user.role === 'GROOM'
-  const create = ['VETERINARIAN', 'HEAD_TRAINER'].includes(user.role)
+  const create = user.role === 'VETERINARIAN'
   const [filter, setFilter] = useState(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('overdue') === 'true') return 'OVERDUE'
@@ -101,17 +103,8 @@ function Tasks({ user, token, notify, onHistory, onDiet }) {
       {horse && <HorseServicePackage token={token} horseId={horse} />}
       {!groom && <Select label="Nhân viên" required={false} placeholder="Tất cả nhân viên"
         options={[['unassigned', 'Chưa giao'], ...people]} value={employee} onChange={e => setEmployee(e.target.value)} />}
-      {create && <Action primary label="Thêm công việc" onSaved={result => { setDay(result.taskDate); clearFilters(); saved(result) }}
-        submit={fields => saveOperation(token, 'care-tasks', 'POST', {
-          horseId: Number(fields.get('horseId')), taskType: fields.get('taskType'), taskDate: fields.get('taskDate'),
-          dueTime: fields.get('dueTime') || null, note: fields.get('note').trim() || null,
-        })}>
-        <HorseSelect query={horses} />
-        <Select name="taskType" label="Công việc" options={[['BATHING', 'Tắm ngựa'], ['ICE_SOAK', 'Ngâm đá']]} />
-        <Field label="Ngày làm" name="taskDate" type="date" min={today} defaultValue={day < today ? today : day} />
-        <Field label="Giờ làm" name="dueTime" type="time" required={false} />
-        <Text />
-      </Action>}
+      {create && <CreateCareTask token={token} horses={horses} day={day}
+        onSaved={result => { setDay(result.taskDate); clearFilters(); saved(result) }} />}
       <button type="button" onClick={() => { tasks.reload(); packages.reload() }}>Làm mới</button>
       {groom && <a className="op-link" href="/groom/inventory?tab=requests">Yêu cầu vật tư</a>}
     </div>
@@ -317,7 +310,9 @@ export default function Care(props) {
   return <>
     {props.user.role === 'CLUB_MANAGER' && <p className="op-muted">Theo dõi công việc, khẩu phần và nhật ký chăm sóc.</p>}
     {!owner && <Tabs items={items} value={tab} onChange={setTab} />}
-    {tab === 'tasks' && <Tasks {...props} onHistory={id => openHorse(id, 'history')} onDiet={id => openHorse(id, 'diets')} />}
+    {trainer ? <Activity mode={tab === 'tasks' ? 'visible' : 'hidden'}>
+      <TrainerCare {...props} onHistory={id => openHorse(id, 'history')} />
+    </Activity> : tab === 'tasks' && <Tasks {...props} onHistory={id => openHorse(id, 'history')} onDiet={id => openHorse(id, 'diets')} />}
     {tab === 'diets' && (groom
       ? <ActiveDiet token={props.token} horse={horse} setHorse={setHorse} />
       : <Diets {...props} />)}

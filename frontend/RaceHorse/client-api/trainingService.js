@@ -38,6 +38,10 @@ export function updateTrainingPlan({ id, token, signal, body }) {
   return apiRequest(`${plansPath}/${encodeURIComponent(id)}`, { method: 'PUT', token, signal, body })
 }
 
+export function restoreTrainingPlan({ id, token, signal, body }) {
+  return apiRequest(plansPath + '/' + encodeURIComponent(id) + '/restore', { method: 'PUT', token, signal, body })
+}
+
 export function closeTrainingPlan({ id, token, signal }) {
   return apiRequest(`${plansPath}/${encodeURIComponent(id)}/close`, { method: 'PUT', token, signal })
 }
