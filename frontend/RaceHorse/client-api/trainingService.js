@@ -170,3 +170,25 @@ export function getWeeklyReport({ token, signal, id, search }) {
   const query = search ? '?' + new URLSearchParams({ weekOf: search }) : ''
   return apiRequest('/api/horses/' + encodeURIComponent(id) + '/weekly-report' + query, { token, signal })
 }
+
+function deleteResource(path) {
+  return ({ token, signal, id }) => apiRequest(path + '/' + encodeURIComponent(id), { method: 'DELETE', token, signal })
+}
+
+export const deleteTrainingTemplate = deleteResource(templatesPath)
+export const deleteTrainingPlan = deleteResource(plansPath)
+export const deleteTrainingSession = deleteResource(sessionsPath)
+export const deleteThresholdAlert = deleteResource(alertsPath)
+export const deleteDietPlan = deleteResource('/api/diet-plans')
+
+export function listAlertReadings({ token, signal, id }) {
+  return readList(alertsPath + '/readings', { horseId: id }, { token, signal })
+}
+
+export function createThresholdAlert({ token, signal, body }) {
+  return apiRequest(alertsPath, { method: 'POST', token, signal, body })
+}
+
+export function updateThresholdAlert({ token, signal, id, body }) {
+  return apiRequest(alertsPath + '/' + encodeURIComponent(id), { method: 'PUT', token, signal, body })
+}

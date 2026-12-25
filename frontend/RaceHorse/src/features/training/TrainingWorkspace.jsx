@@ -1,3 +1,6 @@
+import TrainerAlertForm from './TrainerAlertForm.jsx'
+import DeleteTrainerRecord from './DeleteTrainerRecord.jsx'
+import { deleteThresholdAlert } from '../../../client-api/trainingService.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
 import { getHorse } from '../../../client-api/horseService.js'
@@ -226,7 +229,9 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
   )
 }
 
-function TrainingAlerts({ token, role, horses, assignedHorseIds, onSession, onHorse }) {
+function TrainingAlerts({ token, role, userId, horses, assignedHorseIds, onSession, onHorse }) {
+  const [editor, setEditor] = useState(null)
+  const assigned = horses?.filter(h => assignedHorseIds?.has(String(h.id))) ?? []
   const [filter, setFilter] = useState('open')
   const [horseId, setHorseId] = useState('')
   const [page, setPage] = useState(0)
@@ -260,6 +265,8 @@ function TrainingAlerts({ token, role, horses, assignedHorseIds, onSession, onHo
     <section className="training-panel">
       <div className="training-panel-heading">
         <h2>Cảnh báo vượt ngưỡng</h2>
+        {role === 'HEAD_TRAINER' && !editor && <button type="button" className="training-button training-button-primary"
+          disabled={!assigned.length || pending !== null} onClick={() => { setFeedback(null); setEditor({}) }}>Tạo cảnh báo</button>}
         <div className="training-row-actions">
           {horses?.length > 0 && <label className="training-field">Ngựa
             <select value={horseId} onChange={(event) => { setHorseId(event.target.value); setPage(0) }}>
@@ -276,6 +283,13 @@ function TrainingAlerts({ token, role, horses, assignedHorseIds, onSession, onHo
       </div>
       {feedback?.message && <p className="training-notice" role="status">{feedback.message}</p>}
       {feedback?.error && <p className="training-error" role="alert">{feedback.error}</p>}
+      {editor && <TrainerAlertForm token={token} horses={assigned} initialHorse={assignedHorseIds?.has(horseId) ? horseId : ''}
+        item={editor.item} onCancel={() => setEditor(null)} onSaved={saved => {
+          setEditor(null)
+          if (!editor.item) { setHorseId(String(saved.horseId)); setFilter('open'); setPage(0) }
+          query.reload()
+          setFeedback({ message: 'Đã lưu cảnh báo.' })
+        }} />}
       <QueryNotice query={query} text="Đang tải cảnh báo…" />
       {query.data?.items.length === 0 && <p className="training-placeholder">Không có cảnh báo phù hợp.</p>}
       <ul className="training-list">{query.data?.items.map((item) => (
@@ -283,11 +297,22 @@ function TrainingAlerts({ token, role, horses, assignedHorseIds, onSession, onHo
           <div>
             <strong>{item.horseName} · {item.metricName || (item.metric === 'HEART_RATE' ? 'Nhịp tim' : 'Nhiệt độ')}</strong>
             <small>{number.format(item.value)} {item.unit} · Ngưỡng {number.format(item.threshold)} {item.unit}</small>
-            <small>{item.handled ? ['Đã xử lý', item.handledByName].filter(Boolean).join(' · ') : 'Chưa xử lý'}</small>
+            <small>{item.createdBy != null ? 'HLV tạo · ' : ''}{item.handled ? ['Đã xử lý', item.handledByName].filter(Boolean).join(' · ') : 'Chưa xử lý'}</small>
           </div>
           <div className="training-row-actions">
             <button className="training-button" type="button" onClick={() => item.sessionId != null ? onSession(item.sessionId) : onHorse(item.horseId)}>{item.sessionId != null ? 'Xem buổi tập' : 'Xem ngựa'}</button>
-            {!item.handled && (role === 'VETERINARIAN' || assignedHorseIds?.has(String(item.horseId))) && <button className="training-button training-button-primary" type="button" disabled={pending !== null} onClick={() => handleAlert(item.id)}>{pending === item.id ? 'Đang lưu…' : 'Đánh dấu đã xử lý'}</button>}
+            {!editor && !item.handled && role === 'HEAD_TRAINER' && assignedHorseIds?.has(String(item.horseId))
+              && item.createdBy != null && String(item.createdBy) === String(userId) && <>
+              <button type="button" className="training-button" disabled={pending !== null}
+                onClick={() => { setFeedback(null); setEditor({ item }) }}>Sửa ngưỡng</button>
+              <DeleteTrainerRecord label="Xóa cảnh báo" subject={item.horseName + ' · ' + item.metricName}
+                token={token} id={item.id} remove={deleteThresholdAlert} disabled={pending !== null} onDeleted={() => {
+                  if (page && query.data.items.length === 1) setPage(page - 1)
+                  else query.reload()
+                  setFeedback({ message: 'Đã xóa cảnh báo.' })
+                }} />
+            </>}
+            {!editor && !item.handled && (role === 'VETERINARIAN' || assignedHorseIds?.has(String(item.horseId))) && <button className="training-button training-button-primary" type="button" disabled={pending !== null} onClick={() => handleAlert(item.id)}>{pending === item.id ? 'Đang lưu…' : 'Đánh dấu đã xử lý'}</button>}
           </div>
         </li>
       ))}</ul>
@@ -603,7 +628,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
       {view === 'plans' && (!owner || horse) && <TrainingPlans key={owner ? horse.apiId : personal ? 'mine' : 'club'} ownerHorse={horse} token={token} role={role} userId={userId} filterTrainerId={personal ? userId : undefined} assignedHorses={assignedHorses} reloadHorses={roster.reload} availableHorses={personal ? assignedHorses : roster.data} initialCreateHorseId={createPlanHorseId} onSession={openSession} onHorse={openFitness} onAddSession={startScheduling} refreshKey={refreshKey} selectedPlanId={selectedPlanId} onPlanChange={setSelectedPlanId} />}
       {(view === 'schedule' || view === 'session') && (!owner || horse) && scopeReady && <TrainingSchedule page={ownerPage} setPage={setOwnerPage} ownerHorseId={owner ? displayedHorseId : undefined} token={token} role={role} userId={userId} horseIds={personal ? assignedHorseIds : undefined} sessionId={view === 'session' ? sessionId : null} initialAction={sessionAction} planToSchedule={planToSchedule} onSession={openSession} onBack={() => navigate(sessionBackView)} onHorse={openFitness} onDone={saved} refreshKey={refreshKey} readOnly={owner} />}
       {view === 'cancel-requests' && <TrainingCancelRequests token={token} role={role} onSession={openSession} />}
-      {view === 'alerts' && <TrainingAlerts token={token} role={role} horses={roster.data} assignedHorseIds={assignedHorseIds} onSession={openSession} onHorse={openFitness} />}
+      {view === 'alerts' && <TrainingAlerts token={token} role={role} userId={userId} horses={roster.data} assignedHorseIds={assignedHorseIds} onSession={openSession} onHorse={openFitness} />}
       {view === 'pending' && role === 'VETERINARIAN' && <PendingVitals token={token} onSession={openSession} />}
       {view === 'fitness' && (!owner || horse) && <FitnessView canViewSimulations={role === 'CLUB_MANAGER' || role === 'VETERINARIAN' || (trainer && assignedHorseIds?.has(String(displayedHorseId)))} page={ownerPage} setPage={setOwnerPage} ownerHorse={horse} token={token} horseId={displayedHorseId} onSession={openSession} onBack={owner ? undefined : () => navigate(fitnessBackView)} />}
     </div>
