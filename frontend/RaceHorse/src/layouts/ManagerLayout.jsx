@@ -25,6 +25,7 @@ const sections = [
     links: [
       { id: 'commitment', href: '/manager/commitment', label: 'Quản lý cam kết', icon: 'shield' },
       { id: 'inventory', href: '/manager/inventory', label: 'Kho vật tư', icon: 'box' },
+      { id: 'medical-care', href: '/manager/settings/medical-care', label: 'Cài đặt chăm sóc y tế', icon: 'sliders' },
       { id: 'package-fees', href: '/manager/package-fees', label: 'Phí gói', icon: 'list' },
       { id: 'staff', href: '/manager/staff', label: 'Nhân sự', icon: 'users' },
     ],
@@ -42,6 +43,7 @@ function Icon({ name }) {
     activity: <><path d="M3 12h4l3-8 4 16 3-8h4" /></>,
     chart: <><path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-5 5" /></>,
     list: <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>,
+    sliders: <><path d="M4 7h4m4 0h8M4 17h8m4 0h4" /><circle cx="10" cy="7" r="2" /><circle cx="14" cy="17" r="2" /></>,
     shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></>,
     logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
     close: <path d="m6 6 12 12M18 6 6 18" />,
