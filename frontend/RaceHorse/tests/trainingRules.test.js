@@ -199,7 +199,7 @@ test('training notification destinations open the correct role workspace', () =>
   assert.equal(rules.trainingNotificationPath(resultLink, 'HORSE_OWNER'), resultLink)
   assert.equal(rules.trainingNotificationPath(resultLink, 'HEAD_TRAINER'), null)
   assert.equal(rules.trainingNotificationPath('/training/pending-vitals', 'VETERINARIAN'), '/medical/training?view=pending')
-  assert.equal(rules.trainingNotificationPath('/training/alerts', 'HEAD_TRAINER'), '/training?view=alerts&source=vitals')
+  assert.equal(rules.trainingNotificationPath('/training/alerts', 'HEAD_TRAINER'), '/training?view=alerts')
   assert.equal(rules.trainingNotificationPath('/training/alerts', 'HORSE_OWNER'), null)
   assert.deepEqual(['HEAD_TRAINER', 'CLUB_MANAGER', 'GROOM'].map((role) => rules.trainingNotificationPath('/training/plans', role)), [
     '/training?view=plans', '/manager/training', null,

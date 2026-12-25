@@ -226,7 +226,7 @@ export function trainingNotificationPath(path, role) {
     if (role === 'CLUB_MANAGER') return '/manager/training'
   }
   if (path === '/training/alerts') {
-    if (role === 'HEAD_TRAINER') return '/training?view=alerts&source=vitals'
+    if (role === 'HEAD_TRAINER') return '/training?view=alerts'
     if (role === 'VETERINARIAN') return '/medical/training?view=alerts'
   }
   if (path === '/training/cancel-requests') {
