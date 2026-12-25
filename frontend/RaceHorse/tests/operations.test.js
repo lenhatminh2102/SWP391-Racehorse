@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { canAmendOwnerHorse } from '../client-api/horseForm.js'
 import { getLoginDestination, getMedicalNotificationPath, operationRole } from '../src/routes/workspaceRoutes.js'
 import { injuryFields, readInjuries } from '../src/features/medical/injuryLocations.js'
-import { admissionProgressLabel, canAdmit } from '../src/pages/club-manager/stallRules.js'
+import { admissionProgressLabel, canAdmit, canCheckOriginals, rosterReviewStep, submittedReviewActions } from '../src/pages/club-manager/stallRules.js'
 
 test('only the manager can return to the commitment editor after login', () => {
   const path = '/manager/commitment'
@@ -71,13 +71,52 @@ test('cancelled admissions allow a fresh submission only by the owner', () => {
   for (const id of [4, 5]) assert.equal(canAmendOwnerHorse(horse, { id, role: 'HORSE_OWNER' }, { status: 'CANCELLED' }), id === 4)
 })
 
+test('manager must approve a submitted dossier before scheduling or queueing', () => {
+  const fresh = { status: 'SUBMITTED', dossierApproved: false }
+  assert.equal(admissionProgressLabel(fresh), 'Chờ duyệt hồ sơ')
+  assert.deepEqual(submittedReviewActions(fresh), ['approve-dossier', 'return', 'reject'])
+  assert.deepEqual(submittedReviewActions({ status: 'SUBMITTED' }), submittedReviewActions(fresh))
+  const approved = { ...fresh, dossierApproved: true }
+  assert.equal(admissionProgressLabel(approved), 'Đã duyệt hồ sơ · Chờ hẹn khám')
+  assert.deepEqual(submittedReviewActions(approved), ['schedule', 'wait', 'return', 'reject'])
+  assert.equal(canCheckOriginals(approved, '2026-12-16'), false)
+  assert.deepEqual(submittedReviewActions({ status: 'RETURNED' }), [])
+})
+
+test('manager roster opens the current admission step and protects the original document check', () => {
+  const submitted = { status: 'SUBMITTED', dossierApproved: false }
+  const today = '2026-12-16'
+  const step = dossier => rosterReviewStep(dossier, today)
+  assert.equal(step(submitted).button, 'Duyệt hồ sơ')
+  assert.equal(step(submitted).action, 'approve-dossier')
+  assert.equal(step({ ...submitted, dossierApproved: true }).action, 'schedule')
+  const scheduled = { status: 'SCHEDULED', arrivalDate: today, shiftType: 'MORNING', assignedVetId: 8 }
+  assert.equal(step({ ...scheduled, arrivalDate: '2026-12-17' }).action, undefined)
+  assert.equal(step(scheduled).action, 'papers-check')
+  assert.equal(step({ ...scheduled, papersChecked: true }).action, undefined)
+  assert.equal(step({ ...scheduled, assignedVetId: null }).action, undefined)
+  assert.equal(step({ ...scheduled, rescheduleRequest: { status: 'PENDING' } }).action, undefined)
+  assert.equal(step({ status: 'WAITING_STALL' }).action, undefined)
+  assert.equal(step(null).action, undefined)
+})
+
+test('originals are checked once, from the appointment day, for the scheduled vet', () => {
+  const scheduled = { status: 'SCHEDULED', assignedVetId: 6, shiftType: 'MORNING', arrivalDate: '2026-12-16' }
+  assert.equal(canCheckOriginals(scheduled, '2026-12-15'), false)
+  assert.equal(canCheckOriginals(scheduled, '2026-12-16'), true)
+  assert.equal(canCheckOriginals(scheduled, '2026-12-17'), true)
+  assert.equal(canCheckOriginals({ ...scheduled, arrivalDate: null }, '2026-12-17'), false)
+  assert.equal(canCheckOriginals({ ...scheduled, assignedVetId: null }, '2026-12-17'), false)
+  assert.equal(canCheckOriginals({ ...scheduled, papersChecked: true }, '2026-12-16'), false)
+})
+
 test('scheduled admissions display examination progress and only admit after approval', () => {
   const dossier = {
     status: 'SCHEDULED', statusLabel: 'Đã hẹn ngày đến', assignedVetId: 6,
     arrivalDate: '2026-12-16', papersChecked: false, horse: { lifeStatus: 'PENDING_ADMISSION' },
   }
   const today = '2026-12-16'
-  assert.equal(admissionProgressLabel(dossier), 'Đã gửi bác sĩ · Chờ đối chiếu giấy tờ')
+  assert.equal(admissionProgressLabel(dossier), 'Đã hẹn khám · Chờ đối chiếu giấy tờ gốc')
   assert.equal(canAdmit(dossier, today), false)
   const checked = { ...dossier, papersChecked: true }
   assert.equal(admissionProgressLabel(checked), 'Chờ bác sĩ khám')

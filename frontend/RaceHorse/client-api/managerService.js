@@ -133,9 +133,29 @@ export function assignHorseToStall({ token, id, stallId, reason }) {
   })
 }
 
-export function listManagerAdmissions({ token, signal, status, size = 3 }) {
+export function listManagerAdmissions({ token, signal, status, size = 3, page }) {
   const query = new URLSearchParams({ status, size })
+  if (page != null) query.set('page', page)
   return apiRequest(`/api/admissions?${query}`, { token, signal })
+}
+
+// Lấy trạng thái theo trang để danh sách ngựa không phải gọi riêng từng hồ sơ.
+export async function listOpenAdmissionsByHorse({ token, signal }) {
+  const byHorse = new Map()
+  let page = 0
+  let totalPages = 1
+  while (page < totalPages) {
+    const result = await listManagerAdmissions({
+      token, signal, status: 'SUBMITTED,WAITING_STALL,SCHEDULED', size: 100, page,
+    })
+    for (const dossier of result.items) {
+      const id = dossier.horse.id
+      if (!byHorse.has(id) || byHorse.get(id).id < dossier.id) byHorse.set(id, dossier)
+    }
+    totalPages = result.totalPages ?? 1
+    page++
+  }
+  return byHorse
 }
 
 export function reviewHorse({ token, id, action, body }) {

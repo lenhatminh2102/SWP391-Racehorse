@@ -205,6 +205,7 @@
 .mgr-horse-row { cursor: pointer; }
 .mgr-horse-code { color: var(--manager-copper); font-size: .75rem; font-weight: 600; }
 .mgr-horse-row-actions { justify-content: flex-end; gap: .42rem; }
+.mgr-horse-row-actions .mgr-primary-button { padding: .4rem .72rem; min-height: 2.4rem; font-size: .79rem; border-radius: .55rem; }
 .mgr-staff-actions { justify-content: flex-end; gap: .45rem; }
 .mgr-horse-row-actions button:disabled { background: var(--mgr-wash); }
 .mgr-person-cell, .mgr-horse-summary { display: flex; align-items: center; gap: .75rem; }
@@ -251,7 +252,7 @@
   .mgr-table td:last-child:empty { display: none; }
   .mgr-table td[data-label]::before { display: block; content: attr(data-label); color: var(--manager-muted); font-size: .76rem; margin-bottom: .2rem; }
   .mgr-horse-row-actions, .mgr-staff-actions { justify-content: start; }
-  .mgr-table .mgr-small-button { min-height: 2.75rem; }
+  .mgr-table .mgr-small-button, .mgr-table .mgr-horse-row-actions .mgr-primary-button { min-height: 2.75rem; }
 }
 @container records (max-width: 39rem) {
   .mgr-search { width: 100%; }

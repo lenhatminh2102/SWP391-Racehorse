@@ -12,7 +12,7 @@ import './ManagerWorkspace.css'
 import './ManagerDashboard.css'
 
 const admissionStages = [
-  { status: 'SUBMITTED', label: 'Chờ xem hồ sơ', tone: 'new' },
+  { status: 'SUBMITTED', label: 'Hồ sơ chưa hẹn khám', tone: 'new' },
   { status: 'WAITING_STALL', label: 'Trong hàng chờ', tone: 'waiting' },
   { status: 'SCHEDULED', label: 'Đã hẹn khám', tone: 'scheduled' },
   { status: 'RETURNED', label: 'Chờ bổ sung', tone: 'returned' },

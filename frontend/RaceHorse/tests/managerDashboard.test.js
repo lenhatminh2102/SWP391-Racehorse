@@ -61,7 +61,7 @@ test('manager dashboard uses paged main APIs and displays sections independently
   }
   assert.equal(responses.size, 0)
   const html = render()
-  for (const value of ['123', '456', 'Thunder', 'Minh', 'Chờ xem hồ sơ, 4 hồ sơ']) assert.ok(html.includes(value), value)
+  for (const value of ['123', '456', 'Thunder', 'Minh', 'Hồ sơ chưa hẹn khám, 4 hồ sơ']) assert.ok(html.includes(value), value)
   assert.ok(!html.includes('Horse3'))
 
   // A quick return must not send any more requests.

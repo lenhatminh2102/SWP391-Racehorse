@@ -32,7 +32,7 @@ export function RegistrationBadge({ status, admission }) {
   const label = admission?.status === 'RETURNED' ? 'Cần bổ sung hồ sơ'
     : admission?.status === 'CANCELLED' ? admission.statusLabel || 'Đã hủy'
     : registrationStatus === 'SUBMITTED'
-    ? (admission?.status !== 'SUBMITTED' && admission?.statusLabel) || 'Đang chờ duyệt'
+    ? ((admission?.status !== 'SUBMITTED' || admission.dossierApproved) && admission?.statusLabel) || 'Đang chờ duyệt'
     : horseRegistrationStatuses[registrationStatus] || 'Chưa cập nhật'
   return <HealthBadge tone={registrationTone[registrationStatus] || 'pending'}>{label}</HealthBadge>
 }
