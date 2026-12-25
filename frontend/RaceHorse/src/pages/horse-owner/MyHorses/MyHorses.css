@@ -351,6 +351,10 @@
 }
 @media (max-width: 22rem) { .owner-horse-detail-grid { grid-template-columns: minmax(0, 1fr); } }
 
+.owner-add-horse-modal .owner-form-field input[aria-invalid="true"] + small {
+  color: #8c382d;
+}
+
 .owner-add-horse-modal .owner-form-field:has(> :required) > span:first-child::after {
   content: " *";
   color: #c51625;

@@ -1,12 +1,41 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { horseToForm, toDossierRequest, toSaveHorseRequest } from '../client-api/horseForm.js'
+import { admissionAgeLabel, admissionBirthDateError, getOwnerToday, latestAdmissionBirthDate } from '../src/pages/horse-owner/horseDates.js'
 
 const existingHorse = {
   id: 12, name: 'Sấm Sét', breed: 'THOROUGHBRED', birthDate: '2020-04-12', sex: 'MALE',
   color: 'Nâu', weightKg: 485, microchipId: '704000000000101', registrationNo: 'VN-2020-0101',
   sireId: 3, damId: 4, external: false, declaredMedicalHistory: 'Đã tiêm phòng',
 }
+
+test('the calendar includes the exact 18-month anniversary, even at the end of a short month', () => {
+  for (const [today, lastEligible, tooYoung] of [
+    ['2025-12-15', '2024-06-15', '2024-06-16'],
+    ['2025-02-27', '2023-08-27', '2023-08-28'],
+    ['2025-02-28', '2023-08-31', '2023-09-01'],
+    ['2024-02-29', '2022-08-31', '2022-09-01'],
+    ['2025-08-28', '2024-02-28', '2024-02-29'],
+    ['2025-08-29', '2024-02-29', '2024-03-01'],
+    ['2025-08-31', '2024-02-29', '2024-03-01'],
+  ]) {
+    assert.equal(latestAdmissionBirthDate(today), lastEligible)
+    assert.equal(admissionBirthDateError(lastEligible, today), '')
+    assert.equal(admissionAgeLabel(lastEligible, today), '18 tháng')
+    assert.equal(admissionAgeLabel(tooYoung, today), '17 tháng')
+    assert.match(admissionBirthDateError(tooYoung, today), /18 tháng/)
+  }
+})
+
+test('manually entered underage dates cannot be saved or submitted', () => {
+  const birthDate = getOwnerToday()
+  const form = horseToForm({ ...existingHorse, birthDate })
+  assert.throws(() => toSaveHorseRequest(form), /18 tháng/)
+  assert.throws(() => toDossierRequest({ ...existingHorse, birthDate }), /18 tháng/)
+  assert.match(admissionBirthDateError(null), /ngày sinh/)
+  const limit = latestAdmissionBirthDate()
+  assert.equal(toDossierRequest(toSaveHorseRequest({ ...form, dateOfBirth: limit })).birthDate, limit)
+})
 
 test('editing a name preserves the horse identifiers and both parents', () => {
   const request = toSaveHorseRequest({ ...horseToForm(existingHorse), name: '  Tên mới  ' })

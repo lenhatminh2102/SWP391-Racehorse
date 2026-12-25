@@ -6,6 +6,7 @@ import {
 } from '../../../../client-api/horseService.js'
 import { submitOwnerHorse } from '../../../../client-api/ownerService.js'
 import { hasRegistrationDocument, isSubmissionDocument, registrationDocumentRequired } from '../../../../client-api/ownerRegistrationDocuments.js'
+import { admissionBirthDateError } from '../horseDates.js'
 import { DocumentPicker, HorseDocumentCards } from './HorseDocumentCards.jsx'
 import { HorseDocumentLink } from './HorseRecords.jsx'
 import { useApiQuery } from '../../../hooks/useApiQuery.js'
@@ -43,8 +44,8 @@ export function HorseRegistration({ horse, admission, token, horseEditable, onSu
   const replacement = editableDocuments.find((item) => documentKey(item) === replacementId)
   const canDelete = (item) => editableDocuments.includes(item)
   const hasRegistration = hasRegistrationDocument(currentDocuments, submissionAdmissionId)
-  const submissionBlocker = !hasRegistration ? registrationDocumentRequired
-    : !horse.photoUrl?.trim() ? 'Thêm ảnh đại diện trong mục Chỉnh sửa trước khi nộp.' : ''
+  const submissionBlocker = admissionBirthDateError(horse.birthDate) || (!hasRegistration ? registrationDocumentRequired
+    : !horse.photoUrl?.trim() ? 'Thêm ảnh đại diện trong mục Chỉnh sửa trước khi nộp.' : '')
 
   function reloadDocuments() {
     admission.reload()

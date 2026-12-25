@@ -17,7 +17,7 @@ import { useApiQuery } from '../../../hooks/useApiQuery.js'
 import { canRequestReschedule } from '../../../features/horses/admissionReschedule.js'
 import useOwnerHorses from '../../../hooks/useOwnerHorses.js'
 import useServicePackageCatalog from '../../../hooks/useServicePackageCatalog.js'
-import { calculateHorseAge, getOwnerToday } from '../horseDates.js'
+import { admissionAgeLabel, admissionBirthDateError, latestAdmissionBirthDate, minAdmissionMonths } from '../horseDates.js'
 import { RegistrationBadge } from '../OwnerLayout.jsx'
 import { useDashboardNavigation } from '../../../routes/dashboardNavigation.js'
 import { DashboardHeading } from '../../../layouts/DashboardShell.jsx'
@@ -78,7 +78,8 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
   const [focusSubmission, setFocusSubmission] = useState(false)
   const photoRequest = useRef(0)
   const saveTarget = useRef({})
-  const age = calculateHorseAge(form?.dateOfBirth)
+  const age = admissionAgeLabel(form?.dateOfBirth)
+  const birthDateError = form?.dateOfBirth ? admissionBirthDateError(form.dateOfBirth) : ''
   const isNewHorse = originalHorse?.id == null
   const isAdmissionForm = isNewHorse || originalHorse?.admissionId != null
   const packageCatalog = useServicePackageCatalog(token, Boolean(form && isAdmissionForm))
@@ -487,8 +488,16 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
               <label className="owner-form-field"><span>Tên ngựa</span><input name="name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required maxLength={100} /></label>
               <label className="owner-form-field"><span>Giống</span><select value={form.breed} onChange={(event) => setForm({ ...form, breed: event.target.value })}><option value="">Chưa cập nhật</option>{Object.entries(horseBreeds).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
               <label className="owner-form-field"><span>Giới tính</span><select value={form.gender} required onChange={(event) => setForm({ ...form, gender: event.target.value })}><option value="" disabled>Chọn giới tính</option>{Object.entries(horseSexes).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-              <label className="owner-form-field"><span>Ngày sinh</span><input type="date" name="dateOfBirth" max={getOwnerToday()} required={isAdmissionForm} value={form.dateOfBirth} onChange={(event) => setForm({ ...form, dateOfBirth: event.target.value })} /></label>
-              <label className="owner-form-field"><span>Tuổi (tự tính)</span><input value={age === null ? '' : `${age} tuổi`} placeholder="Chọn ngày sinh để tính tuổi" readOnly /></label>
+              <label className="owner-form-field">
+                <span>Ngày sinh</span>
+                <input type="date" name="dateOfBirth" max={latestAdmissionBirthDate()} required={isAdmissionForm}
+                  aria-describedby="owner-horse-birth-help" aria-invalid={Boolean(birthDateError)}
+                  value={form.dateOfBirth} onChange={(event) => setForm({ ...form, dateOfBirth: event.target.value })} />
+                <small id="owner-horse-birth-help" aria-live="polite">
+                  {birthDateError || `Tuổi tối thiểu để đăng ký là ${minAdmissionMonths} tháng.`}
+                </small>
+              </label>
+              <label className="owner-form-field"><span>Tuổi (tự tính)</span><input value={age} placeholder="Chọn ngày sinh để tính tuổi" readOnly /></label>
               <label className="owner-form-field"><span>Màu lông</span><input name="color" value={form.color} onChange={(event) => setForm({ ...form, color: event.target.value })} placeholder="Ví dụ: Nâu hạt dẻ" maxLength={50} /></label>
               <label className="owner-form-field"><span>Cân nặng (kg)</span><input type="number" name="weight" min="0.1" max="9999.9" step="0.1" value={form.weight} onChange={(event) => setForm({ ...form, weight: event.target.value })} placeholder="Ví dụ: 500" /></label>
               <h3 className="owner-form-subheading owner-form-field-wide"><VetIcon name="clipboard" />Định danh và phả hệ</h3>
@@ -550,12 +559,12 @@ export default function MyHorses({ user, session, initialHorseId, initialAdmissi
               <div className="owner-modal-actions">
                 {formError && <p className="owner-form-error" role="alert">{formError}</p>}
                 <button className="owner-secondary-button" type="button" onClick={closeHorseForm} disabled={isSaving}>Hủy</button>
-                <button className="owner-secondary-button" type="submit" value="draft" disabled={isReadingPhoto || isSaving || (!isNewHorse && Boolean(photoError))}>
+                <button className="owner-secondary-button" type="submit" value="draft" disabled={isReadingPhoto || isSaving || Boolean(birthDateError) || (!isNewHorse && Boolean(photoError))}>
                   {isSaving && saveIntent === 'draft' ? 'Đang lưu…' : 'Lưu bản nháp'}
                 </button>
                 {isNewHorse && (
                   <button className="owner-primary-button" type="submit" value="submit" aria-describedby="owner-new-documents-help"
-                    disabled={isReadingPhoto || isSaving || Boolean(photoError) || !hasPhoto || !hasRegistration}>
+                    disabled={isReadingPhoto || isSaving || Boolean(birthDateError) || Boolean(photoError) || !hasPhoto || !hasRegistration}>
                     {isSaving && saveIntent === 'submit' ? 'Đang nộp…' : 'Nộp hồ sơ'}
                   </button>
                 )}

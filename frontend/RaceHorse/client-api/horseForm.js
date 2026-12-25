@@ -1,5 +1,5 @@
 import { packageCode } from './packageFields.js'
-import { calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
+import { admissionBirthDateError, calculateHorseAge } from '../src/pages/horse-owner/horseDates.js'
 
 export function getOwnerRegistrationStatus(registrationStatus, admission) {
   return admission?.status === 'REJECTED' ? 'REJECTED' : registrationStatus
@@ -70,8 +70,12 @@ export function toSaveHorseRequest(form) {
   const name = form.name?.trim() || ''
   if (!name || name.length > 100) throw new Error('Tên ngựa phải có từ 1 đến 100 ký tự.')
   if (!['MALE', 'FEMALE', 'GELDING'].includes(form.gender)) throw new Error('Vui lòng chọn giới tính ngựa.')
-  if (form.dateOfBirth && calculateHorseAge(form.dateOfBirth) === null) {
+  if (form.dateOfBirth && form.external === true && calculateHorseAge(form.dateOfBirth) === null) {
     throw new Error('Ngày sinh phải hợp lệ và không sau hôm nay.')
+  }
+  if (form.dateOfBirth && !form.external) {
+    const error = admissionBirthDateError(form.dateOfBirth)
+    if (error) throw new Error(error)
   }
   const microchipId = form.microchipId?.trim() || null
   if (microchipId && !/^\d{15}$/.test(microchipId)) throw new Error('Mã microchip phải gồm đúng 15 chữ số.')
@@ -137,7 +141,8 @@ function toPreviousRaceRequest(race, index) {
 }
 
 export function toDossierRequest({ name, birthDate, sex, color, microchipId, registrationNo, sireId, damId, breed, declaredMedicalHistory, servicePackage }, previousRaces) {
-  if (!birthDate) throw new Error('Nhập ngày sinh để lưu hồ sơ nhập chuồng.')
+  const birthDateError = admissionBirthDateError(birthDate)
+  if (birthDateError) throw new Error(birthDateError)
   if (previousRaces?.length > previousRaceLimit) throw new Error('Chỉ được nhập tối đa 50 giải đua trước đây.')
   return {
     name, birthDate, sex, color, microchipId, registrationNo, breed, declaredMedicalHistory,
