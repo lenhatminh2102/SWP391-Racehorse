@@ -198,7 +198,7 @@ function IncidentDetail({ user, token, id, onRefresh, onBack }) {
       {error?.status === 403 && action !== 'close' &&
         <p role="status">Không thể tiếp nhận. Ca trực có thể đã thay đổi hoặc đã hết giờ. Vui lòng kiểm tra lại thông tin trực.</p>}
       {incident && <>
-        {(vet || ['GROOM', 'CLUB_MANAGER'].includes(user.role)) && String(incident.id) === new URLSearchParams(window.location.search).get('incidentId') && <OpenedNotice token={token} />}
+        {(vet || ['GROOM', 'CLUB_MANAGER', 'HEAD_TRAINER'].includes(user.role)) && String(incident.id) === new URLSearchParams(window.location.search).get('incidentId') && <OpenedNotice token={token} />}
         <dl className="vet-medical-entry-facts">
           <div><dt>Mã ngựa</dt><dd>{incident.horseCode || 'Chưa cấp mã'}</dd></div>
           <div><dt>Gói dịch vụ</dt><dd><HorseServicePackage token={token} horseId={incident.horseId} /></dd></div>

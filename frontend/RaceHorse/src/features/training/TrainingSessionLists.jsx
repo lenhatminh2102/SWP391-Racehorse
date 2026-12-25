@@ -96,7 +96,7 @@ export function SessionList({ token, role, userId, horseIds, date, onDate, onSes
             const time = formatTime(session.startTime)
             const { exercise } = readSessionVolume(session)
             const health = restrictedHorses.get(session.horseId)
-            const blocked = session.status === 'PLANNED' && health && trainingRestriction(health, session.intensity, 'start', session.sessionDate)
+            const blocked = (session.status === 'PLANNED' || (session.status === 'IN_PROGRESS' && health?.trainingLocked)) && health && trainingRestriction(health, session.intensity, 'start', session.sessionDate)
             return (
               <li key={session.id} className="training-session-row">
                 <time dateTime={session.sessionDate + (time ? 'T' + time : '')}>{sessionTimeRange(session, rules) || 'Chưa có giờ'}</time>

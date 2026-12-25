@@ -180,8 +180,8 @@ export function LockDetails({ token, horseId, vetId, onSaved, onRefresh, emergen
         <form onSubmit={save}>
           {placing && <QueryNotice query={query} empty={!horse && 'Ngựa không còn đủ điều kiện đặt khóa.'} />}
           {horse && <p>{horse.name} · {horse.code}</p>}
-          {!placing && <p>Khi gỡ khóa, hệ thống lưu kết quả hồi phục vào bệnh án và chuyển ngựa sang Đủ điều kiện.</p>}
-          {placing && <p>Các buổi Vừa/Nặng từ hôm nay và lượt đăng ký đua còn hiệu lực của giải chưa diễn ra sẽ bị hủy. Buổi Nhẹ vẫn có trên lịch.</p>}
+          {!placing && <p>Khi gỡ khóa, hệ thống lưu kết quả hồi phục, chuyển ngựa sang Đủ điều kiện, đóng giáo án cũ và hủy các buổi chưa hoàn thành. HLV phải lập giáo án Hồi phục mới.</p>}
+          {placing && <p>Các buổi Vừa/Nặng từ hôm nay và lượt đăng ký đua còn hiệu lực của giải chưa diễn ra sẽ bị hủy. Buổi Nhẹ vẫn hiện trên lịch nhưng không được tập trong thời gian khóa.</p>}
           <label className="vet-field">
             <span>{placing ? 'Lý do đặt khóa' : 'Lý do gỡ khóa'}</span>
             <textarea name="reason" required maxLength={500} rows={4} autoFocus disabled={pending} />
@@ -245,7 +245,7 @@ export default function TrainingLockWorkspace({ token, horseId, vetId }) {
       </VetDialog>}
       {target && <LockDetails emergency horseId={target} token={token} vetId={vetId}
         onSaved={saved} onCancel={() => setTarget(null)} />}
-      {result?.trainingLocked === false && <p className="vet-message" role="status">Đã gỡ khóa tập.</p>}
+      {result?.trainingLocked === false && <p className="vet-message" role="status">Đã gỡ khóa tập và đóng giáo án cũ. Đã hủy {result.canceledSessions} buổi tập. HLV cần lập giáo án Hồi phục.</p>}
       <LockImpact result={result} />
       <div className="vet-lock-grid">
         <section className="vet-panel vet-lock-body" aria-label="Chọn ngựa">

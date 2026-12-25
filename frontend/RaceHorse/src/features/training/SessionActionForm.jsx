@@ -153,8 +153,8 @@ async function sessionOperation(action, token, session, plan, form, rules, progr
   if (action === 'create' || action === 'edit') {
     const body = buildTrainingSessionRequest(form, session, undefined, rules)
     const fitness = await getHorseFitness({ token, id: session?.horseId ?? plan.horseId })
-    const rest = vaccinationRestriction(fitness, body.sessionDate)
-    if (rest) throw new Error(rest)
+    const restriction = trainingRestriction(fitness, body.intensity, action, body.sessionDate)
+    if (restriction) throw new Error(restriction)
     if (action === 'edit') return updateTrainingSession({ token, id: session.id, body })
     return createTrainingSession({ token, planId: plan.id, body })
   }
