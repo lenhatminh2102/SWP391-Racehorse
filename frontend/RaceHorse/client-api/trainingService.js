@@ -178,17 +178,8 @@ function deleteResource(path) {
 export const deleteTrainingTemplate = deleteResource(templatesPath)
 export const deleteTrainingPlan = deleteResource(plansPath)
 export const deleteTrainingSession = deleteResource(sessionsPath)
-export const deleteThresholdAlert = deleteResource(alertsPath)
 export const deleteDietPlan = deleteResource('/api/diet-plans')
 
-export function listAlertReadings({ token, signal, id }) {
-  return readList(alertsPath + '/readings', { horseId: id }, { token, signal })
-}
-
-export function createThresholdAlert({ token, signal, body }) {
-  return apiRequest(alertsPath, { method: 'POST', token, signal, body })
-}
-
-export function updateThresholdAlert({ token, signal, id, body }) {
-  return apiRequest(alertsPath + '/' + encodeURIComponent(id), { method: 'PUT', token, signal, body })
+export function listTrainerVitals({ token, signal, id, search, page, size }) {
+  return readList(sessionsPath + '/vital-signs', { horseId: id, alertsOnly: search === 'alerts', page, size }, { token, signal })
 }

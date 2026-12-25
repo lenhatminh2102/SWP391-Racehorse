@@ -12,7 +12,3 @@
 .trainer-confirm .training-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; }
 button.training-button.trainer-delete { color: #a52a24; border-color: #dbaba8; background: #fff8f7; }
 button.training-button.trainer-delete:hover:not(:disabled) { background: #ffe9e6; }
-.trainer-alert-form { display: grid; gap: 1rem; margin-block: 1rem; }
-.trainer-alert-form .training-field { min-width: 0; }
-.trainer-alert-form select { width: 100%; min-width: 0; }
-.trainer-alert-form .training-row-actions { justify-content: flex-start; }

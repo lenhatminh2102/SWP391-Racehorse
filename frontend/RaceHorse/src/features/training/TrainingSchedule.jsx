@@ -12,7 +12,7 @@ import { getOwnerToday } from '../../pages/horse-owner/horseDates.js'
 import { groomIncidentReportPath } from '../../routes/workspaceRoutes.js'
 import { useTrainingRules } from './trainingConfig.js'
 import { startWindowMessage, canCompleteTrainingSession, canEvaluateTrainingSession, canScheduleTrainingSession, canRequestTrainingCancellation, hasTrainingShiftStarted, sessionTimeRange, exerciseLabels, readSessionVolume, sameTrainingId, trainingRestriction } from './trainingRules.js'
-import { vitalsLabels, surfaceLabels, intensityLabels, actionLabels, dateNumber, formatDate } from './sessionFormat.js'
+import { vitalsLabels, surfaceLabels, intensityLabels, actionLabels, dateNumber, formatDate, formatVitals } from './sessionFormat.js'
 import { QueryFeedback, SessionStatus } from './SessionFeedback.jsx'
 import { OwnerSessions, SessionList } from './TrainingSessionLists.jsx'
 import SessionActionForm from './SessionActionForm.jsx'
@@ -226,13 +226,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
             <section className="training-distance" aria-label="Sinh hiệu sau buổi tập">
               <h3>Sinh hiệu thực đo sau buổi tập</h3>
               {vitalsRecordedAt && <small>Ghi nhận lúc {dateTime(vitalsRecordedAt)}</small>}
-              <p>{[
-                vitals.heartRateBpm != null && `Nhịp tim ${dateNumber.format(vitals.heartRateBpm)} bpm`,
-                vitals.temperatureC != null && `Thân nhiệt ${dateNumber.format(vitals.temperatureC)} °C`,
-                vitals.respiratoryRate != null && `Nhịp thở ${dateNumber.format(vitals.respiratoryRate)} lần/phút`,
-                vitals.weightKg != null && `Cân nặng ${dateNumber.format(vitals.weightKg)} kg`,
-                vitals.speedKmh != null && `Vận tốc ${dateNumber.format(vitals.speedKmh)} km/h`,
-              ].filter(Boolean).join(' · ')}</p>
+              <p>{formatVitals(vitals)}</p>
             </section>
           )}
           {saved && <p className="training-notice training-session-feedback" role="status">

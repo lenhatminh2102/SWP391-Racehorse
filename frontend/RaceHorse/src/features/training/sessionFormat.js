@@ -19,6 +19,16 @@ export const actionLabels = {
 }
 export const dateNumber = new Intl.NumberFormat('vi-VN')
 
+export function formatVitals(vitals) {
+  return [
+    vitals.heartRateBpm != null && 'Nhịp tim ' + dateNumber.format(vitals.heartRateBpm) + ' bpm',
+    vitals.temperatureC != null && 'Thân nhiệt ' + dateNumber.format(vitals.temperatureC) + ' °C',
+    vitals.respiratoryRate != null && 'Nhịp thở ' + dateNumber.format(vitals.respiratoryRate) + ' lần/phút',
+    vitals.weightKg != null && 'Cân nặng ' + dateNumber.format(vitals.weightKg) + ' kg',
+    vitals.speedKmh != null && 'Vận tốc ' + dateNumber.format(vitals.speedKmh) + ' km/h',
+  ].filter(Boolean).join(' · ')
+}
+
 export function formatDate(date) {
   return date?.slice(0, 10).split('-').reverse().join('/') || 'Chưa có ngày'
 }

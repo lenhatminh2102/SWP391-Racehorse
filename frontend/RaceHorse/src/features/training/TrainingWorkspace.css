@@ -48,6 +48,7 @@
 .training-notice { background: #e8f2eb; color: #285339; }
 .training-error { background: #fae9e5; color: #962f25; }
 .training-error button { margin-top: 8px; }
+.training-vital-warning { color: #953e14; }
 .training-list:empty { display: none; }
 .training-list, .training-distance ul { list-style: none; margin: 0; padding: 0; }
 .training-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--training-line); }
