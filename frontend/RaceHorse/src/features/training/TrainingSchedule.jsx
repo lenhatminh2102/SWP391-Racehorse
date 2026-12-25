@@ -139,7 +139,7 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
   const expiredVitals = needsVitals && vitalsStatus === 'OVERDUE'
   const simulationAccess = responsible || (groom && !noAssignment) || ['VETERINARIAN', 'CLUB_MANAGER'].includes(role)
   const actions = [
-    planned && !shiftStarted && !readOnly && canScheduleTrainingSession(plan.data, role, userId, today, undefined, rules) && 'edit',
+    planned && health.data && !health.data.trainingLocked && !shiftStarted && !readOnly && canScheduleTrainingSession(plan.data, role, userId, today, undefined, rules) && 'edit',
     mayRequestCancellation && cancelRequests.data && (!cancelRequests.loading || action === 'requestCancel')
       && !pendingCancellation && !sessionConflict && 'requestCancel',
     !readOnly && planned && (responsible || groom) && health.data && !blocked && !windowMessage && session.sessionDate === today && 'start',
@@ -250,12 +250,12 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
           {canCheckPlan && <QueryFeedback query={plan} loadingText="Đang tải thông tin giáo án…" />}
           {!readOnly && ((planned && !health.data) || health.error) && <QueryFeedback query={health} loadingText="Đang kiểm tra điều kiện tập…" />}
           {windowMessage && <p className="training-session-feedback" role="status">{windowMessage}</p>}
-          {planned && blocked && <p className="training-error" role="alert">{blocked}</p>}
+          {(planned || temporarilyBlocked) && blocked && <p className="training-error" role="alert">{blocked}</p>}
           {inProgress && completionBlock && <p className="training-error" role="alert">{completionBlock} HLV phụ trách cần dừng buổi và ghi lý do hủy.</p>}
           {inProgress && blocked && !completionBlock && <p className="training-session-feedback" role="status">
             Ngựa đang được theo dõi. Nếu đã tập xong, có thể xác nhận hoàn thành. HLV phụ trách có thể hủy buổi khi cần.
           </p>}
-          {planned && (responsible || groom) && session.sessionDate > today && <p className="training-session-feedback">Chỉ có thể bắt đầu vào ngày đã lên lịch.</p>}
+          {planned && !blocked && (responsible || groom) && session.sessionDate > today && <p className="training-session-feedback">Chỉ có thể bắt đầu vào ngày đã lên lịch.</p>}
           {done && responsible && !session.evaluatedAt && !canEvaluate && <p className="training-session-feedback">Đã quá hạn 48 giờ để ghi đánh giá.</p>}
           {vitalsConflict && <p className="training-session-feedback" role="alert">Buổi tập này đã có sinh hiệu. Không thể nhập lần hai.</p>}
           {expiredVitals && <p className="training-session-feedback">Đã quá hạn 24 giờ để nhập sinh hiệu cho buổi này.</p>}
@@ -290,6 +290,21 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
 
 function CreateSession({ token, plan, onBack, onDone }) {
   const [saved, setSaved] = useState(null)
+  const current = useApiQuery(getTrainingPlan, token, { id: plan.id, enabled: !saved, keepPreviousData: true })
+  const health = useApiQuery(getHorseFitness, token, { id: plan.horseId, enabled: !saved, keepPreviousData: true })
+  useTrainingRefresh(() => {
+    if (!saved && !current.loading) current.reload()
+    if (!saved && !health.loading) health.reload()
+  }, !saved)
+  const blocked = current.data?.status === 'CLOSED'
+    ? 'Giáo án đã đóng. Hãy quay lại danh sách giáo án.'
+    : health.data && trainingRestriction(health.data, 'LIGHT', 'chooseDate')
+  if (!saved && (blocked || !current.data || !health.data)) return <section className="training-panel">
+    {blocked && <p className="training-error" role="alert">{blocked}</p>}
+    <QueryFeedback query={current} loadingText="Đang kiểm tra giáo án…" />
+    <QueryFeedback query={health} loadingText="Đang kiểm tra khóa huấn luyện…" />
+    <button type="button" className="training-button" onClick={onBack}>Quay lại</button>
+  </section>
   return (
     <section className="training-panel training-session-panel" aria-labelledby="training-new-session-title">
       <header className="training-session-heading">

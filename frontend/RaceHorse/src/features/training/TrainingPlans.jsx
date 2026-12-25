@@ -1,3 +1,4 @@
+import { useTrainingRefresh } from './useTrainingRefresh.js'
 import DeleteTrainerRecord from './DeleteTrainerRecord.jsx'
 import { deleteTrainingPlan } from '../../../client-api/trainingService.js'
 import { getTrainingLockHistory } from '../../../client-api/trainingLockService.js'
@@ -41,7 +42,8 @@ function QueryMessage({ query, loading }) {
   )
 }
 
-function PlanStatus({ plan }) {
+function PlanStatus({ plan, locked }) {
+  if (locked && plan.status === 'ACTIVE') return <span className="training-plans-status">Tạm dừng · Khóa huấn luyện</span>
   const today = getOwnerToday()
   const active = plan.status === 'ACTIVE'
   const label = active && plan.startDate > today ? 'Sắp tới' : active && plan.endDate < today ? 'Đã kết thúc' : plan.statusName || planStatuses[plan.status] || plan.status
@@ -55,7 +57,7 @@ async function requiresRecovery({ id, token, signal }) {
   let page = 0
   while (true) {
     const plans = await listTrainingPlans({ horseId: id, token, signal, page, size: 100 })
-    if (plans.items.some((plan) => clinicalDateTime(plan.createdAt) >= latestLift)) return false
+    if (plans.items.some((plan) => clinicalDateTime(plan.createdAt) >= latestLift && clinicalDateTime(plan.closedAt) !== latestLift)) return false
     if (++page >= plans.totalPages) return true
   }
 }
@@ -246,7 +248,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const posting = useRef(false)
-  const detail = useApiQuery(getTrainingPlan, token, { id })
+  const detail = useApiQuery(getTrainingPlan, token, { id, keepPreviousData: true })
   const plan = detail.data
   const planName = plan?.name || plan?.templateName
   const templates = useApiQuery(listTrainingTemplates, token, {
@@ -257,7 +259,14 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
   const canClose = canCloseTrainingPlan(plan, role, userId)
   const today = getOwnerToday()
   const showScheduleAction = Boolean(onAddSession) && canScheduleTrainingSession(plan, role, userId, today, undefined, rules)
-  const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: showScheduleAction })
+  const checkHealth = showScheduleAction || canManage
+  const fitness = useApiQuery(getHorseFitness, token, { id: plan?.horseId, enabled: checkHealth, keepPreviousData: true })
+  useTrainingRefresh(() => {
+    if (!checkHealth) return
+    if (!detail.loading) detail.reload()
+    if (!fitness.loading) fitness.reload()
+  }, checkHealth)
+  const mayEdit = canManage && fitness.data && !fitness.data.trainingLocked
   const restriction = fitness.data ? trainingRestriction(fitness.data, 'LIGHT', 'chooseDate') : ''
 
   async function close() {
@@ -278,7 +287,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
     }
   }
 
-  if (editing && canManage) {
+  if (editing && mayEdit) {
     const reload = () => { setEditing(false); detail.reload() }
     return <section className="training-panel training-plans-surface">
       <PlanEditor token={token} editingPlan initial={plan} onCancel={() => setEditing(false)}
@@ -298,7 +307,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
       <header className="training-plans-heading">
         <div>
           <h2 id="plan-detail-title">{plan?.horseName || 'Chi tiết giáo án'}</h2>
-          {plan && <ServicePackageBadge full code={plan.horseServicePackage} label={plan.horseServicePackageLabel} fallback="Chưa rõ gói" />}
+          {plan && <ServicePackageBadge full={role !== 'HEAD_TRAINER'} code={plan.horseServicePackage} label={plan.horseServicePackageLabel} fallback="Chưa rõ gói" />}
           {planName && <p>{planName}</p>}
         </div>
         <button type="button" className="training-button" onClick={onBack} disabled={pending}>Quay lại danh sách</button>
@@ -310,7 +319,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
             <dl>
               <div><dt>Thời gian</dt><dd>{dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}</dd></div>
               <div><dt>HLV phụ trách</dt><dd>{plan.trainerName || '—'}</dd></div>
-              <div><dt>Trạng thái</dt><dd><PlanStatus plan={plan} /></dd></div>
+              <div><dt>Trạng thái</dt><dd><PlanStatus plan={plan} locked={fitness.data?.trainingLocked} /></dd></div>
               <div><dt>Tiến độ</dt><dd>{plannedCount ? `${completedCount} / ${plannedCount} buổi hoàn thành` : 'Chưa xếp buổi tập'}</dd></div>
               {plan.goal && <div className="training-plans-wide"><dt>Mục tiêu</dt><dd>{plan.goal}</dd></div>}
             </dl>
@@ -325,7 +334,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
             ) : <p>Mẫu gốc · {plan.templateName}</p>)}
             <QueryMessage query={templates} loading="Đang tải mẫu gốc…" />
             <div className="training-plans-actions">
-              {canManage && plan.endDate >= today && plan.version != null && !confirmClose &&
+              {mayEdit && plan.endDate >= today && plan.version != null && !confirmClose &&
                 <button type="button" className="training-button" onClick={() => setEditing(true)}>Sửa giáo án</button>}
               {showScheduleAction && <button type="button" className="training-button training-button-primary" onClick={() => onAddSession(plan)} disabled={pending || !fitness.data || Boolean(restriction)}>Thêm buổi tập</button>}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(plan.horseId)} disabled={pending}>Xem thể trạng</button>}
@@ -335,7 +344,7 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
               {canClose && !confirmClose && <button type="button" className="training-button" onClick={() => setConfirmClose(true)}>Đóng giáo án</button>}
             </div>
           </div>
-          {showScheduleAction && <QueryMessage query={fitness} loading="Đang kiểm tra điều kiện tập…" />}
+          {checkHealth && <QueryMessage query={fitness} loading="Đang kiểm tra điều kiện tập…" />}
           {restriction && <p className="training-error" role="alert">{restriction}</p>}
           {canClose && confirmClose && (
             <div className="training-plans-confirm" role="group" aria-label="Xác nhận đóng giáo án">
@@ -374,7 +383,14 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
     (options) => listTrainingPlans({ ...options, horseId, trainerId: filterTrainerId, status }),
     [horseId, filterTrainerId, status],
   )
-  const plans = useApiQuery(request, token, { enabled: Boolean(!showTemplates && !creating && !planId && (!owner || horseId)), page, size: 12 })
+  const plans = useApiQuery(request, token, { enabled: Boolean(!showTemplates && !creating && !planId && (!owner || horseId)), page, size: 12, keepPreviousData: true })
+  const showingList = trainer && !showTemplates && !creating && !planId
+  useTrainingRefresh(() => {
+    if (showingList && !plans.loading) {
+      plans.reload()
+      reloadHorses?.()
+    }
+  }, showingList)
 
   function openCreate(templateId) {
     reloadHorses()
@@ -436,7 +452,7 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
           <div className="training-plans-filters">
             {trainer && availableHorses?.length > 0 && <label className="training-field">Ngựa
               <select value={filterHorseId} onChange={(event) => { setFilterHorseId(event.target.value); setPage(0) }}>
-                <option value="">Tất cả ngựa trong phạm vi</option>
+                <option value="">{filterTrainerId != null ? 'Tất cả ngựa tôi phụ trách' : 'Tất cả ngựa trong CLB'}</option>
                 {availableHorses.map((horse) => <option key={horse.id} value={horse.id}>{horse.name} · {horse.code} · {horsePackageLabel(horse.servicePackage)}</option>)}
               </select>
             </label>}
@@ -464,11 +480,11 @@ export default function TrainingPlans({ token, role, userId, filterTrainerId, as
                   <div><strong>{owner ? plan.name || plan.templateName || plan.horseName : plan.horseName}</strong>
                     {!owner && <>
                       <small>{[plan.horseCode, plan.name || plan.templateName].filter(Boolean).join(' · ')}</small>
-                      <ServicePackageBadge full code={plan.horseServicePackage} label={plan.horseServicePackageLabel} fallback="Chưa rõ gói" />
+                      <ServicePackageBadge full={!trainer} code={plan.horseServicePackage} label={plan.horseServicePackageLabel} fallback="Chưa rõ gói" />
                     </>}
                   </div>
                   <span>{dateLabel(plan.startDate)} – {dateLabel(plan.endDate)}</span>
-                  <PlanStatus plan={plan} />
+                  <PlanStatus plan={plan} locked={availableHorses?.find(h => sameTrainingId(h.id, plan.horseId))?.trainingLocked} />
                   <button type="button" className="training-button" onClick={() => setPlanId(plan.id)} aria-label={`Xem giáo án ${plan.horseName}`}>Xem giáo án</button>
                 </li>
               ))}

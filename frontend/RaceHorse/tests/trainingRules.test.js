@@ -118,7 +118,7 @@ test('health locks and injury or quarantine block training independently', () =>
   }
   assert.ok(rules.trainingRestriction({ trainingLocked: true }))
   assert.ok(rules.trainingRestriction({ trainingLocked: true }, 'MEDIUM'))
-  assert.equal(rules.trainingRestriction({ trainingLocked: true }, 'LIGHT'), '')
+  assert.ok(rules.trainingRestriction({ trainingLocked: true }, 'LIGHT'))
   assert.ok(rules.trainingRestriction({ healthStatus: 'MONITORING' }, 'MEDIUM'))
   assert.equal(rules.trainingRestriction({ healthStatus: 'MONITORING' }, 'LIGHT'), '')
 })
@@ -130,7 +130,7 @@ test('monitoring permits completion but never overrides a lock or injury', () =>
     assert.equal(rules.trainingRestriction(monitoring, intensity, 'complete'), '')
     assert.ok(rules.trainingRestriction({ ...monitoring, trainingLocked: true }, intensity, 'complete'))
   }
-  assert.equal(rules.trainingRestriction({ trainingLocked: true }, 'LIGHT', 'complete'), '')
+  assert.ok(rules.trainingRestriction({ trainingLocked: true }, 'LIGHT', 'complete'))
   for (const healthStatus of ['INJURED', 'QUARANTINE']) {
     assert.ok(rules.trainingRestriction({ healthStatus }, 'LIGHT', 'complete'))
   }
@@ -199,7 +199,7 @@ test('training notification destinations open the correct role workspace', () =>
   assert.equal(rules.trainingNotificationPath(resultLink, 'HORSE_OWNER'), resultLink)
   assert.equal(rules.trainingNotificationPath(resultLink, 'HEAD_TRAINER'), null)
   assert.equal(rules.trainingNotificationPath('/training/pending-vitals', 'VETERINARIAN'), '/medical/training?view=pending')
-  assert.equal(rules.trainingNotificationPath('/training/alerts', 'HEAD_TRAINER'), '/training?view=alerts')
+  assert.equal(rules.trainingNotificationPath('/training/alerts', 'HEAD_TRAINER'), '/training?view=alerts&source=vitals')
   assert.equal(rules.trainingNotificationPath('/training/alerts', 'HORSE_OWNER'), null)
   assert.deepEqual(['HEAD_TRAINER', 'CLUB_MANAGER', 'GROOM'].map((role) => rules.trainingNotificationPath('/training/plans', role)), [
     '/training?view=plans', '/manager/training', null,
@@ -270,4 +270,9 @@ test('manual and completed runs allow empty notes, partial runs require a reason
   assert.deepEqual(rules.buildCompletionBody(session, progress, ' nghỉ '), { ...progress, completionNote: 'nghỉ' })
   const full = { ...progress, savedDistanceM: 900 }
   assert.deepEqual(rules.buildCompletionBody(session, full, ''), full)
+})
+
+test('trainer opens a confirmed incident from the notification bell', () => {
+  assert.equal(getMedicalNotificationPath('/training/incidents/42', 'HEAD_TRAINER'), '/training/incidents?incidentId=42')
+  assert.equal(getMedicalNotificationPath('/training/incidents/42', 'GROOM'), null)
 })

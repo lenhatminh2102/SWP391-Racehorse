@@ -21,7 +21,7 @@ export default function AdmissionNotifications({ token, role, vetId, open: contr
   const trigger = useRef(null)
 
   useEffect(() => {
-    if (!['GROOM', 'VETERINARIAN'].includes(role)) return
+    if (!['GROOM', 'VETERINARIAN', 'HEAD_TRAINER'].includes(role)) return
     const refreshList = () => setRefresh((value) => value + 1)
     const timer = window.setInterval(refreshList, 30000)
     window.addEventListener('medical-notification-read', refreshList)

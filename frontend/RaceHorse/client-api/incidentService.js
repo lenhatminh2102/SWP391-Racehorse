@@ -9,6 +9,12 @@ export function listIncidents({ token, signal, page = 0, size = 10, search: stat
   return apiRequest(`${path}?${query}`, { token, signal })
 }
 
+export function listTrainerAlerts({ token, signal, page, size, search }) {
+  const query = new URLSearchParams({ page, size })
+  if (search) query.set('status', search)
+  return apiRequest(path + '/trainer-alerts?' + query, { token, signal })
+}
+
 export function listReportableHorses(options) {
   return apiRequest(`${path}/reportable-horses`, options)
 }

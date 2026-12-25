@@ -182,13 +182,12 @@ export function vaccinationRestriction(health, date = getOwnerToday()) {
 }
 
 export function trainingRestriction(health, intensity, action, date) {
+  if (health.trainingLocked) return 'Ngựa đang bị khóa huấn luyện. Tạm dừng mọi buổi tập đến khi bác sĩ gỡ khóa.'
   const rest = action !== 'chooseDate' && (intensity || action) && vaccinationRestriction(health, date)
   if (rest) return rest
   if (health.healthStatus === 'INJURED') return 'Ngựa đang chấn thương.'
   if (health.healthStatus === 'QUARANTINE') return 'Ngựa đang cách ly.'
-  if (health.trainingLocked && intensity !== 'LIGHT') {
-    return intensity ? 'Ngựa đang bị khóa huấn luyện, chỉ được xếp buổi Nhẹ.' : 'Ngựa đang bị khóa huấn luyện.'
-  }
+
   if (action !== 'complete' && health.healthStatus === 'MONITORING' && intensity && intensity !== 'LIGHT') {
     return 'Ngựa đang được theo dõi, chỉ được tập Nhẹ.'
   }
@@ -227,7 +226,7 @@ export function trainingNotificationPath(path, role) {
     if (role === 'CLUB_MANAGER') return '/manager/training'
   }
   if (path === '/training/alerts') {
-    if (role === 'HEAD_TRAINER') return '/training?view=alerts'
+    if (role === 'HEAD_TRAINER') return '/training?view=alerts&source=vitals'
     if (role === 'VETERINARIAN') return '/medical/training?view=alerts'
   }
   if (path === '/training/cancel-requests') {

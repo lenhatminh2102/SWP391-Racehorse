@@ -1,3 +1,5 @@
+import { listTrainerAlerts } from '../../../client-api/incidentService.js'
+import { useTrainingRefresh } from './useTrainingRefresh.js'
 import TrainerAlertForm from './TrainerAlertForm.jsx'
 import DeleteTrainerRecord from './DeleteTrainerRecord.jsx'
 import { deleteThresholdAlert } from '../../../client-api/trainingService.js'
@@ -137,14 +139,19 @@ function PendingVitals({ token, onSession }) {
 
 function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onCreatePlan, assignedHorses, assignedHorseIds, personal }) {
   const rules = useTrainingRules()
-  const dashboard = useApiQuery(getTrainingDashboard, token)
-  const uncovered = useApiQuery(listUncoveredHorses, token)
+  const dashboard = useApiQuery(getTrainingDashboard, token, { keepPreviousData: true })
+  const reports = useTrainerReports(token, 'IN_PROGRESS', 0, 5)
+  const uncovered = useApiQuery(listUncoveredHorses, token, { keepPreviousData: true })
+  useTrainingRefresh(() => {
+    if (!dashboard.loading) dashboard.reload()
+    if (!uncovered.loading) uncovered.reload()
+  })
   const data = dashboard.data
   const inScope = (id) => !personal || assignedHorseIds.has(String(id))
   const sessions = (data?.todaySessions ?? []).filter((session) => inScope(session.horseId))
   const restricted = (data?.restrictedHorses ?? []).filter((horse) => inScope(horse.id))
   const restrictions = new Map(restricted.map((horse) => [String(horse.id), horse]))
-  const visibleAlerts = (data?.openAlerts ?? []).filter((alert) => inScope(alert.horseId)).slice(0, 5)
+  const activeReports = reports.data?.totalItems
   const doneCount = sessions.filter((session) => session.status === 'DONE').length
 
   return (
@@ -155,7 +162,7 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
           { title: 'Buổi tập hôm nay', value: sessions.length, icon: 'calendar' },
           { title: 'Buổi đã tập', value: doneCount, icon: 'check' },
           { title: 'Ngựa bị hạn chế', value: restricted.length, icon: 'lock' },
-          { title: 'Cảnh báo mở toàn CLB', value: data.openAlertCount, icon: 'bell', tone: data.openAlertCount > 0 ? 'attention' : undefined },
+          { title: 'Báo cáo Groom đang xử lý · Ngựa của tôi', value: activeReports ?? '—', icon: 'bell', tone: activeReports > 0 ? 'attention' : undefined },
         ]} />
         <div className="dashboard-columns">
           <section className="training-panel trainer-dashboard-today">
@@ -167,7 +174,7 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
             <ul className="training-list">{sessions.map((item) => {
               const time = sessionTimeRange(item, rules)
               const health = restrictions.get(String(item.horseId))
-              const blocked = item.status === 'PLANNED' && health && trainingRestriction(health, item.intensity, 'start', item.sessionDate)
+              const blocked = (item.status === 'PLANNED' || (item.status === 'IN_PROGRESS' && health?.trainingLocked)) && health && trainingRestriction(health, item.intensity, 'start', item.sessionDate)
               const assess = assignedHorseIds?.has(String(item.horseId)) && canEvaluateTrainingSession(item)
               return (
                 <li key={item.id}>
@@ -187,16 +194,10 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
           <div className="trainer-dashboard-side">
             <section className="training-panel">
               <div className="training-panel-heading">
-                <h2>Cảnh báo gần đây</h2>
+                <h2>Báo cáo Groom đang xử lý</h2>
                 <button className="training-button" type="button" onClick={onAlerts}>Xem cảnh báo</button>
               </div>
-              {visibleAlerts.length === 0 && <p className="training-placeholder">Không có cảnh báo mới trong danh sách gần đây.</p>}
-              <ul className="training-list">{visibleAlerts.map((alert) => (
-                <li key={alert.id}>
-                  <div><strong>{alert.horseName}</strong><small>{alert.metricName} · {number.format(alert.value)} {alert.unit} (ngưỡng {number.format(alert.threshold)})</small></div>
-                  <button className="training-button" type="button" onClick={() => alert.sessionId != null ? onSession(alert.sessionId) : onHorse(alert.horseId)}>{alert.sessionId != null ? 'Xem buổi tập' : 'Xem ngựa'}</button>
-                </li>
-              ))}</ul>
+              <ReportRows reports={reports} compact />
             </section>
             <section className="training-panel">
               <h2>Ngựa bị hạn chế tập</h2>
@@ -229,7 +230,70 @@ function TrainingOverview({ token, onSession, onHorse, onSchedule, onAlerts, onC
   )
 }
 
-function TrainingAlerts({ token, role, userId, horses, assignedHorseIds, onSession, onHorse }) {
+function useTrainerReports(token, search, page, size) {
+  const reports = useApiQuery(listTrainerAlerts, token, { search, page, size, keepPreviousData: true })
+  useTrainingRefresh(() => { if (!reports.loading) reports.reload() })
+  return reports
+}
+
+function ReportRows({ reports, compact }) {
+  return <>
+    {!reports.data && <QueryNotice query={reports} text="Đang tải báo cáo Groom…" />}
+    {reports.data?.items.length === 0 && <p className="training-placeholder">Không có báo cáo phù hợp của ngựa bạn phụ trách.</p>}
+    <ul className="training-list">{reports.data?.items.map(item => (
+      <li key={item.id}>
+        <div>
+          <strong>{item.urgent && 'Khẩn · '}{item.horseName} · {item.typeLabel}</strong>
+          <small>{item.horseCode} · {item.statusLabel}</small>
+          {!compact && <>
+            <small>Groom {item.reportedByName} · {new Date(item.reportedAt).toLocaleString('vi-VN')}</small>
+            <small>Bác sĩ {item.handledByName} · {new Date(item.handledAt).toLocaleString('vi-VN')}</small>
+            {item.description && <p>{item.description}</p>}
+          </>}
+        </div>
+        <a className="training-button" href={'/training/incidents?incidentId=' + item.id}>Xem báo cáo</a>
+      </li>
+    ))}</ul>
+  </>
+}
+
+function TrainerReports({ token }) {
+  const [status, setStatus] = useState('')
+  const [page, setPage] = useState(0)
+  const reports = useTrainerReports(token, status, page, 10)
+  return <section className="training-panel">
+    <div className="training-panel-heading">
+      <h2>Báo cáo Groom đã được bác sĩ xác nhận</h2>
+      <label className="training-field">Trạng thái
+        <select value={status} onChange={e => { setStatus(e.target.value); setPage(0) }}>
+          <option value="">Tất cả</option>
+          <option value="IN_PROGRESS">Bác sĩ đang xử lý</option>
+          <option value="CLOSED">Đã xử lý xong</option>
+        </select>
+      </label>
+    </div>
+    <ReportRows reports={reports} />
+    {(page > 0 || reports.data?.totalPages > 1) && <nav className="training-row-actions" aria-label="Phân trang báo cáo Groom">
+      <button className="training-button" disabled={!page} onClick={() => setPage(page - 1)}>Trước</button>
+      <span>Trang {page + 1}</span>
+      <button className="training-button" disabled={!reports.data || page + 1 >= reports.data.totalPages} onClick={() => setPage(page + 1)}>Sau</button>
+    </nav>}
+  </section>
+}
+
+function TrainingAlerts(props) {
+  if (props.role !== 'HEAD_TRAINER') return <VitalAlerts {...props} />
+  const vitals = new URLSearchParams(window.location.search).get('source') === 'vitals'
+  return <>
+    <nav className="training-nav" aria-label="Loại cảnh báo">
+      <a href="/training?view=alerts" aria-current={!vitals ? 'page' : undefined}>Báo cáo Groom</a>
+      <a href="/training?view=alerts&source=vitals" aria-current={vitals ? 'page' : undefined}>Cảnh báo sinh hiệu</a>
+    </nav>
+    {vitals ? <VitalAlerts {...props} /> : <TrainerReports token={props.token} />}
+  </>
+}
+
+function VitalAlerts({ token, role, userId, horses, assignedHorseIds, onSession, onHorse }) {
   const [editor, setEditor] = useState(null)
   const assigned = horses?.filter(h => assignedHorseIds?.has(String(h.id))) ?? []
   const [filter, setFilter] = useState('open')
@@ -468,7 +532,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
   const trainer = role === 'HEAD_TRAINER'
   const ownerHorses = useApiQuery(listOwnerClubHorses, token, { enabled: owner })
   const needsTrainingRoster = trainer && !medicalPage && !profile
-  const roster = useApiQuery(listAllClubTrainingHorses, token, { enabled: needsTrainingRoster || role === 'VETERINARIAN' })
+  const roster = useApiQuery(listAllClubTrainingHorses, token, { enabled: needsTrainingRoster || role === 'VETERINARIAN', keepPreviousData: true })
   const [showClub, setShowClub] = useState(false)
   const personal = trainer && !showClub
   const assignedHorses = roster.data?.filter((item) => sameTrainingId(item.trainerId, userId))
@@ -586,7 +650,7 @@ export default function TrainingWorkspace({ user, token, children, medicalPage, 
     plans: ['Giáo án huấn luyện', 'Chọn ngựa để xem giáo án, lịch tập và tiến độ.'],
     schedule: ['Lịch buổi tập', 'Xem lịch theo ngày và ghi nhận kết quả từng buổi.'],
     'cancel-requests': ['Yêu cầu hủy buổi tập', 'Xem lý do Groom gửi và xử lý yêu cầu của ngựa bạn phụ trách.'],
-    alerts: ['Cảnh báo sau tập', 'Kiểm tra chỉ số vượt ngưỡng của từng ngựa.'],
+    alerts: ['Cảnh báo', 'Theo dõi báo cáo của Groom về ngựa bạn phụ trách và các chỉ số sau tập.'],
     fitness: ['Thể trạng ngựa', 'Theo dõi cự ly và kết quả tập luyện.'],
     session: ['Chi tiết buổi tập', 'Đối chiếu mục tiêu với kết quả thực tế.'],
   }
