@@ -1,3 +1,5 @@
+import DeleteTrainerRecord from './DeleteTrainerRecord.jsx'
+import { deleteTrainingTemplate } from '../../../client-api/trainingService.js'
 import { useCallback, useState } from 'react'
 import { createTrainingTemplate, listTrainingTemplates, updateTrainingPlan, updateTrainingTemplate } from '../../../client-api/trainingService.js'
 import { getHorse } from '../../../client-api/horseService.js'
@@ -150,6 +152,9 @@ export default function TrainingTemplates({ token, trainer, userId, onApply, edi
             ? <button className="training-button training-button-primary" onClick={() => onApply(item.id)}>Áp dụng cho ngựa</button>
             : item.editable && <button className="training-button training-button-primary" onClick={() => remember(item)}>Chọn gói cho mẫu</button>}
           <button className="training-button" onClick={() => remember({ ...item, id: undefined, name: '' })}>Sao chép mẫu</button>
+          {!item.systemDefault && item.createdById != null && String(item.createdById) === String(userId) &&
+            <DeleteTrainerRecord label="Xóa mẫu" subject={item.name} id={item.id} token={token}
+              remove={deleteTrainingTemplate} onDeleted={() => { templates.reload(); setNotice('Đã xóa mẫu giáo án.') }} />}
           {item.editable && item.servicePackage && <button className="training-button" onClick={() => remember(item)}>Sửa mẫu</button>}
         </div>}
       </article>)}

@@ -44,6 +44,14 @@ const vitals = { heartRateBpm: 80, temperatureC: 38.5, respiratoryRate: 24, spee
 
 const completion = { runId: 'bc780263-60a3-4428-aef8-35ece1919abc', savedDistanceM: 301, completionNote: 'Nghỉ' }
 const cases = [
+  ['deleteTrainingTemplate', 'DELETE', '/api/training-templates/1', { id: 1 }],
+  ['deleteTrainingPlan', 'DELETE', '/api/training-plans/2', { id: 2 }],
+  ['deleteTrainingSession', 'DELETE', '/api/training-sessions/3', { id: 3 }],
+  ['deleteDietPlan', 'DELETE', '/api/diet-plans/4', { id: 4 }],
+  ['deleteThresholdAlert', 'DELETE', '/api/threshold-alerts/5', { id: 5 }],
+  ['listAlertReadings', 'GET', '/api/threshold-alerts/readings?horseId=6', { id: 6 }],
+  ['createThresholdAlert', 'POST', '/api/threshold-alerts', { body: { threshold: 80 } }, { threshold: 80 }],
+  ['updateThresholdAlert', 'PUT', '/api/threshold-alerts/7', { id: 7, body: { threshold: 85 } }, { threshold: 85 }],
   ['getTrainingRules', 'GET', '/api/training/rules', {}],
   ['previewTrainingAssignee', 'GET', '/api/training-sessions/assignee-preview?horseId=11&date=2026-12-20', { id: 11, search: '2026-12-20' }],
   ['completeTrainingSession', 'POST', '/api/training-sessions/15/complete', { id: 15, body: completion }, completion],

@@ -1,3 +1,5 @@
+import DeleteTrainerRecord from './DeleteTrainerRecord.jsx'
+import { deleteTrainingPlan } from '../../../client-api/trainingService.js'
 import { getTrainingLockHistory } from '../../../client-api/trainingLockService.js'
 import useServicePackageCatalog from '../../hooks/useServicePackageCatalog.js'
 import { packageLabel } from '../../../client-api/packageFields.js'
@@ -327,6 +329,9 @@ function PlanDetail({ id, token, role, userId, onBack, onSession, onAddSession, 
                 <button type="button" className="training-button" onClick={() => setEditing(true)}>Sửa giáo án</button>}
               {showScheduleAction && <button type="button" className="training-button training-button-primary" onClick={() => onAddSession(plan)} disabled={pending || !fitness.data || Boolean(restriction)}>Thêm buổi tập</button>}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(plan.horseId)} disabled={pending}>Xem thể trạng</button>}
+              {canManage && !confirmClose && plan.sessions?.length === 0 &&
+                <DeleteTrainerRecord label="Xóa giáo án" subject={planName + ' · ' + plan.horseName} token={token} id={id}
+                  remove={deleteTrainingPlan} onDeleted={onBack} disabled={pending} />}
               {canClose && !confirmClose && <button type="button" className="training-button" onClick={() => setConfirmClose(true)}>Đóng giáo án</button>}
             </div>
           </div>

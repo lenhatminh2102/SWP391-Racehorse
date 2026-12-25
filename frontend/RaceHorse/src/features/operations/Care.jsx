@@ -1,3 +1,5 @@
+import DeleteTrainerRecord from '../training/DeleteTrainerRecord.jsx'
+import { deleteDietPlan } from '../../../client-api/trainingService.js'
 import { useState } from 'react'
 import HorseServicePackage from '../../components/ui/HorseServicePackage.jsx'
 import ServicePackageBadge from '../../components/ui/ServicePackageBadge.jsx'
@@ -206,7 +208,10 @@ export function Diets({ user, token, notify }) {
           {plan.vetNote && <p>{plan.vetNote}</p>}
         </div>
         {!single && <button onClick={() => setSingle(String(plan.id))}>Xem khẩu phần</button>}
-        {single && trainer && ['PROPOSED','RETURNED'].includes(plan.status) && <Action label="Sửa khẩu phần" onSaved={saved}
+        {single && trainer && plan.proposedById != null && String(plan.proposedById) === String(user.id) && ['PROPOSED','RETURNED'].includes(plan.status) &&
+          <DeleteTrainerRecord label="Xóa khẩu phần" subject={'Khẩu phần của ' + plan.horseName} id={plan.id} token={token}
+            remove={deleteDietPlan} onDeleted={() => { setSingle(null); setPage(0); plans.reload(); notify('Đã xóa khẩu phần.') }} />}
+        {single && trainer && String(plan.proposedById) === String(user.id) && ['PROPOSED','RETURNED'].includes(plan.status) && <Action label="Sửa khẩu phần" onSaved={saved}
           submit={f => saveOperation(token, path, 'PUT', dietRequest(f))}><DietFields plan={plan} token={token} /></Action>}
         {single && vet && plan.status === 'PROPOSED' && <div className="op-tools">
           <Action label="Duyệt" title={'Duyệt khẩu phần · ' + plan.horseName} primary onSaved={saved}

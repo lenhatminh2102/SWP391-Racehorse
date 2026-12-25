@@ -1,3 +1,5 @@
+import DeleteTrainerRecord from './DeleteTrainerRecord.jsx'
+import { deleteTrainingSession } from '../../../client-api/trainingService.js'
 import { useEffect, useRef, useState } from 'react'
 import HorseServicePackage from '../../components/ui/HorseServicePackage.jsx'
 import { useTrainingRefresh } from './useTrainingRefresh.js'
@@ -273,6 +275,9 @@ function SessionDetail({ token, sessionId, sessionDate, role, userId, readOnly, 
           ) : (actions.length > 0 || onHorse || canReport) && (
             <div className="training-session-actions training-session-footer">
               {actions.map((item) => <button type="button" className="training-button" disabled={stale} key={item} onClick={() => setAction(item)}>{item === 'cancel' && inProgress ? 'Dừng và hủy buổi' : actionLabels[item]}</button>)}
+              {responsible && planned && !shiftStarted &&
+                <DeleteTrainerRecord label="Xóa buổi tập" subject={session.horseName + ' · ' + session.sessionDate}
+                  token={token} id={session.id} remove={deleteTrainingSession} onDeleted={onBack} disabled={stale} />}
               {onHorse && <button type="button" className="training-button" onClick={() => onHorse(session.horseId)}>Xem thể trạng</button>}
               {canReport && <a className="training-button" href={groomIncidentReportPath(session.horseId)}>Báo sự cố sức khỏe</a>}
             </div>
