@@ -30,7 +30,8 @@ export function dailyCare(tasks, horses, trainerId, { club, horse, employee, sta
     const id = String(task.horseId)
     if (!groups.has(id)) groups.set(id, {
       id, name: task.horseName, code: task.horseCode, stall: task.stallCode,
-      servicePackage: roster.get(id)?.servicePackage, tasks: [], slots: { MORNING: [], NOON: [], EVENING: [], other: [] },
+      photoUrl: roster.get(id)?.photoUrl, servicePackage: roster.get(id)?.servicePackage,
+      tasks: [], slots: { MORNING: [], NOON: [], EVENING: [], other: [] },
     })
     const group = groups.get(id)
     group.tasks.push(task)

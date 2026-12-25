@@ -39,3 +39,10 @@ test('club and employee filters keep correct totals and do not mix trainers', ()
   assert.equal(vacant.rows[0].tasks[0].id, 3)
   assert.equal(dailyCare(tasks, [], 8, {}).rows.length, 0)
 })
+
+test('care rows use the matching horse profile photo even when tasks and roster order differ', () => {
+  const horses = [{ ...roster[1], photoUrl: '/uploads/sao.jpg' }, { ...roster[0], photoUrl: 'https://example.org/may.jpg' }]
+  const { rows } = dailyCare(tasks, horses, 8, { club: true })
+  assert.deepEqual(rows.map(row => [row.id, row.photoUrl]), [['1', 'https://example.org/may.jpg'], ['2', '/uploads/sao.jpg']])
+  assert.equal(dailyCare(tasks, [], 8, { club: true }).rows[0].photoUrl, undefined)
+})
