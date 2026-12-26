@@ -120,7 +120,7 @@ function CareDialog({ action, item, horses, horseId, token, onClose, onSaved, on
           {existing && <div className="vet-message vet-warning">
             <p role="status">{existing.horseName} đã có lịch {types[existing.type].toLowerCase()} ngày {formatDay(existing.dueDate)}
               {existing.dueDate < today ? ' · Quá hạn' : ' · Đang chờ'}</p>
-            {existing.note && <p>{existing.note}</p>}
+            {showCareNote(existing.note) && <p>{existing.note}</p>}
             <div className="vet-actions">
               <button type="button" className="vet-button" onClick={() => onOpen('edit', existing)}>Sửa lịch</button>
               <button type="button" className="vet-button vet-delete-button" onClick={() => onOpen('cancel', existing)}>Hủy lịch</button>
@@ -340,7 +340,7 @@ export default function CareSchedule({ token, vetId }) {
                       {item.vaccineName && <p>{item.vaccineName} · {doseLabel(item)}</p>}
                       {item.dueDate && item.nominalDueDate && item.dueDate !== item.nominalDueDate && <p>Ngày gốc {formatDay(item.nominalDueDate)} · Đã dời sang {formatDay(item.dueDate)}</p>}
                       {String(item.id) === highlight && <strong>{highlight === noticeId ? 'Từ thông báo' : 'Lịch mới'}</strong>}
-                      {item.note && <p className="vet-live-care-note">{item.note}</p>}
+                      {showCareNote(item.note) && <p className="vet-live-care-note">{item.note}</p>}
                       {item.completedAt && <p>Đã thực hiện ngày {formatDay(item.completedAt)}</p>}
                     </div>
                     {overdue ? <span className="vet-badge" data-tone="injured">Quá hạn</span>
@@ -370,4 +370,7 @@ export default function CareSchedule({ token, vetId }) {
         onConflict={() => { query.reload(); board.reload() }} />}
     </div>
   )
+}
+function showCareNote(note) {
+  return Boolean(note?.trim() && note.trim() !== 'Lịch tiêm phòng minh họa')
 }
